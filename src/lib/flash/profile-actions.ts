@@ -1,8 +1,10 @@
 "use server";
 
+import { clerkClient } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 
 import { currentUserId } from "@/lib/auth/server";
+import { getEnv } from "@/lib/env";
 import { ensureProfile } from "@/lib/flash/profile";
 import { markPersistedRead } from "@/lib/notifications/inbox";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -158,6 +160,35 @@ export async function markNotificationsRead(keys: string[]): Promise<AccountResu
   }
 
   revalidatePath("/profile/notifications");
+  revalidatePath("/profile");
+  return { ok: true };
+}
+
+/**
+ * Delete the signed-in account and the records linked to its profile.
+ *
+ * Profile rows cascade to bookings, saved places, payments, payouts, tokens and
+ * inbox records. Clerk is deleted last so the webhook's user.deleted event is a
+ * harmless no-op. This is the in-app deletion path required by Google Play.
+ */
+export async function deleteMyAccount(): Promise<AccountResult> {
+  if (!getEnv().clerkPublishableKey) {
+    return { ok: false, error: "Account deletion is not available in demo mode." };
+  }
+
+  const userId = await currentUserId();
+  if (!userId) return { ok: false, error: "Sign in to delete your account." };
+
+  const client = createAdminClient();
+  if (!client) throw new Error("Database is not configured");
+
+  const { error } = await client.from("profiles").delete().eq("id", userId);
+  if (error) return { ok: false, error: "We could not remove your account data. Try again." };
+
+  const clerk = await clerkClient();
+  await clerk.users.deleteUser(userId);
+
+  revalidatePath("/");
   revalidatePath("/profile");
   return { ok: true };
 }

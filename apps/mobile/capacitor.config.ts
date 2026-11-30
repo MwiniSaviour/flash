@@ -10,7 +10,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
  * VITE_API_URL.
  */
 const config: CapacitorConfig = {
-  appId: "com.pulseradio.app",
+  appId: "com.scalmart.scaldive",
   appName: "ScalDive",
   webDir: "dist",
   backgroundColor: "#F6F3EF",

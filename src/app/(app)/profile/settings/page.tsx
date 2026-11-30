@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { DeleteAccountControl } from "@/components/auth/DeleteAccountControl";
 import { ProfileControl } from "@/components/auth/ProfileControl";
 import { SignOutControl } from "@/components/auth/SignOutControl";
 import { AccountSettingsForm } from "@/components/dashboard/AccountSettingsForm";
@@ -51,6 +52,9 @@ export default async function ProfileSettingsPage() {
         </Link>
         <div className="mt-4 rounded-[14px] border border-line/90 bg-surface p-2">
           <SignOutControl />
+        </div>
+        <div className="mt-3 rounded-[14px] border border-danger/25 bg-surface p-2">
+          <DeleteAccountControl />
         </div>
       </section>
     </>

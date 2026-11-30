@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { ProfilePageHeader } from "@/components/dashboard/ProfilePageHeader";
 import { Icon } from "@/components/flash/Icon";
@@ -61,6 +62,30 @@ export default function HelpPage() {
               </summary>
               <p className="mt-2.5 text-[12.5px] leading-relaxed text-muted">{item.answer}</p>
             </details>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-6 px-5">
+        <h2 className="text-[14px] font-bold text-ink">Legal</h2>
+        <div className="mt-3 overflow-hidden rounded-[14px] border border-line/90 bg-surface">
+          {[
+            { href: "/terms", label: "Terms of Use" },
+            { href: "/privacy", label: "Privacy Policy" },
+            { href: "/cookies", label: "Cookie Policy" },
+            { href: "/refunds", label: "Refunds & Cancellations" },
+            { href: "/business-terms", label: "Business Terms" },
+            { href: "/data-deletion", label: "Data Deletion" },
+            { href: "/data-safety", label: "Data Safety" },
+          ].map((doc) => (
+            <Link
+              key={doc.href}
+              href={doc.href}
+              className="flex items-center justify-between gap-3 border-b border-line/70 px-3.5 py-3 text-[13px] font-semibold text-ink last:border-b-0"
+            >
+              {doc.label}
+              <Icon name="chevron-right" size={15} className="shrink-0 text-muted-soft" />
+            </Link>
           ))}
         </div>
       </section>

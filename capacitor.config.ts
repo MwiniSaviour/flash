@@ -9,7 +9,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
  * ScalMart (./project/ecommerce) reference app.
  */
 const config: CapacitorConfig = {
-  appId: "com.scalmint.flash",
+  appId: "com.scalmart.scaldive",
   appName: "ScalDive",
   webDir: "out",
   android: {
