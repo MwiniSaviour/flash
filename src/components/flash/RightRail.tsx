@@ -3,11 +3,7 @@ import Link from "next/link";
 import { Icon } from "@/components/flash/Icon";
 import { SectionHeading } from "@/components/flash/ui";
 import { cedis, clock, distance, relativeDay } from "@/lib/flash/format";
-import {
-  getActiveOrder,
-  getTrendingEvents,
-  getTrendingRestaurants,
-} from "@/lib/flash/repository";
+import { publicReads } from "@/lib/flash/public-reads";
 
 /**
  * The desktop right rail.
@@ -18,9 +14,9 @@ import {
  */
 export async function RightRail() {
   const [events, restaurants, order] = await Promise.all([
-    getTrendingEvents(2),
-    getTrendingRestaurants(3),
-    getActiveOrder(),
+    publicReads.trendingEvents(2),
+    publicReads.trendingRestaurants(3),
+    publicReads.activeOrder(),
   ]);
 
   return (

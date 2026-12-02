@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import { pageSeo } from "@/lib/seo";
 
 import { ParcelScreen } from "@/components/parcel/ParcelScreen";
-import { getCurrentUser } from "@/lib/flash/repository";
+import { SignInPrompt } from "@/components/flash/SignInPrompt";
+import { publicReads } from "@/lib/flash/public-reads";
 
 export const metadata: Metadata = {
   ...pageSeo({
@@ -14,7 +15,16 @@ export const metadata: Metadata = {
 };
 
 export default async function ParcelPage() {
-  const user = await getCurrentUser();
+  const user = await publicReads.currentUser();
+
+  if (!user) {
+    return (
+      <SignInPrompt
+        title="Sign in to send a parcel"
+        body="Sign in to save a courier booking and track it all the way to the recipient."
+      />
+    );
+  }
 
   return <ParcelScreen user={user} />;
 }

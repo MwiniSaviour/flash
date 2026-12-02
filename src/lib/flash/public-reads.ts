@@ -1,13 +1,16 @@
 import "server-only";
 
 import {
+  getActiveOrder,
   getCurrentUser,
   getEventBySlug,
+  getSavedPlaces,
   getRestaurantBySlug,
   getRideQuote,
   getTrendingEvents,
   getTrendingRestaurants,
   getUpcomingEvents,
+  listDeliveries,
   listEvents,
   listRestaurants,
 } from "@/lib/flash/repository";
@@ -34,6 +37,9 @@ export const publicReads = {
   trendingRestaurants: (limit: number) => safe(() => getTrendingRestaurants(limit), []),
   rideQuote: () => safe(() => getRideQuote(), demoRideQuote),
   currentUser: () => safe(() => getCurrentUser(), null),
+  savedPlaces: () => safe(() => getSavedPlaces(), []),
+  deliveries: () => safe(() => listDeliveries(), []),
+  activeOrder: () => safe(() => getActiveOrder(), undefined),
   event: (slug: string) => safe(() => getEventBySlug(slug), undefined),
   restaurant: (slug: string) => safe(() => getRestaurantBySlug(slug), undefined),
 };
