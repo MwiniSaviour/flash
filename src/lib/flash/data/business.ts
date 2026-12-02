@@ -10,6 +10,7 @@
 import type { Business, Order, Ticket } from "@/lib/flash/types";
 
 import { demoStore } from "./demo-store.ts";
+import { secondSellerBusinesses } from "./sellers.ts";
 
 export const DEMO_USER_ID = "usr-saviour-mwini";
 
@@ -41,6 +42,7 @@ export const businesses: Business[] = demoStore.businesses ?? (demoStore.busines
     createdAt: "2026-08-19T14:30:00.000Z",
     decidedAt: "2026-08-21T08:05:00.000Z",
   },
+  ...secondSellerBusinesses,
 ]);
 
 /** The orders waiting on the demo kitchen. */

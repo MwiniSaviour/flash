@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm run lint",
     "test": "vitest run",
-    "db:seed": "node scripts/generate-seed.mjs",
+    "db:seed": "node --experimental-loader ./scripts/alias-loader.mjs scripts/generate-seed.mjs",
     "db:schema": "node scripts/generate-schema.mjs",
     "db:check": "node scripts/check-sql.mjs",
     "mobile:build": "node scripts/build-mobile.mjs",

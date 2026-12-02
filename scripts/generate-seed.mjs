@@ -22,6 +22,7 @@ import { restaurants } from "../src/lib/flash/data/food.ts";
 import { rideClasses, rideQuote, savedPlaces, drivers } from "../src/lib/flash/data/rides.ts";
 import { parcelQuote } from "../src/lib/flash/data/parcels.ts";
 import { user, tickets, activeOrder, bookings } from "../src/lib/flash/data/account.ts";
+import { secondSeller, secondSellerBusinesses } from "../src/lib/flash/data/sellers.ts";
 import { deliveries, pastDeliveries } from "../src/lib/flash/data/tracking.ts";
 
 const DEMO_USER = user.id;
@@ -176,6 +177,16 @@ for (const customer of OTHER_CUSTOMERS) {
   });
 }
 
+profileRows.push({
+  id: secondSeller.id,
+  name: secondSeller.name,
+  email: secondSeller.email,
+  avatar_src: secondSeller.avatarUrl,
+  avatar_alt: `Portrait of ${secondSeller.name}, a seller on ScalDive`,
+  member_since: secondSeller.memberSince,
+  notifications_enabled: secondSeller.notificationsEnabled,
+});
+
 /** The businesses the demo account runs. */
 const businessRows = [
   {
@@ -200,6 +211,17 @@ const businessRows = [
     about: "Two stages, a food market and a design fair at the Trade Fair Centre.",
     status: "approved",
   },
+  ...secondSellerBusinesses.map((business) => ({
+    id: business.id,
+    user_id: business.userId,
+    kind: business.kind,
+    name: business.name,
+    email: business.email,
+    phone: business.phone,
+    neighbourhood: business.neighbourhood,
+    about: business.about,
+    status: business.status,
+  })),
 ];
 
 const eventRows = events.map((event) => ({
@@ -224,7 +246,7 @@ const eventRows = events.map((event) => ({
   price_from: event.priceFrom,
   going: event.going,
   capacity: event.capacity,
-  owner_user_id: event.id === "evt-urban-vibes-festival" ? DEMO_USER : null,
+  owner_user_id: event.ownerId ?? null,
   business_id: event.businessId ?? null,
   discount_percent: event.id === "evt-urban-vibes-festival" ? 10 : 0,
 }));

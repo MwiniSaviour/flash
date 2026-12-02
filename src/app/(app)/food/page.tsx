@@ -5,7 +5,7 @@ import { pageSeo } from "@/lib/seo";
 import { FoodBrowser } from "@/components/food/FoodBrowser";
 import { currentCity } from "@/lib/flash/location-server";
 import { filterByCity } from "@/lib/flash/location";
-import { listRestaurants } from "@/lib/flash/repository";
+import { publicReads } from "@/lib/flash/public-reads";
 
 export const metadata: Metadata = {
   ...pageSeo({
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 export default async function FoodPage() {
   const city = await currentCity();
   const restaurants = filterByCity(
-    await listRestaurants(),
+    await publicReads.restaurants(),
     city,
     (restaurant) => restaurant.neighbourhood,
   );

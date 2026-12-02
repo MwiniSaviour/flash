@@ -7,7 +7,7 @@
  */
 
 import type { IconName } from "@/components/flash/Icon";
-import { parcelFareCedis, type TransportRates, demoTransportRates } from "@/lib/flash/pricing";
+import { parcelFareCedis, type TransportRates, demoTransportRates } from "../pricing.ts";
 
 export interface ParcelType {
   id: string;

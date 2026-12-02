@@ -11,10 +11,10 @@
 
 import type { Event } from "@/lib/flash/types";
 
-import { DEMO_USER_ID } from "./business.ts";
 import { demoStore } from "./demo-store.ts";
+import { ownershipFor } from "./sellers.ts";
 
-export const events: Event[] = demoStore.events ?? (demoStore.events = [
+export const events: Event[] = demoStore.events ?? (demoStore.events = ([
   {
     id: "evt-sunset-live-sessions",
     slug: "sunset-live-sessions",
@@ -207,8 +207,6 @@ export const events: Event[] = demoStore.events ?? (demoStore.events = [
     live: false,
     priceFrom: 150,
     discount: { label: "10% off", percent: 10 },
-    ownerId: DEMO_USER_ID,
-    businessId: "biz-urban-vibes",
     tiers: [
       {
         id: "tier-urban-ga",
@@ -437,5 +435,5 @@ export const events: Event[] = demoStore.events ?? (demoStore.events = [
     going: 12,
     capacity: 20,
   },
-]);
+] as Event[]).map((event, index): Event => ({ ...event, ...ownershipFor(index, "events") })));
 

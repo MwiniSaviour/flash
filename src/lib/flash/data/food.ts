@@ -14,6 +14,7 @@ import type {
 } from "@/lib/flash/types";
 
 import { demoStore } from "./demo-store.ts";
+import { ownershipFor } from "./sellers.ts";
 
 /** A menu line before the portions, the extras and the tagline are attached. */
 type MenuItemSeed = Omit<
@@ -119,8 +120,6 @@ const seeds: RestaurantSeed[] = [
     distanceKm: 0.9,
     badge: "Trending",
     discount: { label: "10% off", percent: 10 },
-    ownerId: "usr-saviour-mwini",
-    businessId: "biz-auntie-muni",
     image: {
       src: "/assets/images/dish-fried-rice.jpg",
       alt: "Fried rice with chicken, sweetcorn and spring onion on a square plate",
@@ -778,6 +777,7 @@ const TAGLINES_BY_CUISINE: Record<Cuisine, string[]> = {
  */
 export const restaurants: Restaurant[] = demoStore.restaurants ?? (demoStore.restaurants = seeds.map((restaurant, index) => ({
   ...restaurant,
+  ...ownershipFor(index, "restaurant"),
   menu: restaurant.menu.map((item, itemIndex) => {
     const taglines = TAGLINES_BY_CUISINE[restaurant.cuisine];
 

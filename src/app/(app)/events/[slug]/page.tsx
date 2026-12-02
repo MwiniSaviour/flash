@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { EventDetail } from "@/components/events/EventDetail";
-import { getEventBySlug } from "@/lib/flash/repository";
+import { publicReads } from "@/lib/flash/public-reads";
 import { pageSeo } from "@/lib/seo";
 
 export async function generateMetadata({
@@ -11,7 +11,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const event = await getEventBySlug(slug);
+  const event = await publicReads.event(slug);
 
   return {
     ...pageSeo({
@@ -25,7 +25,7 @@ export async function generateMetadata({
 
 export default async function EventPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const event = await getEventBySlug(slug);
+  const event = await publicReads.event(slug);
 
   if (!event) notFound();
 

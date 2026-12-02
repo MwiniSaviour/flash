@@ -5,7 +5,7 @@ import { pageSeo } from "@/lib/seo";
 import { EventsBrowser } from "@/components/events/EventsBrowser";
 import { currentCity } from "@/lib/flash/location-server";
 import { filterByCity } from "@/lib/flash/location";
-import { getUpcomingEvents } from "@/lib/flash/repository";
+import { publicReads } from "@/lib/flash/public-reads";
 
 export const metadata: Metadata = {
   ...pageSeo({
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 export default async function EventsPage() {
   const city = await currentCity();
   const events = filterByCity(
-    await getUpcomingEvents(),
+    await publicReads.upcomingEvents(),
     city,
     (event) => event.city ?? event.neighbourhood,
   );

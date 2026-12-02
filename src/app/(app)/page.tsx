@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { BrandHeader } from "@/components/flash/BrandHeader";
+import { FlashLogo } from "@/components/flash/FlashLogo";
 import { SectionHeading } from "@/components/flash/ui";
 import { EventMiniCard } from "@/components/events/EventCards";
 import { FeaturedEventCard } from "@/components/events/FeaturedEventCard";
@@ -13,14 +15,7 @@ import { filterByCity } from "@/lib/flash/location";
 import { currentCity } from "@/lib/flash/location-server";
 import type { ImageAsset } from "@/lib/flash/types";
 import { pageSeo } from "@/lib/seo";
-import {
-  getCurrentUser,
-  getRideQuote,
-  getTrendingEvents,
-  getTrendingRestaurants,
-  getUpcomingEvents,
-  listRestaurants,
-} from "@/lib/flash/repository";
+import { publicReads } from "@/lib/flash/public-reads";
 
 export const metadata: Metadata = {
   ...pageSeo({ title: "ScalDive — tickets, rides and food in one app", path: "/" }),
@@ -38,11 +33,11 @@ export const metadata: Metadata = {
 export default async function HomePage() {
   const city = await currentCity();
   const [user, trendingEvents, restaurants, quote, upcoming] = await Promise.all([
-    getCurrentUser(),
-    getTrendingEvents(3),
-    listRestaurants(),
-    getRideQuote(),
-    getUpcomingEvents(),
+    publicReads.currentUser(),
+    publicReads.trendingEvents(3),
+    publicReads.restaurants(),
+    publicReads.rideQuote(),
+    publicReads.upcomingEvents(),
   ]);
 
   const inCity = <T,>(items: T[], placeOf: (item: T) => string | null) =>
@@ -50,7 +45,7 @@ export default async function HomePage() {
   const cityEvents = inCity(upcoming, (event) => event.city ?? event.neighbourhood);
   const cityTrendingEvents = inCity(trendingEvents, (event) => event.city ?? event.neighbourhood);
   const cityRestaurants = inCity(restaurants, (restaurant) => restaurant.neighbourhood);
-  const cityTrendingFood = inCity(await getTrendingRestaurants(2), (restaurant) => restaurant.neighbourhood);
+  const cityTrendingFood = inCity(await publicReads.trendingRestaurants(2), (restaurant) => restaurant.neighbourhood);
   const featured = cityEvents.find((event) => event.featured) ?? cityEvents[0];
   const moreEvents = cityEvents.filter((event) => event.id !== featured?.id).slice(0, 4);
 
@@ -136,7 +131,21 @@ export default async function HomePage() {
     <div className="pb-5">
       <h1 className="sr-only">ScalDive — tickets, rides and food in Accra</h1>
 
-      <BrandHeader user={user} />
+      {user ? (
+        <BrandHeader user={user} />
+      ) : (
+        <header className="flex items-center justify-between px-5 py-3.5 lg:hidden">
+          <Link href="/" aria-label="ScalDive — home">
+            <FlashLogo />
+          </Link>
+          <Link
+            href="/sign-in"
+            className="inline-flex h-9 items-center rounded-full bg-brand-soft px-3.5 text-[12.5px] font-bold text-brand-ink"
+          >
+            Sign in
+          </Link>
+        </header>
+      )}
 
       <HeroCarousel slides={slides} />
 

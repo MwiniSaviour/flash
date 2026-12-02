@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { RestaurantDetail } from "@/components/food/RestaurantDetail";
-import { getRestaurantBySlug } from "@/lib/flash/repository";
+import { publicReads } from "@/lib/flash/public-reads";
 import { pageSeo } from "@/lib/seo";
 
 export async function generateMetadata({
@@ -11,7 +11,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const restaurant = await getRestaurantBySlug(slug);
+  const restaurant = await publicReads.restaurant(slug);
 
   return {
     ...pageSeo({
@@ -25,7 +25,7 @@ export async function generateMetadata({
 
 export default async function RestaurantPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const restaurant = await getRestaurantBySlug(slug);
+  const restaurant = await publicReads.restaurant(slug);
 
   if (!restaurant) notFound();
 
