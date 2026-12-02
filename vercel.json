@@ -3,6 +3,14 @@
   "framework": "nextjs",
   "installCommand": "npm ci",
   "buildCommand": "npm run build",
+  "redirects": [
+    {
+      "source": "/:path*",
+      "destination": "https://scaldive.scalmint.com/:path*",
+      "permanent": true,
+      "has": [{ "type": "host", "value": "flash\\.scalmint\\.com" }]
+    }
+  ],
   "github": {
     "silent": true
   }
