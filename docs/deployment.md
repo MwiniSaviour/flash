@@ -33,8 +33,8 @@ deployment with no service keys is a fully working demo.
 |---|---|---|
 | `NEXT_PUBLIC_SITE_URL` | Production | Final origin, no trailing slash. Leave unset to use the Vercel host. |
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | All | Support address shown in Help & Support. |
-| `ADMIN_HOST` | Production | Host that serves the superadmin console, e.g. `admin.flash.scalmint.com`. |
-| `DATABASE_API_URL` | Server only | VPS PostgREST HTTPS endpoint, e.g. `https://db-api.flash.scalmint.com`. No Supabase cloud project. |
+| `ADMIN_HOST` | Production | Host that serves the superadmin console, e.g. `admin.scaldive.scalmint.com`. |
+| `DATABASE_API_URL` | Server only | VPS PostgREST HTTPS endpoint, e.g. `https://db-api.scaldive.scalmint.com`. No Supabase cloud project. |
 | `DATABASE_SERVICE_ROLE_KEY` | Server only | Signed HS256 `service_role` JWT for PostgREST; bypasses RLS. |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | All | Clerk session provider. |
 | `CLERK_SECRET_KEY` | Server only | Clerk server session. |
@@ -50,14 +50,14 @@ key names; no fixture is presented as real data.
 
 ## Superadmin subdomain
 
-The console is served from its own host, `admin.flash.scalmint.com`, and is not
+The console is served from its own host, `admin.scaldive.scalmint.com`, and is not
 linked from the customer profile.
 
 1. In Vercel, open the project's **Settings → Domains** and add
-   `admin.flash.scalmint.com`.
+   `admin.scaldive.scalmint.com`.
 2. At your DNS provider add a `CNAME` record for `admin` pointing to
    `cname.vercel-dns.com` (or the exact target Vercel shows for the domain).
-3. Set `ADMIN_HOST=admin.flash.scalmint.com` on the production environment and
+3. Set `ADMIN_HOST=admin.scaldive.scalmint.com` on the production environment and
    redeploy.
 
 The home route redirects that host's root to `/admin` on the server
@@ -65,7 +65,7 @@ The home route redirects that host's root to `/admin` on the server
 another host in production with 404; local development and Vercel preview
 deployments are exempt. The Clerk `publicMetadata.role === "admin"` check in
 `requireAdmin()` still gates every admin page and action, so the subdomain alone
-never grants access. Sign in at `https://admin.flash.scalmint.com/sign-in`.
+never grants access. Sign in at `https://admin.scaldive.scalmint.com/sign-in`.
 
 If `/admin` returns 404 after signing in, the account has no admin role. Roles
 live in Clerk's **public metadata** so they are visible in the Clerk Dashboard:
@@ -104,7 +104,7 @@ that a database has already run.
 ### Database API hostname
 
 PostgREST binds to `127.0.0.1:3001` on the VPS. `ops/flash/nginx-db-api.conf`
-exposes it at `https://db-api.flash.scalmint.com/rest/v1/` over HTTPS. The DNS A
+exposes it at `https://db-api.scaldive.scalmint.com/rest/v1/` over HTTPS. The DNS A
 record `db-api.flash` points at the VPS; TLS is a Let's Encrypt certificate
 managed by certbot. Set `DATABASE_API_URL` to that HTTPS origin in production.
 

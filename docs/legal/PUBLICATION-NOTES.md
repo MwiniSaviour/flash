@@ -36,7 +36,7 @@ documents are relied upon:
 - Release bundle delivered to
   `~/storage/downloads/scaldive-1.0-com.scalmart.scaldive.aab`, signed with the
   upload key, package `com.scalmart.scaldive`, version 1.0 (code 1). The AAB
-  shell loads the deployed site from `https://flash.scalmint.com`, so publish
+  shell loads the deployed site from `https://scaldive.scalmint.com`, so publish
   the site with these legal routes before submitting the bundle.
 - Play Console data safety declaration should use the categories listed at
   `/data-safety`: identity, contact details, location, transaction data and

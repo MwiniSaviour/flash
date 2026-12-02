@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { EventDetail } from "@/components/events/EventDetail";
 import { getEventBySlug } from "@/lib/flash/repository";
+import { pageSeo } from "@/lib/seo";
 
 export async function generateMetadata({
   params,
@@ -13,8 +14,12 @@ export async function generateMetadata({
   const event = await getEventBySlug(slug);
 
   return {
-    title: event?.title ?? "Event",
-    description: event?.description ?? "Tickets on ScalDive.",
+    ...pageSeo({
+      title: event?.title ?? "Event",
+      description: event?.description ?? "Tickets on ScalDive.",
+      path: `/events/${slug}`,
+      image: event?.image.src,
+    }),
   };
 }
 

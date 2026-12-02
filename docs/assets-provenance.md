@@ -10,7 +10,7 @@ commercial release; the legal notes at the bottom are load-bearing.
 
 | Class | Count | Origin | Licence status |
 |---|---|---|---|
-| Brand mark | 1 (inline SVG + `src/app/icon.svg` + `public/icon.svg`) | Drawn for this project | **Owned by this project.** |
+| Brand mark | 1 (inline SVG + `src/app/icon.svg` + `public/icon.svg` + `public/og-image.png`) | Drawn for this project | **Owned by this project.** |
 | Event photography (`images/event-*`) | 9 | Carried over from the reference app's research pass; 4 newly sourced from Unsplash | **Unverified (carried over) / Unsplash licence (new).** See §2. |
 | Food & restaurant photography (`images/dish-*`, `images/restaurant-*`) | 10 | Unsplash | **Unsplash licence — free to use, attribution appreciated.** |
 | Ride photography (`images/ride-*`) | 3 | Unsplash | **Unsplash licence.** |
@@ -20,7 +20,7 @@ commercial release; the legal notes at the bottom are load-bearing.
 | Empty-state illustration (`images/no-data-found.png`) | 1 | Supplied for this project's interface pass | **Unverified — prototype only.** See §7. |
 | Onboarding illustrations (`images/onboarding-*`) | 3 | Supplied for this project's onboarding pass, optimised to WebP | **Unverified — prototype only.** See §9. |
 
-Total files under `public/`: **40**.
+Total files under `public/`: **41**.
 
 ---
 
@@ -31,6 +31,7 @@ Total files under `public/`: **40**.
 | `src/components/flash/FlashLogo.tsx` | Drawn for this project | The five-bar pulse mark and the SCALDIVE / "Experience the best!" lock-up. Inline SVG, so it stays crisp at every density and can flip to white over imagery. |
 | `src/app/icon.svg` | Drawn for this project | The same mark as the app icon. |
 | `public/icon.svg` | Copy of `src/app/icon.svg` | The native shell's favicon; Vite serves it from the shared `public/` folder. |
+| `public/og-image.png` | Drawn for this project | The 1200 × 630 social share card: pulse mark, wordmark and the four services. |
 
 The reference repository shipped the *Radio Waa* wordmark, icon set and PWA
 icons under `public/assets/logo/`. Those were removed when the project was

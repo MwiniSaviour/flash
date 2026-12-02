@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
 
+import { pageSeo } from "@/lib/seo";
+
 import { LegalPage } from "@/components/legal/LegalPage";
 import { LEGAL_DOCUMENTS } from "@/lib/legal/documents";
 
-export const metadata: Metadata = { title: "Data Safety" };
+export const metadata: Metadata = {
+  ...pageSeo({ title: "Data Safety", path: "/data-safety" }),
+};
 
 const document = LEGAL_DOCUMENTS["data-safety"];
 

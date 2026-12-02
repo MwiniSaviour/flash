@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
 
+import { pageSeo } from "@/lib/seo";
+
 import { BusinessApplicationForm } from "@/components/dashboard/BusinessApplicationForm";
 
 export const metadata: Metadata = {
-  title: "Run a business on ScalDive",
-  description: "Apply to run a kitchen, promote events or drive for ScalDive.",
+  ...pageSeo({
+    title: "Run a business on ScalDive",
+    description: "Apply to run a kitchen, promote events or drive for ScalDive.",
+    path: "/business/apply",
+  }),
 };
 
 /**

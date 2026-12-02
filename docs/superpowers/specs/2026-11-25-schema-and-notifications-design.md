@@ -13,7 +13,7 @@ messages, an inbox with read state, and links that open the right record.
 
 - The demo fallbacks in `repository.ts` and `actions.ts` have been removed. A
   missing database now throws `Database is not configured.`
-- `DATABASE_API_URL` (`https://db-api.flash.scalmint.com`) is a PostgREST service.
+- `DATABASE_API_URL` (`https://db-api.scaldive.scalmint.com`) is a PostgREST service.
   It exposes `/rest/v1` and two RPCs (`reserve_ticket`, `release_ticket`) but no
   `exec_sql` endpoint, so migrations cannot be applied through it.
 - The available Supabase MCP server is bound to project ref

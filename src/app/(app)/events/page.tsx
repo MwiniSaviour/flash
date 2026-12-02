@@ -1,13 +1,18 @@
 import type { Metadata } from "next";
 
+import { pageSeo } from "@/lib/seo";
+
 import { EventsBrowser } from "@/components/events/EventsBrowser";
 import { currentCity } from "@/lib/flash/location-server";
 import { filterByCity } from "@/lib/flash/location";
 import { getUpcomingEvents } from "@/lib/flash/repository";
 
 export const metadata: Metadata = {
-  title: "Events",
-  description: "Concerts, comedy, festivals and food nights in your city.",
+  ...pageSeo({
+    title: "Events",
+    description: "Concerts, comedy, festivals and food nights in your city.",
+    path: "/events",
+  }),
 };
 
 export default async function EventsPage() {

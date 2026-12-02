@@ -19,7 +19,7 @@ Expected: all pass; no `demo: true` path in a successful write.
 
 Flash does not use a Supabase cloud project. The server talks to the VPS
 PostgREST API through `DATABASE_API_URL`, set to
-`https://db-api.flash.scalmint.com` in Vercel. The server-only
+`https://db-api.scaldive.scalmint.com` in Vercel. The server-only
 `DATABASE_SERVICE_ROLE_KEY` is an HS256 JWT signed with the VPS
 `PGRST_JWT_SECRET`. There is no browser database credential. Alongside Clerk,
 Cloudinary, Paystack and dispatch credentials, `assertProductionEnv()` fails the

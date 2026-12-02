@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { RestaurantDetail } from "@/components/food/RestaurantDetail";
 import { getRestaurantBySlug } from "@/lib/flash/repository";
+import { pageSeo } from "@/lib/seo";
 
 export async function generateMetadata({
   params,
@@ -13,8 +14,12 @@ export async function generateMetadata({
   const restaurant = await getRestaurantBySlug(slug);
 
   return {
-    title: restaurant?.name ?? "Kitchen",
-    description: restaurant?.tagline ?? "Order food on ScalDive.",
+    ...pageSeo({
+      title: restaurant?.name ?? "Kitchen",
+      description: restaurant?.tagline ?? "Order food on ScalDive.",
+      path: `/food/${slug}`,
+      image: restaurant?.image.src,
+    }),
   };
 }
 

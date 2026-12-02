@@ -38,7 +38,7 @@ if (process.env.FLASH_CAP_LIVE) {
   // so the shell loads the deployed app instead of a (non-functional) static
   // copy. This keeps payment, live location and push notifications working.
   config.server = config.server ?? {};
-  config.server.url = "https://flash.scalmint.com";
+  config.server.url = "https://scaldive.scalmint.com";
 }
 
 export default config;

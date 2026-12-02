@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+
 import { BrandHeader } from "@/components/flash/BrandHeader";
 import { SectionHeading } from "@/components/flash/ui";
 import { EventMiniCard } from "@/components/events/EventCards";
@@ -10,6 +12,7 @@ import { clock, relativeDay } from "@/lib/flash/format";
 import { filterByCity } from "@/lib/flash/location";
 import { currentCity } from "@/lib/flash/location-server";
 import type { ImageAsset } from "@/lib/flash/types";
+import { pageSeo } from "@/lib/seo";
 import {
   getCurrentUser,
   getRideQuote,
@@ -18,6 +21,10 @@ import {
   getUpcomingEvents,
   listRestaurants,
 } from "@/lib/flash/repository";
+
+export const metadata: Metadata = {
+  ...pageSeo({ title: "ScalDive — tickets, rides and food in one app", path: "/" }),
+};
 
 /**
  * Home — the blend.

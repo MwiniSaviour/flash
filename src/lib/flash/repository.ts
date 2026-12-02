@@ -1,10 +1,36 @@
+
+/** Demo sold-out requests are held with the other mutable fixtures. */
+function demoTicketRequests(): TicketRequest[] {
+  if (!demoStore.ticketRequests) {
+    demoStore.ticketRequests = [
+      {
+        id: "treq-demo-1",
+        eventId: "evt-urban-vibes-festival",
+        tierId: "tier-urban-vip",
+        userId: DEMO_USER_ID,
+        name: "Ama Owusu",
+        phone: "+233 24 555 0101",
+        email: "ama@example.gh",
+        quantity: 2,
+        status: "pending",
+        note: "Two seats together if possible.",
+        createdAt: "2026-11-18T09:20:00.000Z",
+        decidedAt: null,
+        eventTitle: "Urban Vibes Festival",
+        tierName: "VIP Experience",
+      },
+    ];
+  }
+  return demoStore.ticketRequests;
+}
+
 /**
  * The data seam.
  *
- * Every screen reads through this module. Reads come from Postgres and the row
- * mappers below turn the snake_case columns into the camelCase view models the
- * UI consumes. A missing database is a configuration failure, never a reason
- * to invent rows.
+ * Every screen reads through this module. When Supabase is connected the reads
+ * come from Postgres and the row mappers below turn the snake_case columns
+ * into the camelCase view models the UI consumes; when it is not, the seeded
+ * demo fixtures answer instead. No screen knows which one it got.
  *
  * The browser never touches the database. The repository runs on the server and
  * holds the service-role client, so every query has to scope itself to the
@@ -25,7 +51,14 @@ import { notifyCompletion } from "@/lib/notifications/service";
 import { releaseDriverPayoutForDispatch } from "@/lib/payments/service";
 import { createAdminClient, type AdminClient } from "@/lib/supabase/admin";
 
-import { rideQuote } from "./data/rides";
+import { accountStore } from "./account-store";
+import { user } from "./data/account";
+import { demoStore } from "./data/demo-store";
+import { businesses, incomingOrders, incomingTickets } from "./data/business";
+import { events } from "./data/events";
+import { DEMO_USER_ID } from "./data/business";
+import { restaurants } from "./data/food";
+import { rideClasses, rideQuote } from "./data/rides";
 import type { Delivery, PastDelivery } from "./data/tracking";
 import { canManageBusiness } from "./roles";
 import {
@@ -39,6 +72,7 @@ import {
 } from "./delivery";
 import { ensureProfile } from "./profile";
 import { discountLabel } from "./pricing";
+import { DEMO_TODAY } from "./format";
 import type {
   Booking,
   BookingStatus,
@@ -74,13 +108,6 @@ import type {
   TicketRequestRow,
   TicketTierRow,
 } from "./rows";
-
-/** The live path requires a database; absence is a configuration failure. */
-function requireClient(): AdminClient {
-  const client = createAdminClient();
-  if (!client) throw new Error("Database is not configured");
-  return client;
-}
 
 /* -------------------------------------------------------------------------- */
 /* Mappers                                                                     */
@@ -615,12 +642,15 @@ async function liveBookings(client: AdminClient, userId: string): Promise<Bookin
 /* -------------------------------------------------------------------------- */
 
 export async function listEvents(): Promise<Event[]> {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) return events;
   return liveEvents(client);
 }
 
 export async function getEventBySlug(slug: string): Promise<Event | undefined> {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) return events.find((event) => event.slug === slug);
+
   const { data, error } = await client
     .from("events")
     .select("*, event_tiers(*)")
@@ -635,7 +665,9 @@ export async function getEventBySlug(slug: string): Promise<Event | undefined> {
 }
 
 export async function getEventById(id: string): Promise<Event | undefined> {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) return events.find((event) => event.id === id);
+
   const { data, error } = await client
     .from("events")
     .select("*, event_tiers(*)")
@@ -651,7 +683,9 @@ export async function getEventById(id: string): Promise<Event | undefined> {
 
 /** The event the Events screen leads with. */
 export async function getFeaturedEvent(): Promise<Event | undefined> {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) return events.find((event) => event.featured) ?? events[0];
+
   const { data, error } = await client
     .from("events")
     .select("*, event_tiers(*)")
@@ -668,11 +702,17 @@ export async function getFeaturedEvent(): Promise<Event | undefined> {
 
 /** Soonest first, featured events included. */
 export async function getUpcomingEvents(): Promise<Event[]> {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) {
+    return [...events]
+      .filter((event) => event.date >= DEMO_TODAY)
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }
+
   const { data, error } = await client
     .from("events")
     .select("*, event_tiers(*)")
-    .gte("event_date", new Date().toISOString().slice(0, 10))
+    .gte("event_date", DEMO_TODAY)
     .order("event_date", { ascending: true });
 
   if (error) throw error;
@@ -684,7 +724,14 @@ export async function getUpcomingEvents(): Promise<Event[]> {
 
 /** Trending events, most-booked first. */
 export async function getTrendingEvents(limit = 4): Promise<Event[]> {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) {
+    return events
+      .filter((event) => event.trending)
+      .sort((a, b) => b.going - a.going)
+      .slice(0, limit);
+  }
+
   const { data, error } = await client
     .from("events")
     .select("*, event_tiers(*)")
@@ -700,12 +747,15 @@ export async function getTrendingEvents(limit = 4): Promise<Event[]> {
 }
 
 export async function listRestaurants(): Promise<Restaurant[]> {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) return restaurants;
   return liveRestaurants(client);
 }
 
 export async function getRestaurantBySlug(slug: string): Promise<Restaurant | undefined> {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) return restaurants.find((restaurant) => restaurant.slug === slug);
+
   const { data, error } = await client
     .from("restaurants")
     .select("*, menu_items(*, menu_item_sizes(*), menu_item_toppings(*))")
@@ -718,7 +768,7 @@ export async function getRestaurantBySlug(slug: string): Promise<Restaurant | un
   return toRestaurant(toRestaurantRecord(data as RestaurantWithMenuRow));
 }
 
-/** Restaurants ordered by how much ScalDive is moving them this week. */
+/** Restaurants ordered by how much Flash is moving them this week. */
 export async function getTrendingRestaurants(limit = 4): Promise<Restaurant[]> {
   const all = await listRestaurants();
   return [...all]
@@ -729,11 +779,13 @@ export async function getTrendingRestaurants(limit = 4): Promise<Restaurant[]> {
 /**
  * The quote the Ride screen opens with.
  *
- * The distance and duration are still the demo route — ScalDive has no maps yet —
+ * The distance and duration are still the demo route — Flash has no maps yet —
  * but the classes and their fares come from the database.
  */
 export async function getRideQuote(): Promise<RideQuote> {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) return { ...rideQuote, classes: rideClasses };
+
   const { data, error } = await client
     .from("ride_classes")
     .select("*")
@@ -745,7 +797,9 @@ export async function getRideQuote(): Promise<RideQuote> {
 }
 
 export async function getSavedPlaces(): Promise<SavedPlace[]> {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) return accountStore.savedPlaces ?? [];
+
   const userId = await currentUserId();
   if (!userId) return [];
 
@@ -765,7 +819,9 @@ export async function getSavedPlaces(): Promise<SavedPlace[]> {
 }
 
 export async function listTickets(): Promise<Ticket[]> {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) return [];
+
   const userId = await currentUserId();
   if (!userId) return [];
   return liveTickets(client, userId);
@@ -776,7 +832,9 @@ export async function listTickets(): Promise<Ticket[]> {
  * store so planner and admin screens have something to show.
  */
 export async function listTicketRequests(eventIds?: string[]): Promise<TicketRequest[]> {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) return demoTicketRequests();
+
   let query = client
     .from("ticket_requests")
     .select("*, events(title), event_tiers(name)")
@@ -821,7 +879,9 @@ export async function listUserPayments(): Promise<
     createdAt: string;
   }[]
 > {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) return [];
+
   const userId = await currentUserId();
   if (!userId) return [];
 
@@ -845,14 +905,18 @@ export async function listUserPayments(): Promise<
 }
 
 export async function listBookings(): Promise<Booking[]> {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) return [];
+
   const userId = await currentUserId();
   if (!userId) return [];
   return liveBookings(client, userId);
 }
 
 export async function getActiveOrder(): Promise<Order | undefined> {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) return undefined;
+
   const userId = await currentUserId();
   if (!userId) return undefined;
 
@@ -862,9 +926,21 @@ export async function getActiveOrder(): Promise<Order | undefined> {
 }
 
 export async function getCurrentUser(): Promise<FlashUser> {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) {
+    return {
+      ...user,
+      id: "guest",
+      name: "Customer",
+      email: "",
+      avatarUrl: "",
+      memberSince: "",
+      ...(accountStore.profile ?? {}),
+    };
+  }
+
   const userId = await currentUserId();
-  if (!userId) throw new Error("No signed-in customer.");
+  if (!userId) return user;
   return liveProfile(client, userId);
 }
 
@@ -875,7 +951,11 @@ export async function getCurrentUser(): Promise<FlashUser> {
  * offer. This reads the kitchens whose owner is the signed-in customer.
  */
 export async function listMyKitchens(): Promise<Restaurant[]> {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) {
+    return restaurants.filter((restaurant) => restaurant.ownerId);
+  }
+
   const userId = await currentUserId();
   if (!userId) return [];
 
@@ -899,7 +979,11 @@ export async function listMyKitchens(): Promise<Restaurant[]> {
  * treat a missing row as "finish setup", not as a foreign business.
  */
 export async function listKitchen(businessId: string): Promise<Restaurant | undefined> {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) {
+    return restaurants.find((restaurant) => restaurant.businessId === businessId);
+  }
+
   const userId = await currentUserId();
   if (!userId) return undefined;
 
@@ -936,7 +1020,9 @@ function toBusiness(row: BusinessRow): Business {
 
 /** Every business the signed-in account has applied for or runs. */
 export async function listBusinesses(): Promise<Business[]> {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) return businesses;
+
   const userId = await currentUserId();
   if (!userId) return [];
 
@@ -984,7 +1070,9 @@ export async function isBusinessAccount(): Promise<boolean> {
   const role = await currentRole();
   if (canManageBusiness(role)) return true;
 
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) return false;
+
   const userId = await currentUserId();
   if (!userId) return false;
 
@@ -1001,7 +1089,9 @@ export async function isBusinessAccount(): Promise<boolean> {
 
 /** The events the signed-in account promotes. */
 export async function listMyEvents(): Promise<Event[]> {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) return events.filter((event) => event.ownerId === DEMO_USER_ID);
+
   const userId = await currentUserId();
   if (!userId) return [];
 
@@ -1020,7 +1110,9 @@ export async function listMyEvents(): Promise<Event[]> {
 
 /** The events one business promotes, not the whole account's. */
 export async function listEventsForBusiness(businessId: string): Promise<Event[]> {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) return events.filter((event) => event.businessId === businessId);
+
   const userId = await currentUserId();
   if (!userId) return [];
 
@@ -1040,7 +1132,11 @@ export async function listEventsForBusiness(businessId: string): Promise<Event[]
 
 /** The orders a kitchen has to deal with. */
 export async function listIncomingOrders(restaurantId: string): Promise<Order[]> {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) {
+    return incomingOrders.filter((order) => order.restaurantId === restaurantId);
+  }
+
   const { data, error } = await client
     .from("orders")
     .select("*, restaurants(*), drivers(*), order_lines(*)")
@@ -1054,7 +1150,11 @@ export async function listIncomingOrders(restaurantId: string): Promise<Order[]>
 
 /** The tickets an event manager has to confirm. */
 export async function listIncomingTickets(eventIds: string[]): Promise<Ticket[]> {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) {
+    return incomingTickets.filter((ticket) => eventIds.includes(ticket.eventId));
+  }
+
   if (eventIds.length === 0) return [];
 
   const { data, error } = await client
@@ -1077,6 +1177,15 @@ export type ConsoleCustomer = {
   spend: number;
 };
 
+/** The demo people behind the seeded orders and tickets. */
+const DEMO_CUSTOMERS = [
+  { id: "usr-kofi-mensah", name: "Kofi Mensah", email: "kofi@example.gh" },
+  { id: "usr-efua-ansah", name: "Efua Ansah", email: "efua@example.gh" },
+  { id: "usr-ama-boateng", name: "Ama Boateng", email: "ama@example.gh" },
+  { id: "usr-yaw-opoku", name: "Yaw Opoku", email: "yaw@example.gh" },
+  { id: "usr-naa-dzifa", name: "Naa Dzifa", email: "naa@example.gh" },
+];
+
 /**
  * The customers of one business, aggregated from the orders or tickets that
  * belong to its venues. The service role bypasses RLS, so the venue ids are
@@ -1086,7 +1195,38 @@ export async function listCustomers(
   businessId: string,
   kind: "restaurant" | "events",
 ): Promise<ConsoleCustomer[]> {
-  const client = requireClient();
+  const client = createAdminClient();
+
+  if (!client) {
+    const kitchen = restaurants.find((entry) => entry.businessId === businessId);
+    const ownedEvents = events.filter((entry) => entry.businessId === businessId);
+    const totals = new Map<string, ConsoleCustomer>();
+
+    const add = (index: number, orders: number, tickets: number, spend: number) => {
+      const person = DEMO_CUSTOMERS[index % DEMO_CUSTOMERS.length];
+      const row = totals.get(person.id) ?? { ...person, orders: 0, tickets: 0, spend: 0 };
+      row.orders += orders;
+      row.tickets += tickets;
+      row.spend += spend;
+      totals.set(person.id, row);
+    };
+
+    if (kind === "restaurant" && kitchen) {
+      incomingOrders
+        .filter((order) => order.restaurantId === kitchen.id)
+        .forEach((order, index) => add(index, 1, 0, order.subtotal - order.discount));
+    } else {
+      incomingTickets
+        .filter((ticket) => ownedEvents.some((entry) => entry.id === ticket.eventId))
+        .forEach((ticket, index) => {
+          const event = ownedEvents.find((entry) => entry.id === ticket.eventId);
+          const tier = event?.tiers.find((entry) => entry.id === ticket.tierId);
+          add(index, 0, ticket.quantity, (tier?.price ?? 0) * ticket.quantity);
+        });
+    }
+
+    return [...totals.values()];
+  }
 
   const readPurchases = async () => {
     if (kind === "restaurant") {
@@ -1163,7 +1303,9 @@ export async function listCustomers(
 
 /** Everything of the customer's that is still moving. */
 export async function listDeliveries(): Promise<Delivery[]> {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) return [];
+
   const userId = await currentUserId();
   if (!userId) return [];
 
@@ -1188,7 +1330,9 @@ export async function listDeliveries(): Promise<Delivery[]> {
 
 /** Everything that has already arrived. */
 export async function listPastDeliveries(): Promise<PastDelivery[]> {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) return [];
+
   const userId = await currentUserId();
   if (!userId) return [];
 
@@ -1207,7 +1351,9 @@ export async function listPastDeliveries(): Promise<PastDelivery[]> {
 
 /** One delivery, for its own screen. */
 export async function getDelivery(id: string): Promise<Delivery | undefined> {
-  const client = requireClient();
+  const client = createAdminClient();
+  if (!client) return undefined;
+
   const userId = await currentUserId();
   if (!userId) return undefined;
 

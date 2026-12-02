@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { pageSeo } from "@/lib/seo";
+
 import { RideScreen } from "@/components/ride/RideScreen";
 import {
   getCurrentUser,
@@ -8,8 +10,11 @@ import {
 } from "@/lib/flash/repository";
 
 export const metadata: Metadata = {
-  title: "Ride",
-  description: "Book a keke, taxi, trotro or private ride across Accra with ScalDive.",
+  ...pageSeo({
+    title: "Ride",
+    description: "Book a keke, taxi, trotro or private ride across Accra with ScalDive.",
+    path: "/ride",
+  }),
 };
 
 export default async function RidePage() {
