@@ -5,6 +5,12 @@
   "buildCommand": "npm run build",
   "redirects": [
     {
+      "source": "/",
+      "destination": "https://scaldive.scalmint.com",
+      "permanent": true,
+      "has": [{ "type": "host", "value": "flash\\.scalmint\\.com" }]
+    },
+    {
       "source": "/:path*",
       "destination": "https://scaldive.scalmint.com/:path*",
       "permanent": true,
