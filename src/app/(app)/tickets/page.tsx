@@ -3,11 +3,22 @@ import type { Metadata } from "next";
 import { ProfilePageHeader } from "@/components/dashboard/ProfilePageHeader";
 import { TicketRow } from "@/components/tickets/TicketRow";
 import { NoData } from "@/components/flash/NoData";
+import { SignInPrompt } from "@/components/flash/SignInPrompt";
+import { publicReads } from "@/lib/flash/public-reads";
 import { listEvents, listTickets } from "@/lib/flash/repository";
 
 export const metadata: Metadata = { title: "My tickets" };
 
 export default async function TicketsPage() {
+  if (!(await publicReads.currentUser())) {
+    return (
+      <SignInPrompt
+        title="Sign in to see your tickets"
+        body="Your event passes and their gate codes live behind your account."
+      />
+    );
+  }
+
   const [tickets, events] = await Promise.all([listTickets(), listEvents()]);
 
   return (

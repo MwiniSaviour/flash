@@ -5,9 +5,11 @@ import { BookingCode } from "@/components/flash/BookingCode";
 import { NoData } from "@/components/flash/NoData";
 import { Icon } from "@/components/flash/Icon";
 import { PassActions } from "@/components/flash/PassActions";
+import { SignInPrompt } from "@/components/flash/SignInPrompt";
 import { StatusBadge } from "@/components/flash/ui";
 import { CancelDeliveryButton } from "@/components/track/CancelDeliveryButton";
 import { LiveDeliveryTracking } from "@/components/track/LiveDeliveryTracking";
+import { publicReads } from "@/lib/flash/public-reads";
 import { getDelivery } from "@/lib/flash/repository";
 
 export const metadata: Metadata = {
@@ -27,6 +29,18 @@ export default async function ParcelDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+
+  if (!(await publicReads.currentUser())) {
+    return (
+      <div className="px-5 pb-6 pt-3">
+        <SignInPrompt
+          title="Sign in to track your parcel"
+          body="The courier, route and handover code live behind your account."
+        />
+      </div>
+    );
+  }
+
   const delivery = await getDelivery(id);
   const parcel = delivery?.kind === "parcel" ? delivery : undefined;
 

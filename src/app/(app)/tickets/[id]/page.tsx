@@ -5,7 +5,9 @@ import { notFound } from "next/navigation";
 import { BookingCode } from "@/components/flash/BookingCode";
 import { Icon } from "@/components/flash/Icon";
 import { PassActions } from "@/components/flash/PassActions";
+import { SignInPrompt } from "@/components/flash/SignInPrompt";
 import { dayMonth, distance, timeRange } from "@/lib/flash/format";
+import { publicReads } from "@/lib/flash/public-reads";
 import { getEventById, listTickets } from "@/lib/flash/repository";
 
 export const metadata: Metadata = {
@@ -25,6 +27,16 @@ export default async function TicketPassPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+
+  if (!(await publicReads.currentUser())) {
+    return (
+      <SignInPrompt
+        title="Sign in to view your pass"
+        body="Your ticket and its gate code live behind your account."
+      />
+    );
+  }
+
   const tickets = await listTickets();
   const ticket = tickets.find((item) => item.id === id);
 

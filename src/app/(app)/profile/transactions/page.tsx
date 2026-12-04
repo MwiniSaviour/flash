@@ -3,13 +3,24 @@ import type { Metadata } from "next";
 import { DataTable } from "@/components/dashboard/DataTable";
 import { DetailGrid } from "@/components/dashboard/DataTable";
 import { ProfilePageHeader } from "@/components/dashboard/ProfilePageHeader";
+import { SignInPrompt } from "@/components/flash/SignInPrompt";
 import { StatusBadge } from "@/components/flash/ui";
 import { cedis } from "@/lib/flash/format";
+import { publicReads } from "@/lib/flash/public-reads";
 import { listUserPayments } from "@/lib/flash/repository";
 
 export const metadata: Metadata = { title: "Transaction history" };
 
 export default async function TransactionsPage() {
+  if (!(await publicReads.currentUser())) {
+    return (
+      <SignInPrompt
+        title="Sign in to see transactions"
+        body="Your payments and their references live behind your account."
+      />
+    );
+  }
+
   const payments = await listUserPayments();
 
   return (

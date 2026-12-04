@@ -6,9 +6,11 @@ import { NoData } from "@/components/flash/NoData";
 import { ConfirmDeliveryButton } from "@/components/flash/ConfirmDeliveryButton";
 import { Icon } from "@/components/flash/Icon";
 import { PassActions } from "@/components/flash/PassActions";
+import { SignInPrompt } from "@/components/flash/SignInPrompt";
 import { StatusBadge } from "@/components/flash/ui";
 import { LiveDeliveryTracking } from "@/components/track/LiveDeliveryTracking";
 import { cedis } from "@/lib/flash/format";
+import { publicReads } from "@/lib/flash/public-reads";
 import { getDelivery } from "@/lib/flash/repository";
 
 export const metadata: Metadata = {
@@ -24,6 +26,18 @@ export const metadata: Metadata = {
  */
 export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+
+  if (!(await publicReads.currentUser())) {
+    return (
+      <div className="px-5 pb-6 pt-3">
+        <SignInPrompt
+          title="Sign in to track your order"
+          body="The rider, receipt and delivery code live behind your account."
+        />
+      </div>
+    );
+  }
+
   const delivery = await getDelivery(id);
   const order = delivery?.kind === "order" ? delivery : undefined;
 
