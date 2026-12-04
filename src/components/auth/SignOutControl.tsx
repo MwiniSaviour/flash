@@ -9,14 +9,17 @@ import { useSession } from "@/lib/auth/session";
  * provider (and no session to end), so it shows a quiet disabled control.
  */
 export function SignOutControl() {
-  const { demo } = useSession();
+  const { demo, loading } = useSession();
 
-  if (demo) {
+  // Never mount Clerk's component until its provider has finished loading.
+  // Rendering it earlier is what throws "SignOutButton can only be used
+  // within the <ClerkProvider>" during a slow startup.
+  if (demo || loading) {
     return (
       <button
         type="button"
         disabled
-        title="Demo mode"
+        title={demo ? "Demo mode" : "Loading"}
         className="w-full cursor-not-allowed px-3 py-2 text-left text-[13.5px] font-semibold text-muted-soft"
       >
         Sign out

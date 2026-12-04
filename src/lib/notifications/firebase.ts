@@ -32,7 +32,7 @@ export async function registerFirebasePush(): Promise<boolean> {
   const messaging = getMessaging(app);
 
   onMessage(messaging, (payload) => {
-    const title = payload.notification?.title ?? "Flash";
+    const title = payload.notification?.title ?? "ScalDive";
     const body = payload.notification?.body ?? "";
     new Notification(title, {
       body,

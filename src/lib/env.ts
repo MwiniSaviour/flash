@@ -259,6 +259,6 @@ export function assertProductionEnv(): void {
 
   const missing = required.filter(([, value]) => !value).map(([name]) => name);
   if (missing.length) {
-    throw new Error(`Flash is not configured: ${missing.join(", ")}`);
+    throw new Error(`ScalDive is not configured: ${missing.join(", ")}`);
   }
 }

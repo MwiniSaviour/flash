@@ -38,7 +38,7 @@ describe("assertProductionEnv", () => {
     vi.stubEnv("DATABASE_SERVICE_ROLE_KEY", "");
     resetEnvCache();
     expect(() => assertProductionEnv()).toThrow(
-      "Flash is not configured: DATABASE_SERVICE_ROLE_KEY",
+      "ScalDive is not configured: DATABASE_SERVICE_ROLE_KEY",
     );
   });
 
@@ -46,7 +46,7 @@ describe("assertProductionEnv", () => {
     for (const key of REQUIRED) vi.stubEnv(key, "");
     resetEnvCache();
     expect(() => assertProductionEnv()).toThrow(
-      `Flash is not configured: ${REQUIRED.join(", ")}`,
+      `ScalDive is not configured: ${REQUIRED.join(", ")}`,
     );
   });
 

@@ -421,7 +421,7 @@ export async function publishEvent(input: {
     id: eventId,
     slug,
     title,
-    subtitle: "New on Flash",
+    subtitle: "New on ScalDive",
     description: input.title.trim(),
     venue: input.venue.trim(),
     neighbourhood: input.neighbourhood.trim(),

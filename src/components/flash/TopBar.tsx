@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { AccountControl } from "@/components/auth/AccountControl";
 import { Icon } from "@/components/flash/Icon";
 import type { FlashUser } from "@/lib/flash/types";
@@ -24,13 +26,13 @@ export function TopBar({ user }: { user: FlashUser }) {
         />
       </form>
 
-      <button
-        type="button"
+      <Link
+        href="/profile/notifications"
         aria-label="Notifications"
         className="grid h-10 w-10 place-items-center rounded-full text-icon-idle transition-colors hover:bg-surface-2"
       >
         <Icon name="bell" size={20} />
-      </button>
+      </Link>
 
       <AccountControl user={user} />
     </header>

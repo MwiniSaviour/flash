@@ -55,7 +55,7 @@ export function ProfileControl({
   if (variant === "button") {
     return (
       <Link
-        href="/profile/settings"
+        href="/profile/settings#details"
         className={`inline-flex items-center gap-1.5 text-[13.5px] font-bold text-brand-ink transition-colors hover:text-brand ${className}`}
       >
         Edit profile

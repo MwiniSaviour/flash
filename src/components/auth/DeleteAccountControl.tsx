@@ -77,7 +77,8 @@ function DeleteAccountButton() {
 
 /** Play requires in-app account deletion wherever an account can be created. */
 export function DeleteAccountControl() {
-  const { demo } = useSession();
-  if (demo) return null;
+  const { demo, loading } = useSession();
+  // The button calls useClerk(); it must not mount before Clerk resolves.
+  if (demo || loading) return null;
   return <DeleteAccountButton />;
 }

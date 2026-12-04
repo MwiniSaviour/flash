@@ -45,7 +45,6 @@ export default async function ProfilePage() {
       <h1 className="sr-only">Your profile</h1>
 
       <section className="flex items-center gap-4 px-5 pt-4">
-        <ProfileControl user={user} size={84} className="ring-[2px] ring-white" />
         <div className="min-w-0">
           <p className="truncate text-[20px] font-bold tracking-[-0.02em] text-ink">{user.name}</p>
           <p className="mt-0.5 truncate text-[13px] text-muted">{user.email}</p>
