@@ -6,12 +6,22 @@ import { SignOutControl } from "@/components/auth/SignOutControl";
 import { AccountSettingsForm } from "@/components/dashboard/AccountSettingsForm";
 import { ProfilePageHeader } from "@/components/dashboard/ProfilePageHeader";
 import { Icon } from "@/components/flash/Icon";
-import { getCurrentUser } from "@/lib/flash/repository";
+import { SignInPrompt } from "@/components/flash/SignInPrompt";
+import { publicReads } from "@/lib/flash/public-reads";
 
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function ProfileSettingsPage() {
-  const user = await getCurrentUser();
+  const user = await publicReads.currentUser();
+
+  if (!user) {
+    return (
+      <SignInPrompt
+        title="Sign in to manage your account"
+        body="Sign in to update your profile, notifications and security settings."
+      />
+    );
+  }
 
   return (
     <>

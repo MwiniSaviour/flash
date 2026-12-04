@@ -12,6 +12,7 @@ import {
   getUpcomingEvents,
   listDeliveries,
   listEvents,
+  listPastDeliveries,
   listRestaurants,
 } from "@/lib/flash/repository";
 import { rideQuote as demoRideQuote } from "@/lib/flash/data/rides";
@@ -39,6 +40,7 @@ export const publicReads = {
   currentUser: () => safe(() => getCurrentUser(), null),
   savedPlaces: () => safe(() => getSavedPlaces(), []),
   deliveries: () => safe(() => listDeliveries(), []),
+  pastDeliveries: () => safe(() => listPastDeliveries(), []),
   activeOrder: () => safe(() => getActiveOrder(), undefined),
   event: (slug: string) => safe(() => getEventBySlug(slug), undefined),
   restaurant: (slug: string) => safe(() => getRestaurantBySlug(slug), undefined),

@@ -5,21 +5,28 @@ import { ProfileControl } from "@/components/auth/ProfileControl";
 import { NotificationPreference } from "@/components/dashboard/NotificationInbox";
 import { AccountRow } from "@/components/flash/Account";
 import { Icon } from "@/components/flash/Icon";
+import { SignInPrompt } from "@/components/flash/SignInPrompt";
 import { getNotifications } from "@/lib/flash/notifications";
-import {
-  getCurrentUser,
-  listBookings,
-  listBusinesses,
-  listTickets,
-} from "@/lib/flash/repository";
+import { publicReads } from "@/lib/flash/public-reads";
+import { listBookings, listBusinesses, listTickets } from "@/lib/flash/repository";
 
 export const metadata: Metadata = {
   title: "Your profile",
 };
 
 export default async function ProfilePage() {
-  const [user, businesses, tickets, bookings, inbox] = await Promise.all([
-    getCurrentUser(),
+  const user = await publicReads.currentUser();
+
+  if (!user) {
+    return (
+      <SignInPrompt
+        title="Sign in to see your profile"
+        body="Your tickets, rides, orders and saved details live behind your account."
+      />
+    );
+  }
+
+  const [businesses, tickets, bookings, inbox] = await Promise.all([
     listBusinesses(),
     listTickets(),
     listBookings(),
