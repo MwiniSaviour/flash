@@ -12,6 +12,9 @@ export type FlashEnv = {
   readonly supportEmail: string | null;
   readonly databaseApiUrl: string | null;
   readonly databaseServiceRoleKey: string | null;
+  /** Shared ops database, used only for the unified admin notification feed. */
+  readonly unifiedDatabaseUrl: string | null;
+  readonly unifiedNotificationUserId: string | null;
   readonly clerkPublishableKey: string | null;
   readonly clerkSecretKey: string | null;
   readonly clerkWebhookSecret: string | null;
@@ -83,6 +86,8 @@ export function getEnv(): FlashEnv {
     databaseServiceRoleKey:
       clean(process.env.DATABASE_SERVICE_ROLE_KEY) ??
       clean(process.env.SUPABASE_SERVICE_ROLE_KEY),
+    unifiedDatabaseUrl: clean(process.env.UNIFIED_DATABASE_URL),
+    unifiedNotificationUserId: clean(process.env.UNIFIED_NOTIFICATION_USER_ID),
     clerkPublishableKey: clean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY),
     clerkSecretKey: clean(process.env.CLERK_SECRET_KEY),
     clerkWebhookSecret: clean(process.env.CLERK_WEBHOOK_SECRET),

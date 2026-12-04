@@ -11,6 +11,7 @@ import {
 } from "./copy";
 import { sendEmail } from "./email";
 import { dispatchPush } from "./push";
+import { mirrorToUnifiedAdmin } from "./unified";
 import type { NotificationRefType, NotifyInput } from "./types";
 
 function mintId(): string {
@@ -63,6 +64,7 @@ export async function notify(input: NotifyInput): Promise<void> {
       enabled && input.sendEmail !== false
         ? sendEmail(to, input.title, input.emailBody ?? input.body)
         : Promise.resolve("skipped" as const),
+      mirrorToUnifiedAdmin(input),
     ]);
 
     if (client) {
