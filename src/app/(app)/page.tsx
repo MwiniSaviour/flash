@@ -10,15 +10,21 @@ import { RestaurantRailCard } from "@/components/food/RestaurantCards";
 import { HeroCarousel, type HeroSlide } from "@/components/home/HeroCarousel";
 import { UpNextTile } from "@/components/home/UpNextTile";
 import { RideBriefCard } from "@/components/ride/RideBriefCard";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { clock, relativeDay } from "@/lib/flash/format";
 import { filterByCity } from "@/lib/flash/location";
 import { currentCity } from "@/lib/flash/location-server";
 import type { ImageAsset } from "@/lib/flash/types";
-import { pageSeo } from "@/lib/seo";
+import { SITE_DESCRIPTION, pageSeo } from "@/lib/seo";
 import { publicReads } from "@/lib/flash/public-reads";
+import { collectionNode, webPageNode } from "@/lib/structured-data";
 
 export const metadata: Metadata = {
-  ...pageSeo({ title: "ScalDive — tickets, rides and food in one app", path: "/" }),
+  ...pageSeo({
+    title: "ScalDive — Event Tickets, Food Delivery, Rides & Parcels in Wa, Ghana",
+    description: SITE_DESCRIPTION,
+    path: "/",
+  }),
 };
 
 /**
@@ -129,7 +135,32 @@ export default async function HomePage() {
 
   return (
     <div className="pb-5">
-      <h1 className="sr-only">ScalDive — tickets, rides and food in Accra</h1>
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@graph": [
+            webPageNode({
+              name: "ScalDive — tickets, food, rides and parcels in Wa, Ghana",
+              description: SITE_DESCRIPTION,
+              path: "/",
+            }),
+            collectionNode({
+              name: "ScalDive services in Wa",
+              description: "Event tickets, food delivery, rides and parcel delivery in Wa, Ghana.",
+              path: "/",
+              items: [
+                { name: "Event tickets in Wa", path: "/event-tickets-wa" },
+                { name: "Food delivery in Wa", path: "/food-delivery-wa" },
+                { name: "Rides in Wa", path: "/ride-hailing-wa" },
+                { name: "Parcel delivery in Wa", path: "/parcel-delivery-wa" },
+              ],
+            }),
+          ],
+        }}
+      />
+      <h1 className="sr-only">
+        ScalDive — event tickets, food delivery, rides and parcels in Wa, Ghana
+      </h1>
 
       {user ? (
         <BrandHeader user={user} />
@@ -181,6 +212,33 @@ export default async function HomePage() {
 
       <section className="mt-6">
         <RideBriefCard quote={quote} />
+      </section>
+
+      <section className="mt-8 px-5 pb-4">
+        <h2 className="text-[18px] font-bold leading-tight tracking-[-0.02em] text-ink">
+          Tickets, food, rides and parcels in Wa, Ghana
+        </h2>
+        <p className="mt-2 text-[13px] leading-relaxed text-muted">
+          ScalDive is built in Wa and Wa leads the roadmap. Use one account for event tickets,
+          food delivery, rides and parcel delivery — Wa first, with Accra listings live today.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {[
+            { href: "/event-tickets-wa", label: "Event tickets in Wa" },
+            { href: "/food-delivery-wa", label: "Food delivery in Wa" },
+            { href: "/ride-hailing-wa", label: "Rides in Wa" },
+            { href: "/parcel-delivery-wa", label: "Parcel delivery in Wa" },
+            { href: "/wa", label: "ScalDive in Wa" },
+          ].map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className="inline-flex h-9 items-center rounded-full border border-line bg-surface px-3.5 text-[12px] font-semibold text-brand-ink"
+            >
+              {link.label}
+            </Link>
+          ))}
+        </div>
       </section>
     </div>
   );

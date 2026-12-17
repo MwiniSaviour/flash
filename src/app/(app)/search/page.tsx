@@ -4,9 +4,11 @@ import { SearchScreen } from "@/components/search/SearchScreen";
 import { filterByCity } from "@/lib/flash/location";
 import { currentCity } from "@/lib/flash/location-server";
 import { listEvents, listRestaurants } from "@/lib/flash/repository";
+import { noIndex } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Search",
+  robots: noIndex,
 };
 
 export default async function SearchPage({

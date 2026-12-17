@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { RestaurantDetail } from "@/components/food/RestaurantDetail";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { publicReads } from "@/lib/flash/public-reads";
 import { pageSeo } from "@/lib/seo";
+import { breadcrumbNode, restaurantNode } from "@/lib/structured-data";
 
 export async function generateMetadata({
   params,
@@ -13,14 +15,27 @@ export async function generateMetadata({
   const { slug } = await params;
   const restaurant = await publicReads.restaurant(slug);
 
-  return {
-    ...pageSeo({
-      title: restaurant?.name ?? "Kitchen",
-      description: restaurant?.tagline ?? "Order food on ScalDive.",
-      path: `/food/${slug}`,
-      image: restaurant?.image.src,
-    }),
-  };
+  return pageSeo({
+    title: restaurant
+      ? `${restaurant.name} — ${restaurant.cuisine} in ${restaurant.neighbourhood}`
+      : "Kitchen",
+    description: restaurant
+      ? `${restaurant.tagline} Order ${restaurant.cuisine} from ${restaurant.name} in ${restaurant.neighbourhood} on ScalDive.`
+      : "Order food on ScalDive.",
+    path: `/food/${slug}`,
+    image: restaurant?.image.src,
+    imageAlt: restaurant?.image.alt,
+    keywords: restaurant
+      ? [
+          restaurant.name,
+          `${restaurant.name} menu`,
+          `${restaurant.cuisine} ${restaurant.neighbourhood}`,
+          `food delivery ${restaurant.neighbourhood}`,
+          "food delivery Ghana",
+          "ScalDive",
+        ]
+      : undefined,
+  });
 }
 
 export default async function RestaurantPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -29,5 +44,22 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
 
   if (!restaurant) notFound();
 
-  return <RestaurantDetail restaurant={restaurant} />;
+  return (
+    <>
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@graph": [
+            restaurantNode(restaurant),
+            breadcrumbNode([
+              { name: "ScalDive", path: "/" },
+              { name: "Food", path: "/food" },
+              { name: restaurant.name, path: `/food/${restaurant.slug}` },
+            ]),
+          ],
+        }}
+      />
+      <RestaurantDetail restaurant={restaurant} />
+    </>
+  );
 }

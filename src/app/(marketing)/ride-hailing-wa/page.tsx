@@ -1,0 +1,127 @@
+import type { Metadata } from "next";
+
+import { MarketingPage } from "@/components/marketing/MarketingPage";
+import { JsonLd } from "@/components/seo/JsonLd";
+import { pageSeo } from "@/lib/seo";
+import {
+  breadcrumbNode,
+  faqNode,
+  serviceNode,
+  webPageNode,
+} from "@/lib/structured-data";
+
+const path = "/ride-hailing-wa";
+
+export const metadata: Metadata = pageSeo({
+  title: "Book a Ride in Wa, Ghana — Taxi, Keke & Trotro Fares",
+  description:
+    "Book a ride in Wa, Ghana with ScalDive. See the fare before you confirm, choose a taxi, keke or trotro, and keep your trips and saved places in one app.",
+  path,
+  keywords: [
+    "ride hailing Wa",
+    "book a ride Wa",
+    "taxi Wa",
+    "taxi Wa Ghana",
+    "keke Wa",
+    "trotro Wa",
+    "Wa transport",
+    "ride booking Ghana",
+  ],
+});
+
+const faqs = [
+  {
+    question: "How do I book a ride in Wa on ScalDive?",
+    answer:
+      "Open Ride, enter your pickup and destination, choose a ride class and confirm. The fare is shown before you book, with the estimated distance and time.",
+  },
+  {
+    question: "Which ride classes are available?",
+    answer:
+      "ScalDive lists bike, standard car, comfort and larger vehicle classes with seats, wait time and price for each option. The classes shown depend on what drivers are available in your area.",
+  },
+  {
+    question: "Can I save places I travel to often?",
+    answer:
+      "Yes. Saved places let you pick home, work, school or a favourite spot without typing the address again. You can add and remove them from your profile.",
+  },
+];
+
+export default function RideHailingWaPage() {
+  return (
+    <>
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@graph": [
+            webPageNode({
+              name: "Book a Ride in Wa, Ghana",
+              description:
+                "Book a taxi, keke or trotro ride in Wa, Ghana with ScalDive.",
+              path,
+            }),
+            breadcrumbNode([
+              { name: "ScalDive", path: "/" },
+              { name: "Wa", path: "/wa" },
+              { name: "Rides", path },
+            ]),
+            serviceNode({
+              name: "ScalDive rides",
+              description:
+                "Ride booking in Wa, Ghana with upfront fares, ride classes and saved places.",
+              path,
+              serviceType: "Ride-hailing",
+            }),
+            faqNode(faqs),
+          ],
+        }}
+      />
+      <MarketingPage
+        title="Book a ride in Wa, Ghana"
+        intro="ScalDive is bringing upfront ride booking to Wa. See the fare before you confirm, choose the ride that fits the trip and keep your saved places in the same app you use for tickets, food and parcels."
+        cta={{ href: "/ride", label: "Book a ride" }}
+        sections={[
+          {
+            heading: "Know the fare before you go",
+            paragraphs: [
+              "ScalDive shows the pickup, destination, estimated distance and duration before you confirm. Each ride class lists its seats, expected wait and price in Ghana cedis, so you can choose the right vehicle instead of negotiating at the roadside.",
+              "From a quick keke or bike run to a comfort car for the family, the ride screen compares the options side by side.",
+            ],
+            links: [
+              { href: "/ride", label: "Open Ride" },
+              { href: "/wa", label: "ScalDive in Wa" },
+              { href: "/parcel-delivery-wa", label: "Send a parcel instead" },
+            ],
+          },
+          {
+            heading: "How a ride works",
+            bullets: [
+              "Enter your pickup and destination, or pick one of your saved places.",
+              "Compare ride classes, seats and fares. The quote is shown before you confirm.",
+              "Book the ride and follow the trip from the pickup to the drop-off.",
+              "Your rides stay in your booking history with the reference for your records.",
+            ],
+          },
+          {
+            heading: "Built for Wa's roads",
+            paragraphs: [
+              "Wa is not Accra. The town has its own routes, its own busy hours and a mix of taxis, kekes, motorbikes and trotros. ScalDive starts from Wa so the service fits how people actually move here, with local driver partners and local support.",
+              "ScalDive is a ScalMint product based in Piisi, Wa. Accra listings are live today while driver onboarding in Wa runs.",
+            ],
+          },
+          {
+            heading: "Drive with ScalDive",
+            paragraphs: [
+              "If you drive a taxi, keke, motorbike or trotro in Wa, apply to join as a driver partner. Approved drivers get trip requests through the ScalDive driver tool.",
+            ],
+            links: [
+              { href: "/for-business", label: "Drive with ScalDive" },
+              { href: "/business/apply", label: "Apply as a driver" },
+            ],
+          },
+        ]}
+        faqs={faqs}
+      />
+    </>
+  );
+}

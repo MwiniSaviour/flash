@@ -4,22 +4,61 @@ import "@fontsource-variable/inter";
 import "./globals.css";
 
 import { CapacitorBackButton } from "@/components/CapacitorBackButton";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { PushRegistrationBridge } from "@/components/flash/PushRegistrationBridge";
 import { ToastProvider } from "@/components/flash/ToastProvider";
 import { SessionProvider } from "@/lib/auth/session";
 import { getEnv } from "@/lib/env";
-import { OG_IMAGE, SITE_DESCRIPTION, SITE_NAME } from "@/lib/seo";
+import {
+  OG_IMAGE,
+  OG_IMAGE_ALT,
+  SITE_DESCRIPTION,
+  SITE_KEYWORDS,
+  SITE_NAME,
+  absoluteUrl,
+} from "@/lib/seo";
+import {
+  organizationNode,
+  siteNavigationNode,
+  webApplicationNode,
+  websiteNode,
+} from "@/lib/structured-data";
+
+const verification: NonNullable<Metadata["verification"]> = {};
+if (process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION) {
+  verification.google = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
+}
+if (process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION) {
+  verification.other = {
+    "msvalidate.01": process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION,
+  };
+}
 
 export const metadata: Metadata = {
   metadataBase: new URL(getEnv().siteUrl),
   title: {
-    default: "ScalDive — tickets, rides and food in one app",
-    template: "%s · ScalDive",
+    default: "ScalDive — Event Tickets, Food Delivery, Rides & Parcels in Wa, Ghana",
+    template: "%s | ScalDive",
   },
   description: SITE_DESCRIPTION,
+  keywords: SITE_KEYWORDS,
   applicationName: SITE_NAME,
+  authors: [{ name: "ScalMint", url: absoluteUrl("/about") }],
+  creator: "ScalMint",
+  publisher: "ScalMint",
   alternates: { canonical: "/" },
-  robots: { index: true, follow: true },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
+  ...(Object.keys(verification).length > 0 ? { verification } : {}),
   appleWebApp: {
     capable: true,
     title: SITE_NAME,
@@ -29,15 +68,16 @@ export const metadata: Metadata = {
     type: "website",
     siteName: SITE_NAME,
     url: "/",
-    title: "ScalDive — tickets, rides and food in one app",
+    locale: "en_GH",
+    title: "ScalDive — Event Tickets, Food Delivery, Rides & Parcels in Wa, Ghana",
     description: SITE_DESCRIPTION,
-    images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: SITE_NAME }],
+    images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: OG_IMAGE_ALT }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "ScalDive — tickets, rides and food in one app",
+    title: "ScalDive — Event Tickets, Food Delivery, Rides & Parcels in Wa, Ghana",
     description: SITE_DESCRIPTION,
-    images: [OG_IMAGE],
+    images: [{ url: OG_IMAGE, alt: OG_IMAGE_ALT }],
   },
 };
 
@@ -52,36 +92,18 @@ export const viewport: Viewport = {
 const structuredData = {
   "@context": "https://schema.org",
   "@graph": [
-    {
-      "@type": "Organization",
-      name: "ScalMint",
-      alternateName: SITE_NAME,
-      url: getEnv().siteUrl,
-      address: {
-        "@type": "PostalAddress",
-        addressLocality: "Wa",
-        addressRegion: "Upper West",
-        addressCountry: "GH",
-      },
-    },
-    {
-      "@type": "WebSite",
-      name: SITE_NAME,
-      url: getEnv().siteUrl,
-      description: SITE_DESCRIPTION,
-      inLanguage: "en",
-    },
+    organizationNode(),
+    websiteNode(),
+    webApplicationNode(),
+    siteNavigationNode(),
   ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en-GH">
       <head>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
-        />
+        <JsonLd data={structuredData} />
       </head>
       <body className="min-h-dvh bg-paper text-ink antialiased">
         <SessionProvider>

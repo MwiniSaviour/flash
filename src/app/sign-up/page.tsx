@@ -1,7 +1,13 @@
+import type { Metadata } from "next";
+
 import { AuthForm } from "@/components/auth/AuthForm";
 import { safeReturnPath } from "@/lib/auth/return-to";
 import { hasClerkEnv } from "@/lib/env";
 import Link from "next/link";
+
+import { noIndex } from "@/lib/seo";
+
+export const metadata: Metadata = { title: "Sign up", robots: noIndex };
 
 export default async function SignUpPage({
   searchParams,
