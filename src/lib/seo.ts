@@ -18,8 +18,16 @@ export const OG_IMAGE = "/og-image.png";
 export const OG_IMAGE_ALT =
   "ScalDive — event tickets, food delivery, rides and parcels in Wa, Ghana";
 
-export const SITE_KEYWORDS = [
+export const BRAND_NAME_VARIANTS = [
   "ScalDive",
+  "scaldive",
+  "scalDive",
+  "SCALDIVE",
+  "Scaldive",
+];
+
+export const SITE_KEYWORDS = [
+  ...BRAND_NAME_VARIANTS,
   "ScalDive by ScalMint",
   "ScalDive Wa",
   "ScalDive Ghana",
@@ -72,11 +80,12 @@ export function pageSeo({
   absoluteTitle?: boolean;
 }): Metadata {
   const url = absoluteUrl(path);
+  const mergedKeywords = [...new Set([...BRAND_NAME_VARIANTS, ...keywords])];
 
   return {
     title: absoluteTitle ? { absolute: title } : title,
     description,
-    keywords,
+    keywords: mergedKeywords,
     alternates: { canonical: path },
     robots: noindex ? noIndex : { index: true, follow: true },
     openGraph: {

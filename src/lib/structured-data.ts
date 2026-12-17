@@ -1,6 +1,12 @@
 import type { Event, Restaurant } from "@/lib/flash/types";
 import { operator } from "@/lib/legal/entity";
-import { SITE_DESCRIPTION, SITE_LEGAL_NAME, SITE_NAME, absoluteUrl } from "@/lib/seo";
+import {
+  BRAND_NAME_VARIANTS,
+  SITE_DESCRIPTION,
+  SITE_LEGAL_NAME,
+  SITE_NAME,
+  absoluteUrl,
+} from "@/lib/seo";
 
 type SchemaNode = Record<string, unknown>;
 
@@ -19,7 +25,7 @@ export function organizationNode(): SchemaNode {
     "@id": `${absoluteUrl("/")}#organization`,
     name: SITE_NAME,
     legalName: SITE_LEGAL_NAME,
-    alternateName: ["ScalDive by ScalMint", SITE_LEGAL_NAME],
+    alternateName: [...BRAND_NAME_VARIANTS.filter((v) => v !== SITE_NAME), "ScalDive by ScalMint", SITE_LEGAL_NAME],
     url: absoluteUrl("/"),
     logo: absoluteUrl("/icon.svg"),
     image: absoluteUrl("/og-image.png"),
@@ -51,6 +57,7 @@ export function organizationNode(): SchemaNode {
     brand: {
       "@type": "Brand",
       name: SITE_NAME,
+      alternateName: BRAND_NAME_VARIANTS.filter((v) => v !== SITE_NAME),
     },
   };
 }
@@ -60,7 +67,7 @@ export function websiteNode(): SchemaNode {
     "@type": "WebSite",
     "@id": `${absoluteUrl("/")}#website`,
     name: SITE_NAME,
-    alternateName: "ScalDive by ScalMint",
+    alternateName: [...BRAND_NAME_VARIANTS.filter((v) => v !== SITE_NAME), "ScalDive by ScalMint"],
     url: absoluteUrl("/"),
     description: SITE_DESCRIPTION,
     inLanguage: "en-GH",
@@ -81,6 +88,7 @@ export function webApplicationNode(): SchemaNode {
     "@type": "WebApplication",
     "@id": `${absoluteUrl("/")}#app`,
     name: SITE_NAME,
+    alternateName: [...BRAND_NAME_VARIANTS.filter((v) => v !== SITE_NAME), "ScalDive by ScalMint"],
     url: absoluteUrl("/"),
     description: SITE_DESCRIPTION,
     applicationCategory: "LifestyleApplication",

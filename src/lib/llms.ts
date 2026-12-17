@@ -41,7 +41,7 @@ ${link("For venues, kitchens and drivers", "/for-business")}
 ## Facts
 
 - Product name: ScalDive
-- Also known as: ScalDive by ScalMint
+- Also known as: ScalDive, scaldive, scalDive, SCALDIVE, Scaldive, ScalDive by ScalMint
 - Legal operator: ${operator.legalName}
 - Home market: Wa, Upper West Region, Ghana
 - Live marketplace listings: Accra, Greater Accra, Ghana
@@ -132,7 +132,7 @@ ${link("Send a parcel", "/parcel")}
 ## Operator
 
 - Legal name: ${operator.legalName}
-- Trading name: ScalDive
+- Trading name: ScalDive (also written scaldive, scalDive, SCALDIVE, Scaldive)
 - Address: ${operator.address}
 - Telephone: ${operator.telephone}
 - Email: ${operator.email}
