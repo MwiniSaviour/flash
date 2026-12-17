@@ -10,6 +10,7 @@ const path = "/contact";
 
 export const metadata: Metadata = pageSeo({
   title: "Contact ScalDive — Support, Business & Wa Office",
+    absoluteTitle: true,
   description:
     "Contact the ScalDive team in Wa, Ghana. Reach customer support, ask about listing a venue, kitchen or transport business, or send a privacy request.",
   path,

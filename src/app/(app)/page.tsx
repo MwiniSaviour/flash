@@ -22,6 +22,7 @@ import { collectionNode, webPageNode } from "@/lib/structured-data";
 export const metadata: Metadata = {
   ...pageSeo({
     title: "ScalDive — Event Tickets, Food Delivery, Rides & Parcels in Wa, Ghana",
+    absoluteTitle: true,
     description: SITE_DESCRIPTION,
     path: "/",
   }),

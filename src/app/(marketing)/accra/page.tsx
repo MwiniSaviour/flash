@@ -9,6 +9,7 @@ const path = "/accra";
 
 export const metadata: Metadata = pageSeo({
   title: "ScalDive in Accra — Event Tickets, Food Delivery, Rides & Parcels",
+    absoluteTitle: true,
   description:
     "ScalDive in Accra: browse event tickets, order food from local kitchens, book a ride and send a parcel. Wa is our home market; Accra is live today.",
   path,

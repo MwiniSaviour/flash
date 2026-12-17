@@ -10,6 +10,7 @@ const path = "/about";
 
 export const metadata: Metadata = pageSeo({
   title: "About ScalDive — Built in Wa, Ghana by ScalMint",
+    absoluteTitle: true,
   description:
     "ScalDive is a ScalMint product built in Wa, Ghana. One app for event tickets, food delivery, rides and parcel delivery — Wa first, expanding across Ghana.",
   path,

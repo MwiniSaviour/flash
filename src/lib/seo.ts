@@ -59,6 +59,7 @@ export function pageSeo({
   keywords = SITE_KEYWORDS,
   type = "website",
   noindex = false,
+  absoluteTitle = false,
 }: {
   title: string;
   description?: string;
@@ -68,11 +69,12 @@ export function pageSeo({
   keywords?: string[];
   type?: "website" | "article" | "profile";
   noindex?: boolean;
+  absoluteTitle?: boolean;
 }): Metadata {
   const url = absoluteUrl(path);
 
   return {
-    title,
+    title: absoluteTitle ? { absolute: title } : title,
     description,
     keywords,
     alternates: { canonical: path },

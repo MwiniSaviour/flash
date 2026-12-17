@@ -9,6 +9,7 @@ const path = "/wa";
 
 export const metadata: Metadata = pageSeo({
   title: "ScalDive in Wa, Ghana — Event Tickets, Food Delivery, Rides & Parcels",
+    absoluteTitle: true,
   description:
     "ScalDive is built in Wa, Ghana. Buy event tickets, order food, book a ride and send a parcel from one app — Wa first, with Accra live today.",
   path,

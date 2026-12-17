@@ -9,6 +9,7 @@ const path = "/for-business";
 
 export const metadata: Metadata = pageSeo({
   title: "Run a Venue, Kitchen or Transport Business on ScalDive",
+    absoluteTitle: true,
   description:
     "List your event venue, kitchen or transport business on ScalDive. Publish what you sell, set your prices and manage orders from one console in Wa and Accra.",
   path,

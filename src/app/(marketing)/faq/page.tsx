@@ -10,6 +10,7 @@ const path = "/faq";
 
 export const metadata: Metadata = pageSeo({
   title: "ScalDive Help & FAQ — Tickets, Food, Rides, Parcels & Accounts",
+    absoluteTitle: true,
   description:
     "Answers to common questions about ScalDive: event tickets, food delivery, rides, parcel delivery, accounts, tracking, payments, support and listing a business in Wa and Accra.",
   path,
