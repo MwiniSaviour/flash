@@ -112,7 +112,7 @@ export function HeroCarousel({
         className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto"
         role="region"
         aria-roledescription="carousel"
-        aria-label="Trending in Accra"
+        aria-label="Trending in Wa"
         tabIndex={-1}
       >
         {slides.map((slide) => (

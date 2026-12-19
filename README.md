@@ -1,7 +1,7 @@
 # ScalDive
 
 **Tickets, rides and food in one app.** ScalDive is a mobile-first web client for
-three urban services in Accra: booking event tickets, booking a ride, and
+three urban services in Wa: booking event tickets, booking a ride, and
 ordering food — with one account and one bookings ledger behind all three.
 
 This repository holds the **UI/UX pass and its backend foundation**. Every screen

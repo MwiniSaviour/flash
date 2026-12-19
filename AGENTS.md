@@ -5,7 +5,7 @@ the design rules are both easy to break by accident.
 
 ## 1. What this is
 
-**ScalDive** — one app for three urban services in Accra: event tickets, rides and
+**ScalDive** — one app for three urban services in Wa: event tickets, rides and
 food.
 
 The interface is complete, and the backend is wired behind a seam: every screen

@@ -143,10 +143,10 @@ function clampPassengers(passengers: number): number {
 
 /**
  * ScalDive has no maps yet, so every route still uses the demo distance and one
- * Accra anchor. The engine needs coordinates to assign a driver; these are
+ * Wa anchor. The engine needs coordinates to assign a driver; these are
  * reference points, not a map tile or a live location.
  */
-const ACCRA_ANCHOR = { region: "Greater Accra", lat: 5.6037, lng: -0.187 } as const;
+const WA_ANCHOR = { region: "Upper West", lat: 10.0623, lng: -2.5054 } as const;
 
 function dispatchPoint(
   street: string,
@@ -155,13 +155,13 @@ function dispatchPoint(
 ): DispatchLocation {
   const name = street.trim();
   const district = area.trim();
-  const coordinates = point ?? ACCRA_ANCHOR;
+  const coordinates = point ?? WA_ANCHOR;
 
   return {
     name,
     address: district ? `${name}, ${district}` : name,
     ...(district ? { area: district } : {}),
-    region: ACCRA_ANCHOR.region,
+    region: WA_ANCHOR.region,
     lat: coordinates.lat,
     lng: coordinates.lng,
   };

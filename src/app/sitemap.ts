@@ -35,7 +35,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: "/food", priority: 0.8, changeFrequency: "daily" },
     { path: "/ride", priority: 0.75, changeFrequency: "weekly" },
     { path: "/parcel", priority: 0.75, changeFrequency: "weekly" },
-    { path: "/accra", priority: 0.7, changeFrequency: "weekly" },
     { path: "/about", priority: 0.6, changeFrequency: "monthly" },
     { path: "/how-it-works", priority: 0.6, changeFrequency: "monthly" },
     { path: "/faq", priority: 0.6, changeFrequency: "monthly" },

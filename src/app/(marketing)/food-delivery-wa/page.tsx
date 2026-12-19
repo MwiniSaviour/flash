@@ -89,7 +89,6 @@ export default function FoodDeliveryWaPage() {
             ],
             links: [
               { href: "/food", label: "All kitchens" },
-              { href: "/accra", label: "Food delivery in Accra" },
               { href: "/wa", label: "ScalDive in Wa" },
             ],
           },
@@ -115,7 +114,7 @@ export default function FoodDeliveryWaPage() {
           {
             heading: "Built in Wa, with Wa first",
             paragraphs: [
-              "ScalDive is a ScalMint product based in Piisi, Wa. Wa leads our roadmap and our service pages. Accra listings are live today while Wa kitchens come on board — and every new kitchen makes the Wa list more useful.",
+              "ScalDive is a ScalMint product based in Piisi, Wa. Wa leads our roadmap and our service pages. We are onboarding Wa kitchens now — and every new kitchen makes the Wa list more useful.",
             ],
           },
         ]}

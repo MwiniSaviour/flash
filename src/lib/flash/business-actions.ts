@@ -425,7 +425,7 @@ export async function publishEvent(input: {
     description: input.title.trim(),
     venue: input.venue.trim(),
     neighbourhood: input.neighbourhood.trim(),
-    city: "Accra",
+    city: "Wa",
     distance_km: 0,
     seller_user_id: gate.userId,
     event_date: input.date,

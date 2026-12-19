@@ -9,17 +9,14 @@ import { pageSeo } from "@/lib/seo";
 import { breadcrumbNode, serviceNode } from "@/lib/structured-data";
 
 export const metadata: Metadata = pageSeo({
-  title: "Book a Ride in Wa & Accra — Taxi, Keke & Trotro Fares",
+  title: "Book a Ride in Wa — Taxi, Keke & Trotro Fares",
   description:
-    "Book a ride in Wa and Accra with ScalDive. See the fare before you confirm, choose a taxi, keke, trotro or private car, and keep saved places in one app.",
+    "Book a ride in Wa with ScalDive. See the fare before you confirm, choose a taxi, keke, trotro or private car, and keep saved places in one app.",
   path: "/ride",
   keywords: [
     "book a ride Wa",
-    "book a ride Accra",
     "taxi Wa",
-    "taxi Accra",
     "keke Wa",
-    "trotro Accra",
     "ride hailing Ghana",
     "private hire Ghana",
   ],
@@ -43,7 +40,7 @@ export default async function RidePage() {
             serviceNode({
               name: "ScalDive rides",
               description:
-                "Book a taxi, keke, trotro or private ride in Wa and Accra with upfront fares on ScalDive.",
+                "Book a taxi, keke, trotro or private ride in Wa with upfront fares on ScalDive.",
               path: "/ride",
               serviceType: "Ride-hailing",
             }),
@@ -64,7 +61,7 @@ export default async function RidePage() {
       )}
       <section className="mx-auto max-w-[680px] px-5 pb-8 pt-2">
         <h2 className="text-[18px] font-bold leading-tight tracking-[-0.02em] text-ink">
-          Book a ride in Wa and Accra
+          Book a ride in Wa
         </h2>
         <p className="mt-2 text-[13px] leading-relaxed text-muted">
           ScalDive is built in Wa and Wa leads the roadmap. Enter your pickup and destination,

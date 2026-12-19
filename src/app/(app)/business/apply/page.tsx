@@ -6,10 +6,10 @@ import { BusinessApplicationForm } from "@/components/dashboard/BusinessApplicat
 
 export const metadata: Metadata = {
   ...pageSeo({
-    title: "Apply to Run a Business on ScalDive in Wa & Accra",
+    title: "Apply to Run a Business on ScalDive in Wa",
     absoluteTitle: true,
     description:
-      "Apply to list a venue, kitchen or transport business on ScalDive. Publish what you sell, set prices and manage bookings in Wa and Accra.",
+      "Apply to list a venue, kitchen or transport business on ScalDive. Publish what you sell, set prices and manage bookings in Wa.",
     path: "/business/apply",
   }),
 };

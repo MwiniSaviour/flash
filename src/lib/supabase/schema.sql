@@ -68,7 +68,7 @@ create table public.events (
   description   text not null default '',
   venue         text not null,
   neighbourhood text not null default '',
-  city          text not null default 'Accra',
+  city          text not null default 'Wa',
   distance_km   numeric(4, 1) not null default 0,
   event_date    date not null,
   start_time    time not null,
@@ -296,7 +296,7 @@ create table public.ride_classes (
 );
 
 comment on table public.ride_classes is
-  'The four ride products. price is the fare for the standard Accra route.';
+  'The four ride products. price is the fare for the standard Wa route.';
 
 -- ---------------------------------------------------------------------------
 -- orders + lines — food on the way

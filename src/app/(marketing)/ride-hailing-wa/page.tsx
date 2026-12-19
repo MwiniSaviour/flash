@@ -105,8 +105,8 @@ export default function RideHailingWaPage() {
           {
             heading: "Built for Wa's roads",
             paragraphs: [
-              "Wa is not Accra. The town has its own routes, its own busy hours and a mix of taxis, kekes, motorbikes and trotros. ScalDive starts from Wa so the service fits how people actually move here, with local driver partners and local support.",
-              "ScalDive is a ScalMint product based in Piisi, Wa. Accra listings are live today while driver onboarding in Wa runs.",
+              "Wa has its own routes, its own busy hours and a mix of taxis, kekes, motorbikes and trotros. ScalDive starts from Wa so the service fits how people actually move here, with local driver partners and local support.",
+              "ScalDive is a ScalMint product based in Piisi, Wa. Driver onboarding is starting in Wa with local partners.",
             ],
           },
           {

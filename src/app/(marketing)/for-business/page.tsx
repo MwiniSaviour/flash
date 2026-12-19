@@ -11,7 +11,7 @@ export const metadata: Metadata = pageSeo({
   title: "Run a Venue, Kitchen or Transport Business on ScalDive",
     absoluteTitle: true,
   description:
-    "List your event venue, kitchen or transport business on ScalDive. Publish what you sell, set your prices and manage orders from one console in Wa and Accra.",
+    "List your event venue, kitchen or transport business on ScalDive. Publish what you sell, set your prices and manage orders from one console in Wa, Ghana.",
   path,
   keywords: [
     "ScalDive business",
@@ -53,7 +53,7 @@ export default function ForBusinessPage() {
             webPageNode({
               name: "Run a Business on ScalDive",
               description:
-                "List a venue, kitchen or transport business on ScalDive in Wa and Accra.",
+                "List a venue, kitchen or transport business on ScalDive in Wa, Ghana.",
               path,
             }),
             breadcrumbNode([
@@ -66,7 +66,7 @@ export default function ForBusinessPage() {
       />
       <MarketingPage
         title="Run your venue, kitchen or transport business on ScalDive"
-        intro="ScalDive is building the marketplace for event tickets, food, rides and parcels in Wa and Accra. If you run a venue, cook for customers or drive for a living, apply to join and get a proper storefront inside the app."
+        intro="ScalDive is building the marketplace for event tickets, food, rides and parcels in Wa. If you run a venue, cook for customers or drive for a living, apply to join and get a proper storefront inside the app."
         cta={{ href: "/business/apply", label: "Apply to join ScalDive" }}
         sections={[
           {
@@ -84,7 +84,7 @@ export default function ForBusinessPage() {
             heading: "Kitchens and food businesses",
             paragraphs: [
               "Give your kitchen a storefront with your full menu, portion sizes and extras. Set your prices and delivery fee, add an offer when it suits you, and receive orders in one console.",
-              "We are onboarding Wa kitchens first while Accra kitchens are live today.",
+              "We are onboarding Wa kitchens first.",
             ],
             links: [
               { href: "/food-delivery-wa", label: "Food delivery in Wa" },

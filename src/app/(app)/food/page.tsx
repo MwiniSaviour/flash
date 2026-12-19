@@ -10,17 +10,14 @@ import { pageSeo } from "@/lib/seo";
 import { breadcrumbNode, collectionNode } from "@/lib/structured-data";
 
 export const metadata: Metadata = pageSeo({
-  title: "Food Delivery in Wa & Accra — Order From Local Kitchens",
+  title: "Food Delivery in Wa — Order From Local Kitchens",
   description:
-    "Order food online in Wa and Accra with ScalDive. Browse local kitchens and menus, see the delivery fee before you confirm, and track your order to the door.",
+    "Order food online in Wa with ScalDive. Browse local kitchens and menus, see the delivery fee before you confirm, and track your order to the door.",
   path: "/food",
   keywords: [
     "food delivery Wa",
-    "food delivery Accra",
     "order food online Wa",
-    "order food online Accra",
     "restaurants Wa",
-    "restaurants Accra",
     "local kitchens Ghana",
     "takeaway Wa",
   ],
@@ -41,9 +38,9 @@ export default async function FoodPage() {
           "@context": "https://schema.org",
           "@graph": [
             collectionNode({
-              name: "Food delivery in Wa and Accra",
+              name: "Food delivery in Wa",
               description:
-                "Local kitchens and menus for food delivery in Wa and Accra on ScalDive.",
+                "Local kitchens and menus for food delivery in Wa on ScalDive.",
               path: "/food",
               items: restaurants.map((restaurant) => ({
                 name: restaurant.name,
@@ -60,7 +57,7 @@ export default async function FoodPage() {
       <FoodBrowser restaurants={restaurants} city={city} />
       <section className="mx-auto max-w-[680px] px-5 pb-8 pt-2">
         <h2 className="text-[18px] font-bold leading-tight tracking-[-0.02em] text-ink">
-          Food delivery in Wa and Accra
+          Food delivery in Wa
         </h2>
         <p className="mt-2 text-[13px] leading-relaxed text-muted">
           ScalDive is built in Wa and Wa leads the roadmap. Open a kitchen to see its cuisine,
@@ -73,12 +70,6 @@ export default async function FoodPage() {
             className="inline-flex h-9 items-center rounded-full border border-line bg-surface px-3.5 text-[12px] font-semibold text-brand-ink"
           >
             Food delivery in Wa
-          </Link>
-          <Link
-            href="/accra"
-            className="inline-flex h-9 items-center rounded-full border border-line bg-surface px-3.5 text-[12px] font-semibold text-brand-ink"
-          >
-            Food delivery in Accra
           </Link>
           <Link
             href="/for-business"

@@ -40,7 +40,7 @@ function eventPatch(values: ProductValues) {
     description: String(values.description ?? ""),
     venue: String(values.venue ?? ""),
     neighbourhood: String(values.neighbourhood ?? ""),
-    city: String(values.city ?? "Accra"),
+    city: String(values.city ?? "Wa"),
     event_date: String(values.event_date ?? ""),
     start_time: String(values.start_time ?? ""),
     end_time: String(values.end_time ?? ""),

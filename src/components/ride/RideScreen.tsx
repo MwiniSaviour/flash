@@ -32,7 +32,7 @@ export function RideScreen({
 
   return (
     <div className="pb-5">
-      <h1 className="sr-only">Book a ride across Accra</h1>
+      <h1 className="sr-only">Book a ride across Wa</h1>
 
       <GreetingHeader user={user} />
 

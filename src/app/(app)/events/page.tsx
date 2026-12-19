@@ -10,17 +10,14 @@ import { pageSeo } from "@/lib/seo";
 import { breadcrumbNode, collectionNode } from "@/lib/structured-data";
 
 export const metadata: Metadata = pageSeo({
-  title: "Event Tickets in Wa & Accra — Concerts, Shows & Things to Do",
+  title: "Event Tickets in Wa — Concerts, Shows & Things to Do",
   description:
-    "Find event tickets in Wa and Accra with ScalDive. Browse concerts, comedy, festivals and community events, compare ticket tiers and keep your pass in the app.",
+    "Find event tickets in Wa with ScalDive. Browse concerts, comedy, festivals and community events, compare ticket tiers and keep your pass in the app.",
   path: "/events",
   keywords: [
     "event tickets Wa",
-    "event tickets Accra",
     "concerts Wa",
-    "concerts Accra",
     "things to do in Wa",
-    "things to do in Accra",
     "buy tickets Ghana",
     "events Ghana",
   ],
@@ -41,9 +38,9 @@ export default async function EventsPage() {
           "@context": "https://schema.org",
           "@graph": [
             collectionNode({
-              name: "Event tickets in Wa and Accra",
+              name: "Event tickets in Wa",
               description:
-                "Upcoming events, concerts, festivals and things to do in Wa and Accra on ScalDive.",
+                "Upcoming events, concerts, festivals and things to do in Wa on ScalDive.",
               path: "/events",
               items: events.map((event) => ({
                 name: event.title,
@@ -60,7 +57,7 @@ export default async function EventsPage() {
       <EventsBrowser events={events} city={city} />
       <section className="mx-auto max-w-[680px] px-5 pb-8 pt-2">
         <h2 className="text-[18px] font-bold leading-tight tracking-[-0.02em] text-ink">
-          Event tickets in Wa and Accra
+          Event tickets in Wa
         </h2>
         <p className="mt-2 text-[13px] leading-relaxed text-muted">
           ScalDive is built in Wa and Wa leads the roadmap. Browse what is on, open an event to
@@ -79,12 +76,6 @@ export default async function EventsPage() {
             className="inline-flex h-9 items-center rounded-full border border-line bg-surface px-3.5 text-[12px] font-semibold text-brand-ink"
           >
             Things to do in Wa
-          </Link>
-          <Link
-            href="/accra"
-            className="inline-flex h-9 items-center rounded-full border border-line bg-surface px-3.5 text-[12px] font-semibold text-brand-ink"
-          >
-            Events in Accra
           </Link>
         </div>
       </section>

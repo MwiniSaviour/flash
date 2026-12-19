@@ -12,7 +12,7 @@ Next.js (App Router) + Tailwind CSS + Supabase (backend later) + Clerk (auth lat
 
 ## Users
 
-Primary user: an urban Ghanaian consumer (Accra and the Greater Accra area) on a phone, moving through a busy evening. They are booking event tickets, a ride to get somewhere, and food — often in the same hour, often from the same app. The reference product's surfaces (Ghana cedi pricing, venues such as Labadi Beach, Trade Fair Centre and Alliance Française, Accra neighborhoods) evidence the market and the register of the content.
+Primary user: a consumer in Wa and the Upper West Region on a phone, moving through a busy evening. They are booking event tickets, a ride to get somewhere, and food — often in the same hour, often from the same app. The reference product's surfaces (Ghana cedi pricing, local venues and Wa neighbourhoods) evidence the market and the register of the content.
 
 Secondary consideration: the same user on a desktop browser, where the product must not read as a stretched phone app.
 
@@ -50,7 +50,7 @@ Confirmed:
 - **Food follows the reference food app's structure**: search, cuisine chips, then two card rails — the kitchens near you and the kitchens ScalDive is moving most — with the rating on the photograph, the delivery charge and the ready time under the name, and a "View all" that opens the full list.
 - **A dish is ordered, not just added.** The dish page takes the kitchen's banner, names the portion, offers the extras the kitchen actually adds, and carries a quantity stepper and one "Add to cart" button.
 - **An order can be collected.** The customer chooses delivered, picked up or eaten in. Collecting costs nothing, because nobody rides anywhere.
-- **The delivery charge depends on the distance.** A kitchen's base fee covers the first few kilometres across Accra; beyond that the customer pays per kilometre.
+- **The delivery charge depends on the distance.** A kitchen's base fee covers the first few kilometres across Wa; beyond that the customer pays per kilometre.
 - **A kitchen owner gets a storefront to look after**: the cover their customers see, and a printable poster with a real code that opens the kitchen on a phone.
 - Bookings keeps the ledger and holds the event ticket wallet under its "Tickets" filter.
 - Booking a ticket, booking a ride, ordering food and sending a parcel each have a complete flow ending in a confirmation.

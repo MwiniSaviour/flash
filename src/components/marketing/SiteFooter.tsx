@@ -18,7 +18,6 @@ const columns = [
     title: "ScalDive",
     links: [
       { href: "/wa", label: "ScalDive in Wa" },
-      { href: "/accra", label: "ScalDive in Accra" },
       { href: "/about", label: "About ScalDive" },
       { href: "/how-it-works", label: "How it works" },
       { href: "/for-business", label: "For venues, kitchens & drivers" },
@@ -93,7 +92,7 @@ export function SiteFooter() {
 
         <div className="mt-9 flex flex-col gap-2 border-t border-line pt-5 text-[11.5px] text-muted-soft sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} ScalMint. ScalDive is a ScalMint product.</p>
-          <p>Wa, Upper West · Accra, Greater Accra · Ghana</p>
+          <p>Wa, Upper West Region · Ghana</p>
         </div>
       </div>
     </footer>

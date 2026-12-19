@@ -137,7 +137,7 @@ function riderOf(driver: DriverRow | null): Delivery["rider"] {
 function splitAddress(address: string): { street: string; area: string } {
   const [street = "", ...rest] = address.split(",");
   const area = rest.join(",").trim();
-  return { street: street.trim(), area: area ? `${area}, Accra` : "Accra" };
+  return { street: street.trim(), area: area ? `${area}, Wa` : "Wa" };
 }
 
 export function orderToDelivery(order: OrderWithLinesRow): Delivery {
@@ -156,7 +156,7 @@ export function orderToDelivery(order: OrderWithLinesRow): Delivery {
     status,
     statusLabel: ORDER_LABEL[order.status] ?? "Pending delivery",
     from: restaurant?.name ?? "The kitchen",
-    fromPlace: restaurant?.neighbourhood ?? "Accra",
+    fromPlace: restaurant?.neighbourhood ?? "Wa",
     to: street,
     toPlace: area,
     progress: live ? (ORDER_PROGRESS[order.status] ?? 0) : 0,

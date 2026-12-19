@@ -12,7 +12,7 @@ export const metadata: Metadata = pageSeo({
   title: "ScalDive Help & FAQ — Tickets, Food, Rides, Parcels & Accounts",
     absoluteTitle: true,
   description:
-    "Answers to common questions about ScalDive: event tickets, food delivery, rides, parcel delivery, accounts, tracking, payments, support and listing a business in Wa and Accra.",
+    "Answers to common questions about ScalDive: event tickets, food delivery, rides, parcel delivery, accounts, tracking, payments, support and listing a business in Wa, Ghana.",
   path,
   keywords: [
     "ScalDive help",
@@ -29,17 +29,17 @@ const faqs = [
   {
     question: "What is ScalDive?",
     answer:
-      "ScalDive is a ScalMint product that brings event tickets, food delivery, rides and parcel delivery into one app. It is built in Wa, Ghana and works across Wa and Accra.",
+      "ScalDive is a ScalMint product that brings event tickets, food delivery, rides and parcel delivery into one app. It is built in Wa, Ghana for the Wa market.",
   },
   {
     question: "Is ScalDive available in Wa?",
     answer:
-      "Wa is our home market and where we are building first. We are onboarding Wa venues, kitchens and drivers; the first live marketplace listings are in Accra in the meantime.",
+      "Wa is our home market and where we are building first. We are onboarding Wa venues, kitchens and drivers now.",
   },
   {
     question: "Is ScalDive available in Accra?",
     answer:
-      "Yes. Events, kitchens, rides and parcel delivery are available in Accra today. One ScalDive account works in both Accra and Wa.",
+      "Not yet. ScalDive is not available in Accra right now; our launch is focused on Wa first.",
   },
   {
     question: "How do I buy an event ticket?",

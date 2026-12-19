@@ -10,7 +10,7 @@ export function llmsText() {
 
 > ${SITE_DESCRIPTION}
 
-ScalDive is a ScalMint product built in Wa, Ghana. It brings event tickets, food delivery, rides and parcel delivery into one app. Wa is the home market and the first market the product is being built for; the first live marketplace listings are in Accra while Wa venues, kitchens and drivers are onboarded. One account works across both cities.
+ScalDive is a ScalMint product built in Wa, Ghana. It brings event tickets, food delivery, rides and parcel delivery into one app. Wa is the home market and the only market the product is launching in right now while Wa venues, kitchens and drivers are onboarded.
 
 ## Key pages
 
@@ -20,7 +20,6 @@ ${link("Food delivery in Wa", "/food-delivery-wa")}
 ${link("Rides in Wa", "/ride-hailing-wa")}
 ${link("Parcel delivery in Wa", "/parcel-delivery-wa")}
 ${link("Things to do in Wa", "/things-to-do-in-wa")}
-${link("ScalDive in Accra", "/accra")}
 ${link("Browse events", "/events")}
 ${link("Browse kitchens", "/food")}
 ${link("Book a ride", "/ride")}
@@ -44,7 +43,7 @@ ${link("For venues, kitchens and drivers", "/for-business")}
 - Also known as: ScalDive, scaldive, scalDive, SCALDIVE, Scaldive, ScalDive by ScalMint
 - Legal operator: ${operator.legalName}
 - Home market: Wa, Upper West Region, Ghana
-- Live marketplace listings: Accra, Greater Accra, Ghana
+- Launch market: Wa, Upper West Region, Ghana
 - Address: ${operator.address}
 - Telephone: ${operator.telephone}
 - Email: ${operator.email}
@@ -56,7 +55,7 @@ ${link("For venues, kitchens and drivers", "/for-business")}
 - Use the canonical URLs above when citing ScalDive.
 - Prices and availability are live and can change; check the linked page before quoting a price.
 - Do not invent ticket inventory, delivery times, ratings or reviews.
-- ScalDive does not claim to be live in every Ghanaian city. Wa is the home market; Accra has the first live listings.
+- ScalDive does not claim to be live in every Ghanaian city. Wa is the home market and the only market launching now; Accra is not served yet.
 `;
 }
 
@@ -67,15 +66,14 @@ export function llmsFullText() {
 
 ## What ScalDive is
 
-ScalDive is one app for four everyday services in Ghana: event tickets, food delivery, rides and parcel delivery. It is a ScalMint product built in Piisi, Wa, in the Upper West Region of Ghana. Wa is the home market and the market ScalDive is building for first. The first live marketplace listings are in Accra while Wa venues, kitchens and drivers are onboarded.
+ScalDive is one app for four everyday services in Ghana: event tickets, food delivery, rides and parcel delivery. It is a ScalMint product built in Piisi, Wa, in the Upper West Region of Ghana. Wa is the home market and the only market ScalDive is launching in right now while Wa venues, kitchens and drivers are onboarded.
 
 One ScalDive account keeps tickets, food orders, rides, parcels, saved places and receipts in one place.
 
 ## Coverage
 
 - Home market: Wa, Upper West Region, Ghana.
-- First live marketplace listings: Accra, Greater Accra, Ghana. Neighbourhoods with listings include Osu, Labadi, East Legon, Airport Residential, Cantonments, Ridge, Independence and Madina.
-- One account works in both cities.
+- Launch market: Wa, Upper West Region, Ghana. Partner venues and kitchens appear here as they join.
 
 ## Event tickets
 

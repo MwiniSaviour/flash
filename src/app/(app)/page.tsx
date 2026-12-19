@@ -110,7 +110,7 @@ export default async function HomePage() {
       title: "Taxi to Labadi",
       meta: "12 min away",
       sub: "Oxford Street → Labadi",
-      booking: { kind: "ride" as const, dropoff: "Labadi Beach, Accra" },
+      booking: { kind: "ride" as const, dropoff: "Fongo Road, Wa" },
     },
     {
       href: topKitchen ? `/food/${topKitchen.slug}` : "/food",
@@ -221,7 +221,7 @@ export default async function HomePage() {
         </h2>
         <p className="mt-2 text-[13px] leading-relaxed text-muted">
           ScalDive is built in Wa and Wa leads the roadmap. Use one account for event tickets,
-          food delivery, rides and parcel delivery — Wa first, with Accra listings live today.
+          food delivery, rides and parcel delivery — Wa first.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           {[

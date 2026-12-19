@@ -182,7 +182,7 @@ export function BusinessApplicationForm() {
           <input
             value={neighbourhood}
             onChange={(event) => setNeighbourhood(event.target.value)}
-            placeholder="Osu, Accra"
+            placeholder="Wa, Upper West"
             className="h-12 w-full rounded-[12px] border border-line bg-surface px-3.5 text-[14px] text-ink placeholder:text-muted focus:border-brand/50 focus:outline-none"
           />
         </label>

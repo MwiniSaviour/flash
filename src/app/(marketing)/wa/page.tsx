@@ -11,7 +11,7 @@ export const metadata: Metadata = pageSeo({
   title: "ScalDive in Wa, Ghana — Event Tickets, Food Delivery, Rides & Parcels",
     absoluteTitle: true,
   description:
-    "ScalDive is built in Wa, Ghana. Buy event tickets, order food, book a ride and send a parcel from one app — Wa first, with Accra live today.",
+    "ScalDive is built in Wa, Ghana. Event tickets, food delivery, rides and parcel delivery are coming to Wa in one app.",
   path,
 });
 
@@ -19,7 +19,7 @@ const faqs = [
   {
     question: "Is ScalDive available in Wa?",
     answer:
-      "ScalDive is built in Wa and Wa is our first market. We are onboarding Wa venues, kitchens and drivers while the first live listings in Accra are already in the app.",
+      "ScalDive is built in Wa and Wa is our first market. We are onboarding Wa venues, kitchens and drivers now.",
   },
   {
     question: "What can I do with ScalDive in Wa?",
@@ -43,7 +43,7 @@ export default function WaPage() {
             webPageNode({
               name: "ScalDive in Wa, Ghana",
               description:
-                "Event tickets, food delivery, rides and parcel delivery in Wa, Ghana from ScalDive by ScalMint.",
+                "Event tickets, food delivery, rides and parcel delivery in Wa, Ghana from ScalDive.",
               path,
             }),
             breadcrumbNode([
@@ -73,9 +73,9 @@ export default function WaPage() {
             ],
           },
           {
-            heading: "Wa first, with Accra live today",
+            heading: "Built in Wa, for Wa",
             paragraphs: [
-              "Our first live marketplace listings are in Accra, so you can already browse events and kitchens there. Wa is next in line, and it leads the product: the brand, the service pages and the roadmap all start in Wa.",
+              "Wa is where we are starting, and it leads the product: the brand, the service pages and the roadmap all start here. We are onboarding local venues, kitchens and drivers before we open the app to customers.",
               "If you run a venue, kitchen or transport business in Wa, we want to hear from you. Early partners help shape how ScalDive works for the town instead of having a city app dropped on top of it.",
             ],
             links: [

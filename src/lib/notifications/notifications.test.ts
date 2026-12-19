@@ -60,7 +60,7 @@ describe("push payloads", () => {
 
   it("builds a web payload with a destination", () => {
     expect(webPushPayload(input)).toEqual({
-      title: "Order confirmed",
+      title: "ScalDive | Order confirmed",
       body: "GHS 42.50 · FLS-1234-5678",
       url: "/orders/ord-1",
       kind: "purchase_confirmed",
@@ -76,7 +76,7 @@ describe("push payloads", () => {
     expect(message.token).toBe("fcm-1");
     expect(message.android.priority).toBe("NORMAL");
     expect(message.data.url).toBe("/orders/ord-1");
-    expect(message.notification.title).toBe("Order confirmed");
+    expect(message.notification.title).toBe("ScalDive | Order confirmed");
   });
 
   it("treats any sent channel as sent", () => {

@@ -17,7 +17,7 @@ import type { FlashUser } from "@/lib/flash/types";
 export function ParcelScreen({ user }: { user: FlashUser }) {
   return (
     <div className="pb-5">
-      <h1 className="sr-only">Send a parcel across Accra</h1>
+      <h1 className="sr-only">Send a parcel across Wa</h1>
 
       <GreetingHeader user={user} />
 
@@ -36,7 +36,7 @@ export function ParcelScreen({ user }: { user: FlashUser }) {
         <div className="mt-3 rounded-[16px] border border-line/90 bg-surface p-4">
           <p className="text-[13.5px] leading-relaxed text-muted">
             A courier collects it where you are, and hands it to the person you name — tracked the
-            whole way, in one Accra trip.
+            whole way, in one Wa trip.
           </p>
 
           <ul className="mt-3 flex flex-wrap gap-1.5">

@@ -11,7 +11,7 @@ export type DiscountState = "none" | "scheduled" | "active" | "expired";
 /**
  * What an order costs to get there.
  *
- * A kitchen's base fee covers the first few kilometres across Accra. Beyond
+ * A kitchen's base fee covers the first few kilometres across Wa. Beyond
  * that the rider rides further, so the customer pays for the extra distance —
  * the same journey from a kitchen in Airport Residential costs more than one
  * from Osu. Collecting the order at the kitchen costs nothing: nobody rides

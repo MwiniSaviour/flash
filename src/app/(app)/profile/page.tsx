@@ -156,7 +156,7 @@ export default async function ProfilePage() {
       </section>
 
       <footer className="mt-7 px-5 text-center text-[12.5px] leading-relaxed text-muted">
-        <p>ScalDive · Accra, Ghana</p>
+        <p>ScalDive · Wa, Upper West Region, Ghana</p>
         <p className="mt-1">Member since {user.memberSince}</p>
       </footer>
     </div>

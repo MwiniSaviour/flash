@@ -9,19 +9,15 @@ import { pageSeo } from "@/lib/seo";
 import { breadcrumbNode, serviceNode } from "@/lib/structured-data";
 
 export const metadata: Metadata = pageSeo({
-  title: "Send a Parcel in Wa & Accra — Documents, Electronics & Groceries",
+  title: "Send a Parcel in Wa — Documents, Electronics & Groceries",
   description:
-    "Send a parcel in Wa and Accra with ScalDive. Book a courier for documents, electronics, clothes or groceries, see the fare before you confirm and track the delivery.",
+    "Send a parcel in Wa with ScalDive. Book a courier for documents, electronics, clothes or groceries, see the fare before you confirm and track the delivery.",
   path: "/parcel",
   keywords: [
     "parcel delivery Wa",
-    "parcel delivery Accra",
     "courier Wa",
-    "courier Accra",
     "send a parcel Ghana",
-    "delivery service Accra",
     "delivery service Wa",
-    "send documents Accra",
   ],
 });
 
@@ -37,7 +33,7 @@ export default async function ParcelPage() {
             serviceNode({
               name: "ScalDive parcel delivery",
               description:
-                "Send documents, electronics, clothes, groceries and small packages across Wa and Accra with ScalDive.",
+                "Send documents, electronics, clothes, groceries and small packages across Wa with ScalDive.",
               path: "/parcel",
               serviceType: "Parcel delivery",
             }),
@@ -58,7 +54,7 @@ export default async function ParcelPage() {
       )}
       <section className="mx-auto max-w-[680px] px-5 pb-8 pt-2">
         <h2 className="text-[18px] font-bold leading-tight tracking-[-0.02em] text-ink">
-          Send a parcel in Wa and Accra
+          Send a parcel in Wa
         </h2>
         <p className="mt-2 text-[13px] leading-relaxed text-muted">
           ScalDive is built in Wa and Wa leads the roadmap. Choose the parcel type, describe what

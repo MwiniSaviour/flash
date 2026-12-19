@@ -6,14 +6,13 @@ import { getEnv } from "@/lib/env";
  * Shared search and social metadata.
  *
  * ScalDive is a Wa-first product: the town is the home market and the entity
- * the site is built to be found for. Accra stays in the copy as the place the
- * first live listings are, but it never leads.
+ * the site is built to be found for.
  */
 export const SITE_NAME = "ScalDive";
 export const SITE_LEGAL_NAME = "ScalMint";
 export const SITE_TAGLINE = "Tickets, food, rides and parcels in one app";
 export const SITE_DESCRIPTION =
-  "ScalDive by ScalMint brings event tickets, food delivery, rides and parcel delivery to Wa, Ghana — and across Ghana.";
+  "ScalDive brings event tickets, food delivery, rides and parcel delivery to Wa, Ghana.";
 export const OG_IMAGE = "/og-image.png";
 export const OG_IMAGE_ALT =
   "ScalDive — event tickets, food delivery, rides and parcels in Wa, Ghana";
@@ -46,10 +45,6 @@ export const SITE_KEYWORDS = [
   "parcel delivery Wa",
   "courier Wa",
   "send a parcel Wa",
-  "event tickets Accra",
-  "food delivery Accra",
-  "rides Accra",
-  "parcel delivery Accra",
   "tickets food rides parcels Ghana",
 ];
 

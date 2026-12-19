@@ -34,7 +34,7 @@ export default function ContactPage() {
             webPageNode({
               name: "Contact ScalDive",
               description:
-                "Contact ScalDive by ScalMint in Wa, Ghana for support, business listings and privacy requests.",
+                "Contact ScalDive in Wa, Ghana for support, business listings and privacy requests.",
               path,
               type: "ContactPage",
             }),
@@ -66,7 +66,7 @@ export default function ContactPage() {
           {
             heading: "For venues, kitchens and drivers",
             paragraphs: [
-              "If you run an event venue, promote events, cook for customers or drive in Wa or Accra, tell us about your business. Approved partners get a console to publish listings, set prices and manage orders.",
+              "If you run an event venue, promote events, cook for customers or drive in Wa or the Upper West Region, tell us about your business. Approved partners get a console to publish listings, set prices and manage orders.",
             ],
             links: [
               { href: "/for-business", label: "Partner with ScalDive" },

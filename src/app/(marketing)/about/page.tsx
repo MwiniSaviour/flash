@@ -9,7 +9,7 @@ import { breadcrumbNode, webPageNode } from "@/lib/structured-data";
 const path = "/about";
 
 export const metadata: Metadata = pageSeo({
-  title: "About ScalDive — Built in Wa, Ghana by ScalMint",
+  title: "About ScalDive — Built in Wa, Ghana",
     absoluteTitle: true,
   description:
     "ScalDive is a ScalMint product built in Wa, Ghana. One app for event tickets, food delivery, rides and parcel delivery — Wa first, expanding across Ghana.",
@@ -48,7 +48,7 @@ export default function AboutPage() {
       />
       <MarketingPage
         title="About ScalDive"
-        intro="ScalDive is one app for the everyday things that usually take four apps: event tickets, food delivery, rides and parcel delivery. It is built in Wa, Ghana by ScalMint, and Wa is the market we are building for first."
+        intro="ScalDive is one app for the everyday things that usually take four apps: event tickets, food delivery, rides and parcel delivery. It is a ScalMint product built in Wa, Ghana, and Wa is the market we are building for first."
         cta={{ href: "/wa", label: "See ScalDive in Wa" }}
         sections={[
           {
@@ -77,11 +77,10 @@ export default function AboutPage() {
             heading: "Wa first",
             paragraphs: [
               "Wa is our home. It is where the team is, where the company is registered and where we want ScalDive to work properly before it goes anywhere else. That is why Wa leads our roadmap, our support and our content.",
-              "Our first live marketplace listings are in Accra while we bring Wa venues, kitchens and drivers on board. One account works across both cities.",
+              "We are onboarding Wa venues, kitchens and drivers now. Wa is the only market we are launching in right now.",
             ],
             links: [
               { href: "/wa", label: "ScalDive in Wa" },
-              { href: "/accra", label: "ScalDive in Accra" },
             ],
           },
           {

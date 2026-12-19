@@ -212,7 +212,7 @@ export function restaurantNode(restaurant: Restaurant): SchemaNode {
     address: {
       "@type": "PostalAddress",
       addressLocality: restaurant.neighbourhood,
-      addressRegion: "Greater Accra",
+      addressRegion: "Upper West",
       addressCountry: "GH",
     },
     inLanguage: "en-GH",

@@ -11,7 +11,7 @@ export const metadata: Metadata = pageSeo({
   title: "How ScalDive Works — Tickets, Food, Rides & Parcels in One App",
     absoluteTitle: true,
   description:
-    "See how ScalDive works in Wa and Accra: book event tickets, order food, get a ride and send a parcel from one account, with prices shown before you confirm.",
+    "See how ScalDive works in Wa: book event tickets, order food, get a ride and send a parcel from one account, with prices shown before you confirm.",
   path,
   keywords: [
     "how ScalDive works",

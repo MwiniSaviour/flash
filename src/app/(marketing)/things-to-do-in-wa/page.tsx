@@ -107,7 +107,7 @@ export default function ThingsToDoWaPage() {
           {
             heading: "Wa first",
             paragraphs: [
-              "ScalDive is a ScalMint product built in Wa. The town leads our roadmap and our content while our first live listings in Accra are already in the app. As Wa venues and kitchens join, their listings appear here.",
+              "ScalDive is a ScalMint product built in Wa. The town leads our roadmap and our content. As Wa venues and kitchens join, their listings appear here.",
             ],
             links: [{ href: "/wa", label: "ScalDive in Wa" }],
           },
