@@ -20,7 +20,12 @@ export function roleOf(value: unknown): UserRole {
     : DEFAULT_ROLE;
 }
 
+/** Both Clerk owner-role names grant the same console and ownership rights. */
+export function isBusinessRole(role: UserRole): boolean {
+  return role === "business_owner" || role === "seller";
+}
+
 /** Who may open the business console. Platform admins may inspect it too. */
 export function canManageBusiness(role: UserRole): boolean {
-  return role === "business_owner" || role === "seller" || role === "admin";
+  return isBusinessRole(role) || role === "admin";
 }

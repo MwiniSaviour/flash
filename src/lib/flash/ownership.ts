@@ -1,4 +1,4 @@
-import type { UserRole } from "./roles";
+import { canManageBusiness, type UserRole } from "./roles";
 
 /** The one ownership gate for seller-managed products. */
 export function assertSellerOwns(
@@ -6,7 +6,7 @@ export function assertSellerOwns(
   currentUserId: string | null,
   role: UserRole,
 ): void {
-  if (role !== "business_owner" && role !== "admin") {
+  if (!canManageBusiness(role)) {
     throw new Error("Not your product");
   }
   if (role === "admin") return;

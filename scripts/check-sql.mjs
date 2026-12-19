@@ -30,11 +30,15 @@ if (files.length === 0) {
 // Every migration, in order: the schema a database ends up with.
 const migrations = [];
 for (const file of files) {
-  migrations.push({ file, sql: await readFile(path.join(migrationsDir, file), "utf8") });
+  const sql = (await readFile(path.join(migrationsDir, file), "utf8")).replace(/\r\n/g, "\n");
+  migrations.push({ file, sql });
 }
 
 const schema = migrations.map((entry) => entry.sql).join("\n");
-const seed = await readFile(path.join(root, "supabase", "seed.sql"), "utf8");
+const seed = (await readFile(path.join(root, "supabase", "seed.sql"), "utf8")).replace(
+  /\r\n/g,
+  "\n",
+);
 
 /** The columns of every table the migrations create, plus the ones they add. */
 function tablesIn(sql) {

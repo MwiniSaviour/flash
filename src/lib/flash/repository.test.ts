@@ -43,7 +43,6 @@ const reads: [string, () => Promise<unknown>][] = [
   ["listMyKitchens", () => repository.listMyKitchens()],
   ["listKitchen", () => repository.listKitchen("business")],
   ["listBusinesses", () => repository.listBusinesses()],
-  ["isBusinessAccount", () => repository.isBusinessAccount()],
   ["listMyEvents", () => repository.listMyEvents()],
   ["listEventsForBusiness", () => repository.listEventsForBusiness("business")],
   ["listIncomingOrders", () => repository.listIncomingOrders("kitchen")],

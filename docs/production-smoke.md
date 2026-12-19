@@ -36,7 +36,8 @@ key is absent; no fixture is presented as real data.
 
 ## Seller CRUD
 
-1. Sign in with one of the five seller accounts (`business_owner` role).
+1. Sign in with one of the five seller accounts (`business_owner` role, or the
+   legacy `seller` alias).
 2. Open `/dashboard/products`: only that seller's rows appear.
 3. Create an event and a kitchen; verify both appear on the storefront in their city.
 4. Edit both; verify the changed title/description appears.
@@ -51,8 +52,15 @@ key is absent; no fixture is presented as real data.
 
 ## Payments and commissions
 
+- Paystack posts to the shared Scalmint hub (`/api/paystack-webhook`), not
+  directly to Flash. Scalmint's `HUB_SUBSCRIBERS` includes Flash with URL
+  `https://scaldive.scalmint.com/api/webhooks/paystack`, prefixes `FLP-` and
+  `FLC-`, and a secret equal to Flash's `PAYSTACK_WEBHOOK_SECRET`.
+- A hub delivery carries `x-hub-signature`; a direct Paystack delivery carries
+  `x-paystack-signature`. Both are accepted, but a bad or stale signature is
+  `401` before any database write.
 - A paid ticket/order/ride/parcel appears in Bookings and Track after
-  verification.
+  verification, exactly once, with one `paystack_events` ledger row.
 - Commission is computed from database prices on the server: ticket sales,
   food orders and ride/parcel jobs each produce a payment row with the expected
   commission pesewas. The browser never supplies the commission.

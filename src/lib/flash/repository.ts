@@ -27,7 +27,6 @@ import { createAdminClient, type AdminClient } from "@/lib/supabase/admin";
 
 import { rideQuote } from "./data/rides";
 import type { Delivery, PastDelivery } from "./data/tracking";
-import { canManageBusiness } from "./roles";
 import {
   doorsTime,
   orderToDelivery,
@@ -39,6 +38,7 @@ import {
 } from "./delivery";
 import { ensureProfile } from "./profile";
 import { discountLabel } from "./pricing";
+import { isBusinessRole } from "./roles";
 import type {
   Booking,
   BookingStatus,
@@ -974,29 +974,14 @@ export async function getApprovedBusiness(
 }
 
 /**
- * True when the signed-in account runs a business.
+ * True when the signed-in account is a business owner or seller.
  *
- * A business browses like anybody else but does not order: the kitchen's own
- * tables are not its customers. The demo account is a customer first, so the
- * fixtures never trip this — the rule only bites on the live path.
+ * Role is the source of truth: platform admins still order as customers, and
+ * the demo customer keeps its order flow even though seeded kitchens name it
+ * as their owner.
  */
 export async function isBusinessAccount(): Promise<boolean> {
-  const role = await currentRole();
-  if (canManageBusiness(role)) return true;
-
-  const client = requireClient();
-  const userId = await currentUserId();
-  if (!userId) return false;
-
-  const { data, error } = await client
-    .from("businesses")
-    .select("id")
-    .eq("user_id", userId)
-    .eq("status", "approved")
-    .limit(1);
-
-  if (error) throw error;
-  return (data ?? []).length > 0;
+  return isBusinessRole(await currentRole());
 }
 
 /** The events the signed-in account promotes. */

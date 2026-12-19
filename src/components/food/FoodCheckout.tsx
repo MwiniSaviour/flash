@@ -50,20 +50,26 @@ export function FoodCheckout({
 
   function place() {
     startTransition(async () => {
-      const result = await placeOrder({
-        restaurantId: cart.restaurantId ?? "",
-        fulfilment,
-        address: fulfilment === "delivery" ? address : "",
-        paymentMethod: method === "cash" ? "cash" : "online",
-        lines: cart.lines
-          .filter((line) => line.kind !== "ticket" && line.menuItemId)
-          .map((line) => ({
-          menuItemId: line.menuItemId!,
-          size: line.size,
-          toppings: line.toppings,
-          quantity: line.quantity,
-        })),
-      });
+      let result: Awaited<ReturnType<typeof placeOrder>>;
+      try {
+        result = await placeOrder({
+          restaurantId: cart.restaurantId ?? "",
+          fulfilment,
+          address: fulfilment === "delivery" ? address : "",
+          paymentMethod: method === "cash" ? "cash" : "online",
+          lines: cart.lines
+            .filter((line) => line.kind !== "ticket" && line.menuItemId)
+            .map((line) => ({
+              menuItemId: line.menuItemId!,
+              size: line.size,
+              toppings: line.toppings,
+              quantity: line.quantity,
+            })),
+        });
+      } catch {
+        notify("We could not place that order. Try again.");
+        return;
+      }
 
       if (!result.ok) {
         notify(result.error);
@@ -80,7 +86,11 @@ export function FoodCheckout({
       };
 
       if (result.data.checkout) {
-        await payWithIntent(result.data.checkout, complete);
+        try {
+          await payWithIntent(result.data.checkout, complete);
+        } catch {
+          notify("We could not start the payment. Your order is awaiting payment.");
+        }
         return;
       }
 
@@ -238,7 +248,7 @@ export function FoodCheckout({
         />
 
         {fulfilment === "delivery" ? (
-          <div className="mt-3 block">
+          <div className="mt-3 rounded-[16px] border border-line/90 bg-surface p-3.5">
             <span className="mb-1.5 block text-[15px] font-bold tracking-[-0.01em] text-ink">
               Where should it go?
             </span>
@@ -248,6 +258,7 @@ export function FoodCheckout({
               onChange={(value) => setAddress(value)}
               placeholder="Where are you going?"
               field="address"
+              precise
             />
           </div>
         ) : (

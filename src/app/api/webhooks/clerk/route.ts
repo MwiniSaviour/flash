@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { Webhook } from "svix";
 
 import { getEnv } from "@/lib/env";
-import { DEFAULT_ROLE, roleOf } from "@/lib/flash/roles";
+import { DEFAULT_ROLE, isBusinessRole, roleOf } from "@/lib/flash/roles";
 import { upsertSeller } from "@/lib/flash/sellers";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -131,7 +131,7 @@ export async function POST(request: Request) {
 
     if (error) throw error;
 
-    if (roleOf(user.public_metadata?.role ?? DEFAULT_ROLE) === "seller") {
+    if (isBusinessRole(roleOf(user.public_metadata?.role ?? DEFAULT_ROLE))) {
       await upsertSeller({
         clerkUserId: user.id,
         displayName: name,

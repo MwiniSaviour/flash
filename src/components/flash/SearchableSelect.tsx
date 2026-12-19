@@ -180,7 +180,7 @@ export function SearchableSelect({
           aria-autocomplete="list"
           aria-expanded={open}
           aria-controls={listId}
-          className="w-full bg-transparent text-[16px] leading-snug text-ink placeholder:text-muted focus:outline-none"
+          className="h-[46px] w-full rounded-[11px] border border-line bg-surface-2 px-3.5 text-[16px] leading-snug text-ink transition-colors placeholder:text-muted focus:border-brand/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/25"
         />
 
         {open && shownPlaces.length ? (

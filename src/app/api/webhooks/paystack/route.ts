@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getEnv } from "@/lib/env";
+import { verifyHubSignature } from "@/lib/payments/hub-signature";
 import { fulfilPayment } from "@/lib/payments/service";
 import {
   paystackConfigured,
@@ -13,20 +14,28 @@ import { createAdminClient } from "@/lib/supabase/admin";
 /**
  * Paystack webhook.
  *
- * Signature first, then an idempotency ledger, then a server-side verify of
- * the charge before any order or payout is touched. A redelivered event is a
- * no-op; a failed event can be retried by Paystack.
+ * Shared hub deliveries carry `x-hub-signature`; direct Paystack callbacks
+ * carry `x-paystack-signature`. Either signature is verified before the
+ * idempotency ledger, then the charge is checked with Paystack before any
+ * order or payout is touched. A redelivered event is a no-op; a failed event
+ * can be retried by the hub or Paystack.
  */
 
 export async function POST(request: Request) {
-  if (!paystackConfigured() || !getEnv().paystackWebhookSecret) {
+  const hubSecret = getEnv().paystackWebhookSecret;
+  if (!paystackConfigured() || !hubSecret) {
     return NextResponse.json({ error: "Webhook is not configured." }, { status: 503 });
   }
 
   const raw = await request.arrayBuffer();
-  const signature = request.headers.get("x-paystack-signature") ?? "";
+  const hubHeader = request.headers.get("x-hub-signature");
+  const paystackHeader = request.headers.get("x-paystack-signature") ?? "";
 
-  if (!verifyWebhookSignature(raw, signature, paystackKey())) {
+  const authorized =
+    (hubHeader ? verifyHubSignature(hubSecret, raw, hubHeader) : false) ||
+    verifyWebhookSignature(raw, paystackHeader, paystackKey());
+
+  if (!authorized) {
     return NextResponse.json({ error: "Invalid signature." }, { status: 401 });
   }
 

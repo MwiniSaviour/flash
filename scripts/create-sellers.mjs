@@ -71,7 +71,7 @@ async function ensureClerkUser(seller, secret) {
     email_address: [seller.email],
     first_name: seller.displayName.split(" ")[0] ?? "",
     last_name: seller.displayName.split(" ").slice(1).join(" ") || "Seller",
-    public_metadata: { role: "seller" },
+    public_metadata: { role: "business_owner" },
     ...(seller.password ? { password: seller.password } : {}),
   };
 

@@ -43,10 +43,32 @@ deployment with no service keys is a fully working demo.
 | `CLOUDINARY_API_KEY` | Server only | Upload credential. |
 | `CLOUDINARY_API_SECRET` | Server only | Upload credential. |
 | `CLOUDINARY_FOLDER` | All | Defaults to `flash`. |
+| `PAYSTACK_PUBLIC_KEY` | All | Public key served to the browser for inline checkout. Use `pk_test_` outside Production. |
+| `PAYSTACK_SECRET_KEY` | Server only | Paystack API key. Use `sk_test_` outside Production. |
+| `PAYSTACK_WEBHOOK_SECRET` | Server only | Shared Scalmint hub subscriber secret; must match Flash's entry in Scalmint `HUB_SUBSCRIBERS`. |
 
 Locally every value is optional and a half-configured environment keeps the
 seeded demo. In production `assertProductionEnv()` fails loudly with the missing
 key names; no fixture is presented as real data.
+
+## Shared Paystack webhook hub
+
+Paystack posts to the shared Scalmint hub at `/api/paystack-webhook`; Flash is a
+subscriber, not a second Paystack webhook target. The hub verifies Paystack's
+signature, dedupes on `hub:<reference>`, and POSTs the raw payload to Flash at
+`https://scaldive.scalmint.com/api/webhooks/paystack` with `x-hub-signature`.
+
+- Flash's `PAYSTACK_WEBHOOK_SECRET` must equal the `secret` in Scalmint's
+  `HUB_SUBSCRIBERS` entry for Flash.
+- Set Flash's prefixes to `FLP-` and `FLC-` so Flash checkout and commission
+  charges are delivered.
+- Add Flash to Scalmint's existing `HUB_SUBSCRIBERS` array; do not replace the
+  existing `novapos` and `scalmint` entries.
+- Flash verifies `x-hub-signature` using HMAC-SHA256 over the raw body and a
+  5-minute timestamp window, then keeps its `paystack_events` idempotency ledger
+  and server-side Paystack verification before fulfilment.
+- Direct Paystack callbacks signed with `x-paystack-signature` remain accepted
+  as a fallback while the hub cutover is completed.
 
 ## Superadmin subdomain
 
@@ -73,13 +95,14 @@ live in Clerk's **public metadata** so they are visible in the Clerk Dashboard:
 1. Open **Users → [the account] → Metadata → Public → Edit**.
 2. Set `{ "role": "admin" }` for staff who need the console.
 3. Set `{ "role": "business_owner" }` for kitchen and event owners who manage
-   the console at `/dashboard` - only this role (or an administrator) can open
-   it.
+   the console at `/dashboard` - only this role, the legacy `{ "role": "seller" }`
+   alias, or an administrator can open it.
 4. Set `{ "role": "customer" }` for everyone else - this is the default ScalDive
    assigns new accounts in the Clerk `user.created` webhook.
 
-The three role labels are `Administrator` (`admin`), `Business owner`
-(`business_owner`) and `Customer` (`customer`) (`src/lib/flash/roles.ts`). Each
+The four role labels are `Administrator` (`admin`), `Business owner`
+(`business_owner`), `Seller` (`seller`, the legacy alias for
+`business_owner`) and `Customer` (`customer`) (`src/lib/flash/roles.ts`). Each
 appears as the `role` value on the user's Clerk Dashboard profile. Changing a
 role applies to the next session token; sign out and back in if access does not
 update immediately.
