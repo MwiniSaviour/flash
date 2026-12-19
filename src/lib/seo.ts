@@ -28,6 +28,9 @@ export const BRAND_NAME_VARIANTS = [
 export const SITE_KEYWORDS = [
   ...BRAND_NAME_VARIANTS,
   "ScalDive by ScalMint",
+  "ScalMint",
+  "ScalMint Ghana",
+  "ScalMint Wa",
   "ScalDive Wa",
   "ScalDive Ghana",
   "event tickets Wa",

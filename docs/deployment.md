@@ -33,7 +33,8 @@ deployment with no service keys is a fully working demo.
 |---|---|---|
 | `NEXT_PUBLIC_SITE_URL` | Production | Final origin, no trailing slash. Leave unset to use the Vercel host. |
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | All | Support address shown in Help & Support. |
-| `ADMIN_HOST` | Production | Host that serves the superadmin console, e.g. `admin.scaldive.scalmint.com`. |
+| `NEXT_PUBLIC_SCALMART_ADMIN_URL` | Production | Shared ops console base, `https://admin.ecommerce.scalmint.com/admin`. Flash `/admin*` redirects here with `?project=flash`. |
+| `ADMIN_HOST` | Optional legacy | Optional host lock for an old Flash-only console host. Leave unset; do not use `admin.scaldive.scalmint.com` or `admin.scalmint.com` (the separate ScalMint Ops project). |
 | `DATABASE_API_URL` | Server only | VPS PostgREST HTTPS endpoint, e.g. `https://db-api.scaldive.scalmint.com`. No Supabase cloud project. |
 | `DATABASE_SERVICE_ROLE_KEY` | Server only | Signed HS256 `service_role` JWT for PostgREST; bypasses RLS. |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | All | Clerk session provider. |
@@ -70,27 +71,26 @@ signature, dedupes on `hub:<reference>`, and POSTs the raw payload to Flash at
 - Direct Paystack callbacks signed with `x-paystack-signature` remain accepted
   as a fallback while the hub cutover is completed.
 
-## Superadmin subdomain
+## Superadmin console (shared)
 
-The console is served from its own host, `admin.scaldive.scalmint.com`, and is not
-linked from the customer profile.
+There is no separate ScalDive admin host. The superadmin console lives in the
+shared ops app at `https://admin.ecommerce.scalmint.com/admin`, and Flash's
+`/admin*` routes redirect there with `?project=flash` (`src/proxy.ts` and
+`src/app/admin/page.tsx`).
 
-1. In Vercel, open the project's **Settings → Domains** and add
-   `admin.scaldive.scalmint.com`.
-2. At your DNS provider add a `CNAME` record for `admin` pointing to
-   `cname.vercel-dns.com` (or the exact target Vercel shows for the domain).
-3. Set `ADMIN_HOST=admin.scaldive.scalmint.com` on the production environment and
-   redeploy.
+- Set `NEXT_PUBLIC_SCALMART_ADMIN_URL=https://admin.ecommerce.scalmint.com/admin`
+  in production and leave `ADMIN_HOST` unset.
+- Do not point any admin link at `admin.scalmint.com`; that host belongs to the
+  separate ScalMint Ops project.
+- Do not create a separate `admin.scaldive.scalmint.com` console or CNAME.
 
-The home route redirects that host's root to `/admin` on the server
-(`src/app/(app)/page.tsx`). `src/proxy.ts` refuses any `/admin*` request on
-another host in production with 404; local development and Vercel preview
-deployments are exempt. The Clerk `publicMetadata.role === "admin"` check in
-`requireAdmin()` still gates every admin page and action, so the subdomain alone
-never grants access. Sign in at `https://admin.scaldive.scalmint.com/sign-in`.
+The Clerk `publicMetadata.role === "admin"` check in `requireAdmin()` still gates
+every admin page and action, so the host alone never grants access. Sign in with
+an admin account at `https://admin.ecommerce.scalmint.com/admin?project=flash`.
 
-If `/admin` returns 404 after signing in, the account has no admin role. Roles
-live in Clerk's **public metadata** so they are visible in the Clerk Dashboard:
+If the shared console denies access after signing in, the account has no admin
+role. Roles live in Clerk's **public metadata** so they are visible in the Clerk
+Dashboard:
 
 1. Open **Users → [the account] → Metadata → Public → Edit**.
 2. Set `{ "role": "admin" }` for staff who need the console.
