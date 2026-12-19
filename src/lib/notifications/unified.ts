@@ -14,14 +14,8 @@ function unifiedPool(url: string): Pool {
   return pool;
 }
 
-/**
- * Mirror a Flash notification into the shared ops feed.
- *
- * The unified admin at admin.scalmint.com reads `scalmart.notifications` and
- * highlights rows tagged `app_id = 'flash'`. This is an operator copy only;
- * the customer's own inbox stays in the Flash database. A missing or broken
- * ops connection never breaks the customer notification path.
- */
+/** Mirror a Flash notification into the shared ops console feed as an operator copy;
+ *  a missing or broken ops connection never breaks the customer notification path. */
 export async function mirrorToUnifiedAdmin(input: NotifyInput): Promise<boolean> {
   const env = getEnv();
   if (!env.unifiedDatabaseUrl || !env.unifiedNotificationUserId) return false;
@@ -50,15 +44,8 @@ export async function mirrorToUnifiedAdmin(input: NotifyInput): Promise<boolean>
   }
 }
 
-/**
- * Ask the shared engine to push a Flash-origin event to every operator device.
- *
- * The engine's FCM credentials own the admin APK's device tokens, so Flash
- * cannot deliver these itself without duplicating the Firebase project. The
- * call reuses the dispatch product key already configured for rides/parcels;
- * the engine derives the app id from that key. Best-effort: a failed push
- * never breaks the customer notification path.
- */
+/** Ask the shared engine to push a Flash event to operator devices (tokens live in
+ *  `admin_push_tokens`). Best-effort: with no FCM configured the endpoint returns "skipped". */
 export async function pushToUnifiedAdminDevices(input: NotifyInput): Promise<boolean> {
   const env = getEnv();
   const base = env.dispatchBaseUrl?.replace(/\/+$/, "");

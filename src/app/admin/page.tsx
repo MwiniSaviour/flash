@@ -1,8 +1,7 @@
 import { redirect } from "next/navigation";
 
-// The shared ops UI lives in the ecommerce admin dashboard, with a project
-// switcher that scopes the same ops API to Flash. This route is kept only so
-// existing bookmarks and the admin host keep working.
+// Fallback for environments that bypass the proxy: the shared ops UI lives in the
+// ecommerce admin dashboard, where most feeds scope to Flash but stores are shared.
 const DEFAULT_ADMIN_URL = "https://admin.ecommerce.scalmint.com/admin";
 
 export const dynamic = "force-dynamic";

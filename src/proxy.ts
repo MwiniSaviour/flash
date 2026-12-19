@@ -3,19 +3,8 @@ import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server
 
 import { getEnv } from "@/lib/env";
 
-/**
- * Clerk's proxy, with the admin host lock.
- *
- * Clerk owns the session, so it has to run before any route that reads one -
- * `auth()` on the server reads what the proxy established. Without keys there
- * is no session to read, so the proxy steps aside and lets the demo customer
- * through.
- *
- * In production the console is served only from ADMIN_HOST. A request for
- * /admin* on the public host is refused with 404 rather than redirected, so
- * the console is not advertised on the customer domain. Local development and
- * Vercel preview deployments are exempt.
- */
+/** Clerk's proxy. /admin* redirects to the shared ops console with ?project=flash on
+ *  every host; ADMIN_HOST redirects "/" and 404s the rest except /sign-in and /api/webhooks. */
 const clerk = clerkMiddleware();
 
 const UNIFIED_ADMIN =
