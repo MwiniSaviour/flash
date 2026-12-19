@@ -62,7 +62,7 @@ export async function startCheckout(input: {
     settings: await platformSettings(),
   });
 
-  const reference = newReference("FLP");
+  const reference = newReference();
 
   const { error } = await client.from("payments").insert({
     id: reference,
@@ -486,7 +486,7 @@ export async function recordCashCommission(input: {
     settings: await platformSettings(),
   });
 
-  const reference = newReference("FLC");
+  const reference = newReference();
   const { error } = await client.from("payments").insert({
     id: reference,
     user_id: input.userId,
@@ -548,7 +548,7 @@ export async function startCommissionCheckout(input: {
     return { ok: false, checkoutUrl: null, error: "There is no commission to pay." };
   }
 
-  const reference = newReference("FLC");
+  const reference = newReference();
   const result = await initPaystackTransaction({
     amountPesewas: amount,
     email: input.email,

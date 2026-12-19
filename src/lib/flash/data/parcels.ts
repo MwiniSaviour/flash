@@ -125,8 +125,3 @@ export function quoteParcel(
     },
   };
 }
-
-/** A tracking number in the product's own reference format. */
-export function parcelTrackingNumber(seed: number) {
-  return `FLS-P-${String(seed).padStart(4, "0")}-${String(seed * 7).slice(0, 4)}`;
-}

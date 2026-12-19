@@ -1,8 +1,7 @@
 import "server-only";
 
-import { randomBytes } from "node:crypto";
-
 import { getEnv } from "@/lib/env";
+import { newDatedReference } from "@/lib/references";
 
 /**
  * Paystack, from the server only.
@@ -25,10 +24,8 @@ export function paystackConfigured(): boolean {
 }
 
 /** A reference a customer can read out, unique enough for a busy day. */
-export function newReference(prefix = "FLS"): string {
-  return `${prefix}-${Date.now().toString(36).toUpperCase()}-${randomBytes(3)
-    .toString("hex")
-    .toUpperCase()}`;
+export function newReference(): string {
+  return newDatedReference();
 }
 
 async function request<T>(

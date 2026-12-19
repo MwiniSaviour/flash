@@ -17,6 +17,7 @@ import {
 import { getEnv } from "@/lib/env";
 import { commitImageWrite } from "@/lib/media/cloudinary";
 import { isOwnedCloudinaryUrl, publicIdFromUrl } from "@/lib/media/url";
+import { newDatedReference } from "@/lib/references";
 import { paystackConfigured } from "@/lib/payments/paystack";
 import { computeTicketCommission, platformSettings } from "@/lib/payments/commission";
 import { confirmDelivery, recordCashCommission, startCheckout } from "@/lib/payments/service";
@@ -26,7 +27,6 @@ import { haversineKm, type GeoPoint } from "./geo";
 import { findCover } from "./covers";
 import {
   parcelQuote,
-  parcelTrackingNumber,
   parcelTypes,
   quoteParcel,
   type ParcelSize,
@@ -112,20 +112,12 @@ export type ParcelSent = {
 /* Identifiers                                                                 */
 /* -------------------------------------------------------------------------- */
 
-function digits(length: number): string {
-  return String(Math.floor(Math.random() * 10 ** length)).padStart(length, "0");
-}
-
 function mintId(prefix: string): string {
   return `${prefix}_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
 }
 
 function mintReference(): string {
-  return `FLS-${digits(4)}-${digits(4)}`;
-}
-
-function mintNumber(): string {
-  return digits(8);
+  return newDatedReference();
 }
 
 function clampQuantity(quantity: number): number {
@@ -626,7 +618,7 @@ export async function placeOrder(input: {
 
   const id = mintId("ord");
   const reference = mintReference();
-  const number = mintNumber();
+  const number = reference;
 
   const { error } = await client.from("orders").insert({
     id,
@@ -799,7 +791,7 @@ export async function requestRide(input: {
 
   const id = mintId("ride");
   const reference = mintReference();
-  const number = mintNumber();
+  const number = reference;
 
   // The browser supplies a point; the server recomputes the distance so a
   // client cannot quote its own journey. Without a point we keep the demo route.
@@ -1024,7 +1016,7 @@ export async function sendParcel(input: {
   await ensureProfile(client, userId);
 
   const id = mintId("par");
-  const trackingNumber = parcelTrackingNumber(Math.floor(Math.random() * 9000) + 1000);
+  const trackingNumber = newDatedReference();
 
   const { error } = await client.from("parcels").insert({
     id,
