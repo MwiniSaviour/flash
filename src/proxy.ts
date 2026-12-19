@@ -20,13 +20,13 @@ const clerk = clerkMiddleware();
 
 const UNIFIED_ADMIN =
   process.env.NEXT_PUBLIC_SCALMART_ADMIN_URL?.replace(/\/+$/, "") ??
-  "https://admin.scalmint.com/admin";
+  "https://admin.ecommerce.scalmint.com/admin";
 
 export default function proxy(request: NextRequest, event: NextFetchEvent) {
   const env = getEnv();
   const { pathname, hostname } = request.nextUrl;
 
-  // Superadmin lives in the shared ScalMart dashboard now. Send every admin
+  // The shared ops console serves both ScalMart and Flash. Send every admin
   // URL there with the Flash project selected, instead of rendering a second
   // dashboard with a second gate.
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
