@@ -27,7 +27,10 @@ export function ProfileControl({
 }) {
   const { demo, loading, user: sessionUser } = useSession();
   const pathname = usePathname();
-  const identity = sessionUser ?? user;
+  // The profile row is the shared backend source of truth; Clerk's client
+  // session is only a fallback while that server read is unavailable or in
+  // keyless demo mode (where the server passes the guest placeholder).
+  const identity = user.id !== "guest" ? user : sessionUser ?? user;
   const profileHref = pathname === "/profile" ? "/profile/settings" : "/profile";
 
   if (!demo) {

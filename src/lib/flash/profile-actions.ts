@@ -36,6 +36,7 @@ export async function updateProfile(input: { name?: string; email?: string }): P
 
   revalidatePath("/profile");
   revalidatePath("/profile/settings");
+  revalidatePath("/", "layout");
   return { ok: true };
 }
 

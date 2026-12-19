@@ -7,8 +7,8 @@ import {
 import { EnablePushButton } from "@/components/flash/EnablePushButton";
 import { ProfilePageHeader } from "@/components/dashboard/ProfilePageHeader";
 import { SignInPrompt } from "@/components/flash/SignInPrompt";
-import { getNotifications } from "@/lib/flash/notifications";
 import { publicReads } from "@/lib/flash/public-reads";
+import { getProfileNotifications } from "@/lib/flash/profile-reads";
 
 export const metadata: Metadata = { title: "Notifications" };
 
@@ -24,7 +24,7 @@ export default async function NotificationsPage() {
     );
   }
 
-  const { items } = await getNotifications();
+  const { items } = await getProfileNotifications();
 
   return (
     <>

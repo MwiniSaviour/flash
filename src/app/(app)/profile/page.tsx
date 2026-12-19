@@ -6,9 +6,8 @@ import { NotificationPreference } from "@/components/dashboard/NotificationInbox
 import { AccountRow } from "@/components/flash/Account";
 import { Icon } from "@/components/flash/Icon";
 import { SignInPrompt } from "@/components/flash/SignInPrompt";
-import { getNotifications } from "@/lib/flash/notifications";
 import { publicReads } from "@/lib/flash/public-reads";
-import { listBookings, listBusinesses, listTickets } from "@/lib/flash/repository";
+import { getProfileOverview } from "@/lib/flash/profile-reads";
 
 export const metadata: Metadata = {
   title: "Your profile",
@@ -26,12 +25,7 @@ export default async function ProfilePage() {
     );
   }
 
-  const [businesses, tickets, bookings, inbox] = await Promise.all([
-    listBusinesses(),
-    listTickets(),
-    listBookings(),
-    getNotifications(),
-  ]);
+  const { businesses, tickets, bookings, inbox } = await getProfileOverview();
   const business = businesses[0];
 
   const stats = [

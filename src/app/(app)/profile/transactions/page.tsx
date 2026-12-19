@@ -7,7 +7,7 @@ import { SignInPrompt } from "@/components/flash/SignInPrompt";
 import { StatusBadge } from "@/components/flash/ui";
 import { cedis } from "@/lib/flash/format";
 import { publicReads } from "@/lib/flash/public-reads";
-import { listUserPayments } from "@/lib/flash/repository";
+import { getProfilePayments } from "@/lib/flash/profile-reads";
 
 export const metadata: Metadata = { title: "Transaction history" };
 
@@ -21,7 +21,7 @@ export default async function TransactionsPage() {
     );
   }
 
-  const payments = await listUserPayments();
+  const payments = await getProfilePayments();
 
   return (
     <>

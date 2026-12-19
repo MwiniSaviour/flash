@@ -2,12 +2,21 @@ import Link from "next/link";
 
 import { ProfileControl } from "@/components/auth/ProfileControl";
 import { Icon } from "@/components/flash/Icon";
-import { getCurrentUser } from "@/lib/flash/repository";
+import { publicReads } from "@/lib/flash/public-reads";
 import { getBusinessUnreadCount } from "@/lib/notifications/inbox";
 import type { ConsoleKind } from "@/lib/flash/console";
-import type { Business } from "@/lib/flash/types";
+import type { Business, FlashUser } from "@/lib/flash/types";
 
 import { ConsoleMobileNav } from "./ConsoleMobileNav";
+
+const GUEST: FlashUser = {
+  id: "guest",
+  name: "Guest",
+  email: "",
+  avatarUrl: "",
+  memberSince: "",
+  notificationsEnabled: false,
+};
 
 function greeting(): string {
   const hour = new Date().getHours();
@@ -36,8 +45,15 @@ export async function ConsoleTopbar({
   businesses?: Business[];
   currentId?: string;
 }) {
-  const [user, unread] = await Promise.all([getCurrentUser(), getBusinessUnreadCount()]);
-  const firstName = user.name.trim().split(/\s+/)[0] ?? user.name;
+  const [account, unread] = await Promise.all([
+    publicReads.currentUser(),
+    getBusinessUnreadCount().catch((error) => {
+      console.error("[console] unread count read failed; serving fallback", error);
+      return 0;
+    }),
+  ]);
+  const user = account ?? GUEST;
+  const firstName = account?.name.trim().split(/\s+/)[0] || "there";
 
   return (
     <header className="no-print sticky top-0 z-30 -mx-5 flex items-center justify-between gap-3 border-b border-line/70 bg-paper/95 px-5 py-3 backdrop-blur-xl lg:-mx-8 lg:px-8">

@@ -4,7 +4,7 @@ import { ProfilePageHeader } from "@/components/dashboard/ProfilePageHeader";
 import { SavedPlacesManager } from "@/components/dashboard/SavedPlacesManager";
 import { SignInPrompt } from "@/components/flash/SignInPrompt";
 import { publicReads } from "@/lib/flash/public-reads";
-import { getSavedPlaces } from "@/lib/flash/repository";
+import { getProfileSavedPlaces } from "@/lib/flash/profile-reads";
 
 export const metadata: Metadata = { title: "Saved places" };
 
@@ -18,7 +18,7 @@ export default async function SavedPlacesPage() {
     );
   }
 
-  const places = await getSavedPlaces();
+  const places = await getProfileSavedPlaces();
 
   return (
     <>

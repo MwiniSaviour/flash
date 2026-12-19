@@ -46,6 +46,17 @@ export async function ensureProfile(
     .select("*")
     .single();
 
-  if (insertError) throw insertError;
+  if (insertError) {
+    // Two first requests can race to create the same profile row. The insert
+    // that loses the race adopts the row the winner created instead of
+    // throwing a duplicate-key error at the profile screen.
+    const { data: raced } = await client
+      .from("profiles")
+      .select("*")
+      .eq("id", userId)
+      .maybeSingle();
+    if (raced) return raced as ProfileRow;
+    throw insertError;
+  }
   return created as ProfileRow;
 }
