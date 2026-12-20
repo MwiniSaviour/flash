@@ -177,3 +177,25 @@ desktop (1440) captures, and the Impeccable detector should be clean:
 ```bash
 impeccable detect --json .
 ```
+
+## 9. Recent work report (2026-12-20)
+
+- Production/preview configuration guidance was aligned across `.env.example`,
+  `README.md`, `docs/deployment.md`, `docs/production-smoke.md` and
+  `ops/flash/nginx-db-api.conf` (commit `a38d819`).
+- The VPS nginx DB API config was verified semantically identical to
+  `ops/flash/nginx-db-api.conf`; `nginx -t` passes.
+- The Clerk production webhook is configured at
+  `https://scaldive.scalmint.com/api/webhooks/clerk` for `user.created`,
+  `user.updated` and `user.deleted`, with `CLERK_WEBHOOK_SECRET` set in Vercel
+  Production. A live unsigned POST now returns `400 Missing signature headers.`
+  (not the old unconfigured 503); GET returns 405.
+- Production `ADMIN_HOST` remains set for the active legacy alias
+  `admin.flash.scalmint.com`: `/` and `/admin*` redirect to the shared ops
+  console, other paths 404 except `/sign-in*` and `/api/webhooks*`. Keep it
+  until that legacy domain is retired.
+- Remaining: Preview/Development still carry production database credentials
+  and lack a staging database; do not run writes there, and do not copy
+  production secrets into `.env.local`.
+- Shared VPS note: Docker build cache is capped at 10GB via
+  `/etc/docker/daemon.json`; keep big regenerable caches pruned.
