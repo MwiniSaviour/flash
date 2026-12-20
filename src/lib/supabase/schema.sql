@@ -1,7 +1,7 @@
 -- Flash schema.
 --
 -- GENERATED FILE — do not edit.
--- Source: supabase/migrations (15 migrations)
+-- Source: supabase/migrations (16 migrations)
 -- Refresh: npm run db:schema
 --
 -- supabase/migrations/20261116115441_init.sql
@@ -68,7 +68,7 @@ create table public.events (
   description   text not null default '',
   venue         text not null,
   neighbourhood text not null default '',
-  city          text not null default 'Wa',
+  city          text not null default 'Accra',
   distance_km   numeric(4, 1) not null default 0,
   event_date    date not null,
   start_time    time not null,
@@ -296,7 +296,7 @@ create table public.ride_classes (
 );
 
 comment on table public.ride_classes is
-  'The four ride products. price is the fare for the standard Wa route.';
+  'The four ride products. price is the fare for the standard Accra route.';
 
 -- ---------------------------------------------------------------------------
 -- orders + lines — food on the way
@@ -1152,7 +1152,6 @@ alter table public.platform_settings
     and delivery_per_km_pesewas between 0 and 100000
     and delivery_base_km between 0 and 50
   );
-EOF
 
 -- supabase/migrations/20261121120000_notifications.sql
 -- Smart notifications: one persisted event per recipient, with the outcome of
@@ -1266,3 +1265,19 @@ alter table public.notification_tokens
 alter table public.notification_tokens
   add constraint notification_tokens_platform_check
   check (platform in ('web', 'fcm', 'android', 'ios'));
+
+-- supabase/migrations/20261220130000_commission_rates_five_percent.sql
+-- Platform commission is 5% (500 bps) for both arranged delivery and
+-- seller self-delivery. Move the defaults and the legacy rows off 3%/4%
+-- without overriding a different custom rate an admin may already have saved.
+alter table public.platform_settings
+  alter column delivery_commission_bps set default 500,
+  alter column self_delivery_goods_commission_bps set default 500;
+
+update public.platform_settings
+set delivery_commission_bps = 500
+where id = 'platform' and delivery_commission_bps = 300;
+
+update public.platform_settings
+set self_delivery_goods_commission_bps = 500
+where id = 'platform' and self_delivery_goods_commission_bps = 400;

@@ -24,20 +24,20 @@ payout recipients in v1).
 All money is integer pesewas. The customer is never shown a service fee: they
 pay items + delivery, exactly as today.
 
-- Goods commission: 3% of the item total, or 4% when the seller delivers it
+- Goods commission: 3% of the item total, or 5% when the seller delivers it
   themselves.
-- Delivery commission: 3% of the delivery fee, charged only when ScalDive
+- Delivery commission: 5% of the delivery fee, charged only when ScalDive
   arranges the delivery. A seller-delivered order has no delivery fee and no
   delivery commission.
 - Total platform commission = goods commission + delivery commission.
 - Online: the customer pays goods + delivery to ScalDive's Paystack account.
   ScalDive holds the seller's net and the driver's fee. On customer confirmation
-  of delivery, a Paystack transfer releases the driver's fee and the seller's
-  net; the platform keeps the commission.
+  of delivery, a Paystack transfer releases the driver's fee net of delivery
+  commission and the seller's net; the platform keeps the commission.
 - Cash on delivery: no Paystack charge. The driver collects cash, hands it to
   the seller, and ScalDive records the commission as a receivable for the seller.
 
-Rates live in one `platform_settings` row in basis points (300 / 400 / 300).
+Rates live in one `platform_settings` row in basis points (300 / 500 / 500).
 No rate is hard-coded in checkout; the admin dashboard edits them.
 
 ## Components
@@ -75,8 +75,9 @@ server-side.
 ### Delivery confirmation and payouts
 
 A customer action on the order/track screen confirms delivery. It stamps the
-order and releases two transfers: the driver's delivery fee and the seller's
-net (items minus goods commission). Transfers are recorded in `payouts` with
+order and releases two transfers: the driver's delivery fee net of delivery
+commission and the seller's net (items minus goods commission, plus any
+self-delivered delivery charge). Transfers are recorded in `payouts` with
 a status, and the webhook updates them. A driver's payout is never created
 before confirmation.
 

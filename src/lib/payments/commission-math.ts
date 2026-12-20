@@ -30,8 +30,8 @@ export const DEMO_SETTINGS: PlatformSettings =
   settingsHost.__flashDemoSettings ??
   (settingsHost.__flashDemoSettings = {
     goodsCommissionBps: 300,
-    selfDeliveryGoodsCommissionBps: 400,
-    deliveryCommissionBps: 300,
+    selfDeliveryGoodsCommissionBps: 500,
+    deliveryCommissionBps: 500,
   payoutHoldHours: 48,
   freeEventAttendeeFeePesewas: 100,
   ridePerKmPesewas: 100,
@@ -76,8 +76,10 @@ export function computeCommission(input: CommissionInput): Commission {
     goodsPesewas,
     deliveryPesewas,
     totalPesewas: goodsPesewas + deliveryPesewas,
-    sellerNetPesewas: items - goodsPesewas,
-    driverPesewas: input.selfDelivery ? 0 : delivery,
+    // A self-delivering seller keeps the delivery charge; otherwise the
+    // platform takes its delivery commission out of the driver's fee.
+    sellerNetPesewas: items - goodsPesewas + (input.selfDelivery ? delivery : 0),
+    driverPesewas: input.selfDelivery ? 0 : delivery - deliveryPesewas,
     totalChargedPesewas: items + delivery,
   };
 }

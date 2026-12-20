@@ -20,22 +20,23 @@ const withDelivery = computeCommission({
   settings: DEMO_SETTINGS,
 });
 assert.equal(withDelivery.goodsPesewas, 300);
-assert.equal(withDelivery.deliveryPesewas, 45);
-assert.equal(withDelivery.totalPesewas, 345);
+assert.equal(withDelivery.deliveryPesewas, 75);
+assert.equal(withDelivery.totalPesewas, 375);
 assert.equal(withDelivery.sellerNetPesewas, 9_700);
-assert.equal(withDelivery.driverPesewas, 1_500);
+assert.equal(withDelivery.driverPesewas, 1_425);
 assert.equal(withDelivery.totalChargedPesewas, 11_500);
 
-// Seller delivers: 4% on goods, nothing on delivery.
+// Seller delivers: 5% on goods, nothing on delivery.
 const selfDelivered = computeCommission({
   itemsPesewas: 10_000,
   deliveryFeePesewas: 0,
   selfDelivery: true,
   settings: DEMO_SETTINGS,
 });
-assert.equal(selfDelivered.goodsPesewas, 400);
+assert.equal(selfDelivered.goodsPesewas, 500);
 assert.equal(selfDelivered.deliveryPesewas, 0);
-assert.equal(selfDelivered.totalPesewas, 400);
+assert.equal(selfDelivered.totalPesewas, 500);
+assert.equal(selfDelivered.sellerNetPesewas, 9_500);
 assert.equal(selfDelivered.driverPesewas, 0);
 
 // Rounding stays in whole pesewas, and crumbs stay with the platform.
@@ -46,8 +47,9 @@ const odd = computeCommission({
   settings: DEMO_SETTINGS,
 });
 assert.equal(odd.goodsPesewas, 3);
-assert.equal(odd.deliveryPesewas, 1);
-assert.equal(odd.totalPesewas, 4);
+assert.equal(odd.deliveryPesewas, 2);
+assert.equal(odd.totalPesewas, 5);
+assert.equal(odd.driverPesewas, 31);
 
 // The signature check uses the raw bytes and rejects a changed body.
 const secret = "sk_test_example";
