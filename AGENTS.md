@@ -52,6 +52,7 @@ npm run start      # serve the production build
 npm run lint       # eslint .
 npm run typecheck  # tsc --noEmit
 npm run check      # typecheck + lint
+npm test           # vitest run
 npm run db:seed    # regenerate supabase/seed.sql from the fixtures
 npm run db:schema  # mirror the latest migration into src/lib/supabase/schema.sql
 npm run db:check   # prove the seed still matches the migration
@@ -60,6 +61,30 @@ npm run db:check   # prove the seed still matches the migration
 `apps/mobile` is the Capacitor app (Vite + React), kept for the native port.
 It is a separate package with its own toolchain — type-check it there
 (`npm --prefix apps/mobile run typecheck`), not with the root ESLint config.
+
+### Testing environments
+
+- Production is the Vercel project `flash` at https://scaldive.scalmint.com; its
+  PostgREST database is the VPS stack in `ops/flash/`. Production variables live
+  in Vercel Production, never in a tracked file.
+- Use a Vercel Preview deployment for visual and integration checks. `npx vercel ls`
+  and `npx vercel env ls` work; `npx vercel project ls` crashes with a Node
+  out-of-memory error, so do not use it.
+- Preview and Development have the production `DATABASE_API_URL` and
+  `DATABASE_SERVICE_ROLE_KEY` configured. Treat every Preview/Development session
+  as read-only against production data: no bookings, payments, profile edits,
+  uploads, migrations or webhook replays until a separate staging database
+  exists. None is configured yet.
+- Preview/Development do not carry the full production provider set (notably
+  `CLERK_WEBHOOK_SECRET`, `PAYSTACK_WEBHOOK_SECRET`, Cloudinary, dispatch and
+  notification credentials). A missing capability there is expected. Do not copy
+  production secrets into `.env.local` to work around it; ask for staging
+  credentials.
+- Local `.env.local` and `npm run dev` are for demo-mode UI work only. A local
+  file can hold stale values, so never use it to judge production configuration.
+- Production gaps that the code does not fail fast on (Clerk webhook secret,
+  provider connectivity) are listed in `docs/production-smoke.md`; smoke them
+  after every production deploy.
 
 ## 4. The design system
 
@@ -140,6 +165,7 @@ It is a separate package with its own toolchain — type-check it there
 
 ```bash
 npm run check
+npm test
 npm run build
 npm run db:check
 npm run media:check

@@ -4,17 +4,21 @@
 three urban services in Wa: booking event tickets, booking a ride, and
 ordering food — with one account and one bookings ledger behind all three.
 
-This repository holds the **UI/UX pass and its backend foundation**. Every screen
-reads through a repository seam: with no keys the seam serves seeded demo
-fixtures; with Supabase and Clerk configured it serves Postgres rows and real
-sessions, and no screen changes shape.
+This repository holds the web app and its backend seam. Every screen reads
+through a repository seam: with no database credentials the seam serves seeded
+demo fixtures; with the VPS Postgres/PostgREST database and Clerk configured it
+serves real rows and sessions, and no screen changes shape.
 
 ```bash
 npm install
-npm run dev      # http://localhost:3000
 npm run check    # typecheck + lint
-npm run build    # production build
+npm test         # vitest
+npm run dev      # demo-mode UI only; use Vercel Preview for integration checks
 ```
+
+See `docs/deployment.md` for Vercel environments, Preview testing and production
+configuration. Do not connect local dev or a Preview deployment to production
+data for writes.
 
 ## What's in it
 
@@ -58,7 +62,7 @@ apps/mobile/        the Capacitor app, kept for the native port
 ```
 
 **The seam is the point.** `src/lib/flash/repository.ts` is the only place
-that knows where data comes from. It returns the fixtures when Supabase is not
+that knows where data comes from. It returns the fixtures when the database is not
 configured and rows mapped from the schema when it is; the row mappers in
 `src/lib/flash/rows.ts` and `src/lib/flash/delivery.ts` are the contract
 between the two.
@@ -83,21 +87,14 @@ from the fixtures (and say so) when no database is connected.
 
 ## The database
 
-The schema lives in `supabase/migrations/` as ordinary SQL. Apply it with the
-Supabase CLI:
-
-```bash
-npx supabase start                 # local stack (needs a working Docker)
-npx supabase db reset              # applies the migrations and the seed
-```
-
-or push it to a hosted project:
-
-```bash
-npx supabase link --project-ref <ref>
-npx supabase db push               # applies the migrations
-psql "$DATABASE_URL" -f supabase/seed.sql
-```
+The schema lives in `supabase/migrations/` as ordinary SQL. Production runs it
+against the VPS Postgres/PostgREST stack in `ops/flash/`, not a Supabase cloud
+project. On the VPS, `bash /opt/flash/deploy.sh` applies every migration in order,
+loads the generated seed, and reloads PostgREST; `ops/flash/nginx-db-api.conf`
+exposes it at `https://db-api.flash.scalmint.com/rest/v1/`. `ops/flash/proxy.mjs`
+restores the `/rest/v1` path for local tunnelling so app code is identical in
+both places. Never run the script's `--fresh` path or point local development at
+production for write testing.
 
 The seed is **generated from the demo fixtures**, so the database always holds
 the same story as the app:
@@ -109,22 +106,16 @@ npm run db:check     # prove the seed still matches all the migrations
 npm run media:check  # prove upload validation and delivery URL rules
 ```
 
-The VPS deployment (`ops/flash/`) runs Postgres and PostgREST in two containers
-and is applied with `bash /opt/flash/deploy.sh`. `ops/flash/proxy.mjs` restores
-Supabase's `/rest/v1` path so the app code is identical against a hosted
-project or the VPS.
-
-```bash
-cp .env.example .env.local   # optional — without the keys the app runs on demo data
-```
-
 | Variable | What it switches on |
 |---|---|
 | `DATABASE_API_URL` | Live data from the VPS PostgREST API instead of fixtures |
 | `DATABASE_SERVICE_ROLE_KEY` | The server's signed `service_role` JWT. Without it the server still serves fixtures. |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Real sessions instead of the demo customer |
-| `CLERK_WEBHOOK_SECRET` | Verified Clerk → profile sync (`/api/webhooks/clerk`) |
+| `CLERK_WEBHOOK_SECRET` | Verified Clerk → profile sync (`/api/webhooks/clerk`); without it profiles are only created lazily on first write |
 | `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Photo uploads; without them the catalogue is used |
+
+`.env.example` documents every variable. Production values live in Vercel, not
+in `.env.local`; `.env.local` can be stale and is only for demo-mode UI work.
 
 ## Design system
 
@@ -152,13 +143,16 @@ The demo data is the same synthetic story in two places: the fixtures in
 the seed in `supabase/seed.sql` (which the database serves when one is). The
 seed is generated from the fixtures, so the two cannot drift.
 
-## Not in this build
+## Integrations and demo mode
 
-Honest gaps, on purpose: there is **no payment provider** — the picker says so
-and a new ticket is reserved, not paid. There is **no map**: the route diagram
-is a diagram, the distance and duration are the demo route, and no tile is
-fetched. There is **no driver assignment**: a booked ride waits for a rider,
-and the rider catalogue is seeded demo data.
+A deployment with no service keys stays a fully working demo: seeded catalogue,
+demo customer, no charges and no uploads. With credentials configured it uses the
+VPS PostgREST database, Clerk sessions, Cloudinary uploads, Paystack checkout via
+the shared ScalMint hub, the shared dispatch engine and the configured
+map/geocoder. When a provider is absent the UI says no provider is connected
+rather than simulating a successful payment, upload or assignment. See
+`docs/deployment.md` for environment details and `docs/production-smoke.md` for
+the current smoke checks and remaining blockers.
 
 ## License
 

@@ -1,9 +1,10 @@
 # Deploying ScalDive to Vercel
 
 ScalDive is a Next.js 16 App Router app. Every service screen reads through
-`src/lib/flash/repository.ts`: with no Supabase keys the app serves seeded demo
-data, with keys it reads Postgres. Clerk and Cloudinary mount the same way, so a
-deployment with no service keys is a fully working demo.
+`src/lib/flash/repository.ts`: with no database credentials the app serves seeded
+demo data; with them it reads the VPS Postgres/PostgREST stack in `ops/flash/`.
+Clerk and Cloudinary mount the same way, so a deployment with no service keys is
+a fully working demo.
 
 ## What is in the repo
 
@@ -31,52 +32,64 @@ deployment with no service keys is a fully working demo.
 
 | Variable | Scope | Purpose |
 |---|---|---|
-| `NEXT_PUBLIC_SITE_URL` | Production | Final origin, no trailing slash. Leave unset to use the Vercel host. |
+| `NEXT_PUBLIC_SITE_URL` | Production | Final origin, currently `https://scaldive.scalmint.com`, no trailing slash. Leave unset on Preview so each deployment uses its own host. |
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | All | Support address shown in Help & Support. |
-| `NEXT_PUBLIC_SCALMART_ADMIN_URL` | Production | Shared ops console base, `https://admin.ecommerce.scalmint.com/admin`. Flash `/admin*` redirects here with `?project=flash`. |
-| `ADMIN_HOST` | Optional legacy | Optional host lock for an old Flash-only console host. Leave unset; do not use `admin.scaldive.scalmint.com` or `admin.scalmint.com` (the separate ScalMint Ops project). |
-| `DATABASE_API_URL` | Server only | VPS PostgREST HTTPS endpoint, e.g. `https://db-api.scaldive.scalmint.com`. No Supabase cloud project. |
+| `NEXT_PUBLIC_SCALMART_ADMIN_URL` | Production | Shared ops console base, `https://admin.ecommerce.scalmint.com/admin`. Flash `/admin*` and a set `ADMIN_HOST` redirect here with `?project=flash`. |
+| `ADMIN_HOST` | Optional legacy | Optional legacy alias for an old Flash-only host. Leave unset; do not use `admin.scaldive.scalmint.com` or `admin.scalmint.com` (the separate ScalMint Ops project). When set, that host's `/` and `/admin*` redirect to the shared console and the rest 404s except `/sign-in*` and `/api/webhooks*`. |
+| `DATABASE_API_URL` | Server only | VPS PostgREST HTTPS origin, currently `https://db-api.flash.scalmint.com`. No Supabase cloud project. |
 | `DATABASE_SERVICE_ROLE_KEY` | Server only | Signed HS256 `service_role` JWT for PostgREST; bypasses RLS. |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | All | Clerk session provider. |
 | `CLERK_SECRET_KEY` | Server only | Clerk server session. |
-| `CLERK_WEBHOOK_SECRET` | Server only | Optional webhook verification. |
+| `CLERK_WEBHOOK_SECRET` | Server only | Required for verified Clerk → profile sync (`user.created`, `user.updated`, `user.deleted`). Without it `/api/webhooks/clerk` returns 503 and profiles are only created lazily on the first write. |
 | `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` | All | Public cloud name for uploads. |
 | `CLOUDINARY_API_KEY` | Server only | Upload credential. |
 | `CLOUDINARY_API_SECRET` | Server only | Upload credential. |
 | `CLOUDINARY_FOLDER` | All | Defaults to `flash`. |
 | `PAYSTACK_PUBLIC_KEY` | All | Public key served to the browser for inline checkout. Use `pk_test_` outside Production. |
 | `PAYSTACK_SECRET_KEY` | Server only | Paystack API key. Use `sk_test_` outside Production. |
-| `PAYSTACK_WEBHOOK_SECRET` | Server only | Shared Scalmint hub subscriber secret; must match Flash's entry in Scalmint `HUB_SUBSCRIBERS`. |
+| `PAYSTACK_WEBHOOK_SECRET` | Server only | Shared Scalmint hub subscriber secret; must match Flash's subscriber secret on the hub (`HUB_SUBSCRIBER_FLASH_SECRET` in pair mode, or the Flash entry's `secret` in `HUB_SUBSCRIBERS`). |
 
-Locally every value is optional and a half-configured environment keeps the
-seeded demo. In production `assertProductionEnv()` fails loudly with the missing
-key names; no fixture is presented as real data.
+Local `.env.local` files are for demo-mode UI work; a local file can hold stale
+or non-production values. In production `assertProductionEnv()` fails loudly with
+the missing key names when the database, Clerk session or Cloudinary credentials
+are absent; no fixture is presented as real data. It does not enforce Paystack,
+Clerk webhooks, dispatch, notifications or other optional providers, so a green
+build does not prove those are configured. Smoke them separately using
+`docs/production-smoke.md`.
 
 ## Shared Paystack webhook hub
 
-Paystack posts to the shared Scalmint hub at `/api/paystack-webhook`; Flash is a
-subscriber, not a second Paystack webhook target. The hub verifies Paystack's
-signature, dedupes on `hub:<reference>`, and POSTs the raw payload to Flash at
+The shared Scalmint hub runs on the VPS and is reached at
+`https://affiliate.scalmint.com/api/paystack-webhook`. Flash is a subscriber, not
+a second Paystack webhook target. The hub verifies Paystack's signature, dedupes
+on `hub:<reference>`, and POSTs the raw payload to Flash at
 `https://scaldive.scalmint.com/api/webhooks/paystack` with `x-hub-signature`.
 
-- Flash's `PAYSTACK_WEBHOOK_SECRET` must equal the `secret` in Scalmint's
-  `HUB_SUBSCRIBERS` entry for Flash.
+- Flash's `PAYSTACK_WEBHOOK_SECRET` must equal its subscriber secret on the hub.
+  Production currently uses pair mode on the VPS:
+  `HUB_SUBSCRIBER_NAMES=operasch,flash`, `HUB_SUBSCRIBER_FLASH_URL`,
+  `HUB_SUBSCRIBER_FLASH_SECRET` and `HUB_SUBSCRIBER_FLASH_PREFIXES=FLP-,FLC-`.
+  With the JSON form, Flash is an entry in `HUB_SUBSCRIBERS`. Any non-empty
+  `HUB_SUBSCRIBERS` value, including `[]`, takes precedence over pair mode and
+  disables it, so configure one form or the other, not both.
 - Set Flash's prefixes to `FLP-` and `FLC-` so Flash checkout and commission
   charges are delivered.
-- Add Flash to Scalmint's existing `HUB_SUBSCRIBERS` array; do not replace the
-  existing `novapos` and `scalmint` entries.
-- Flash verifies `x-hub-signature` using HMAC-SHA256 over the raw body and a
-  5-minute timestamp window, then keeps its `paystack_events` idempotency ledger
-  and server-side Paystack verification before fulfilment.
+- Flash verifies `x-hub-signature` as `t=<ms>,v1=<hex>` where `v1` is
+  HMAC-SHA256 over `<timestamp>.<raw body>`, with a 5-minute timestamp window.
+  It then keeps its `paystack_events` idempotency ledger and server-side Paystack
+  verification before fulfilment.
 - Direct Paystack callbacks signed with `x-paystack-signature` remain accepted
   as a fallback while the hub cutover is completed.
+- A harmless signed `hub.probe` event with no `data` id returns
+  `200 {"status":"ignored"}` when the secret matches, and `401` when it does not.
 
-## Superadmin console (shared)
+## Admin access (shared console)
 
-There is no separate ScalDive admin host. The superadmin console lives in the
-shared ops app at `https://admin.ecommerce.scalmint.com/admin`, and Flash's
-`/admin*` routes redirect there with `?project=flash` (`src/proxy.ts` and
-`src/app/admin/page.tsx`).
+Flash does not render its own superadmin console. The shared ops console lives in
+the ScalMart admin dashboard at `https://admin.ecommerce.scalmint.com/admin`, and
+Flash's `/admin` and `/admin/*` routes redirect there with `?project=flash`
+(`src/proxy.ts`; `src/app/admin/page.tsx` is the fallback for environments that
+bypass the proxy).
 
 - Set `NEXT_PUBLIC_SCALMART_ADMIN_URL=https://admin.ecommerce.scalmint.com/admin`
   in production and leave `ADMIN_HOST` unset.
@@ -84,21 +97,31 @@ shared ops app at `https://admin.ecommerce.scalmint.com/admin`, and Flash's
   separate ScalMint Ops project.
 - Do not create a separate `admin.scaldive.scalmint.com` console or CNAME.
 
-The Clerk `publicMetadata.role === "admin"` check in `requireAdmin()` still gates
-every admin page and action, so the host alone never grants access. Sign in with
-an admin account at `https://admin.ecommerce.scalmint.com/admin?project=flash`.
+`ADMIN_HOST` is an optional legacy alias. When set to a hostname pointed at this
+project, the proxy redirects that host's `/` and `/admin*` to the shared console
+and returns 404 for anything except `/sign-in*` and `/api/webhooks*`. It does not
+change where the console is rendered. Leave it unset unless such a DNS alias
+exists; do not add a new admin domain for Flash just to reach the console.
+
+The real access control is the ops console login in ScalMart plus
+`publicMetadata.role === "admin"` in `requireAdmin()` on Flash's admin server
+actions (`src/lib/admin/actions.ts`). `requireAdmin()` also accepts a mirrored
+`profiles.role = 'admin'` as a fallback, so a hostname alone never grants access.
+Sign in with an admin account at
+`https://admin.ecommerce.scalmint.com/admin?project=flash`.
 
 If the shared console denies access after signing in, the account has no admin
 role. Roles live in Clerk's **public metadata** so they are visible in the Clerk
 Dashboard:
 
 1. Open **Users → [the account] → Metadata → Public → Edit**.
-2. Set `{ "role": "admin" }` for staff who need the console.
+2. Set `{ "role": "admin" }` for staff who need Flash admin actions.
 3. Set `{ "role": "business_owner" }` for kitchen and event owners who manage
-   the console at `/dashboard` - only this role, the legacy `{ "role": "seller" }`
-   alias, or an administrator can open it.
-4. Set `{ "role": "customer" }` for everyone else - this is the default ScalDive
-   assigns new accounts in the Clerk `user.created` webhook.
+   the business console at `/dashboard` - only this role, the legacy
+   `{ "role": "seller" }` alias, or an administrator can open it.
+4. Set `{ "role": "customer" }` for everyone else. The Clerk `user.created`
+   webhook assigns this default once `CLERK_WEBHOOK_SECRET` is configured;
+   `roleOf()` also defaults missing or unknown roles to `customer`.
 
 The four role labels are `Administrator` (`admin`), `Business owner`
 (`business_owner`), `Seller` (`seller`, the legacy alias for
@@ -106,6 +129,10 @@ The four role labels are `Administrator` (`admin`), `Business owner`
 appears as the `role` value on the user's Clerk Dashboard profile. Changing a
 role applies to the next session token; sign out and back in if access does not
 update immediately.
+
+If the unified console rejects your account, check that the same Clerk user has
+the right role there; if a Flash admin action returns "You do not have access to
+this action", check `publicMetadata.role` above.
 
 ## Database
 
@@ -127,9 +154,14 @@ that a database has already run.
 ### Database API hostname
 
 PostgREST binds to `127.0.0.1:3001` on the VPS. `ops/flash/nginx-db-api.conf`
-exposes it at `https://db-api.scaldive.scalmint.com/rest/v1/` over HTTPS. The DNS A
-record `db-api.flash` points at the VPS; TLS is a Let's Encrypt certificate
-managed by certbot. Set `DATABASE_API_URL` to that HTTPS origin in production.
+exposes it at `https://db-api.flash.scalmint.com/rest/v1/` over HTTPS. Its DNS A
+record points at the VPS; TLS is a Let's Encrypt certificate managed by certbot.
+Set `DATABASE_API_URL` to `https://db-api.flash.scalmint.com` in production. The
+old `db-api.scaldive.scalmint.com` hostname is not configured and must not be used.
+
+The checked-in nginx file only takes effect on the VPS after it is copied into
+the nginx configuration and reloaded; changing this repository does not update
+nginx by itself.
 
 ## Shared dispatch provisioning
 
@@ -157,11 +189,43 @@ app.
   `Permissions-Policy` and HSTS on every route. The image optimizer is on on
   Vercel (native `sharp`) and off on Termux (WASM-only build).
 
+### Testing on Preview and Development
+
+Production variables belong in Vercel Production. For visual and integration
+checks, push a branch and use the resulting Vercel Preview deployment
+(`npx vercel ls` lists deployments; `npx vercel env ls` lists variables;
+`npx vercel project ls` crashes with a Node out-of-memory error, so do not use it).
+
+Current limits, as audited in December 2026:
+
+- Preview and Development have the production `DATABASE_API_URL` and
+  `DATABASE_SERVICE_ROLE_KEY` configured. Treat them as **read-only against
+  production data**: do not create bookings or payments, edit profiles, upload
+  media, run migrations or replay Clerk webhooks until a separate staging
+  database exists. No staging database is configured yet.
+- Preview/Development lack the full production provider set, including
+  `CLERK_WEBHOOK_SECRET`, `PAYSTACK_WEBHOOK_SECRET`, Cloudinary, dispatch and
+  notification credentials. Missing provider capability there is expected; ask
+  for staging credentials rather than copying Production secrets into
+  `.env.local` or Preview.
+- Local `.env.local` is demo-mode tooling only and may be stale; never use it to
+  judge production configuration.
+
+Use Preview for read-only screen and browser checks. Smoke anything that writes,
+charges, uploads or syncs identities against Production or against a future
+staging deployment.
+
 ## Local parity check
+
+For code checks without a server:
 
 ```bash
 npm ci
 npm run check        # typecheck + lint
+npm test             # vitest
 npm run db:check
-npm run build        # or npm run start after building
+npm run media:check
 ```
+
+Only run `npm run build` or a local server when the task genuinely requires it;
+the production build is verified by Vercel on every deployment.

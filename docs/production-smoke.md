@@ -19,12 +19,40 @@ Expected: all pass; no `demo: true` path in a successful write.
 
 Flash does not use a Supabase cloud project. The server talks to the VPS
 PostgREST API through `DATABASE_API_URL`, set to
-`https://db-api.scaldive.scalmint.com` in Vercel. The server-only
+`https://db-api.flash.scalmint.com` in Vercel. The old
+`db-api.scaldive.scalmint.com` hostname is not configured. The server-only
 `DATABASE_SERVICE_ROLE_KEY` is an HS256 JWT signed with the VPS
-`PGRST_JWT_SECRET`. There is no browser database credential. Alongside Clerk,
-Cloudinary, Paystack and dispatch credentials, `assertProductionEnv()` fails the
-production path with `Flash is not configured: <missing keys>` when any required
-key is absent; no fixture is presented as real data.
+`PGRST_JWT_SECRET`. There is no browser database credential. `assertProductionEnv()`
+fails the production path with `Flash is not configured: <missing keys>` when the
+database, Clerk session or Cloudinary credentials are absent; no fixture is
+presented as real data. It does not enforce Clerk webhook, Paystack, dispatch or
+notification credentials, so a green build does not prove those providers work.
+Smoke them below.
+
+## Clerk identity sync
+
+1. Confirm `CLERK_WEBHOOK_SECRET` is set in Vercel Production (and in any
+   environment where Clerk sync should run).
+2. Confirm the Clerk dashboard endpoint points at
+   `https://scaldive.scalmint.com/api/webhooks/clerk` and subscribes to
+   `user.created`, `user.updated` and `user.deleted`.
+3. Sign in as a new test customer: `profiles` contains a row created by
+   `user.created` and the Clerk public metadata carries `role: "customer"`.
+4. Update the test user's name/email/avatar in Clerk and confirm the profile row
+   updates on the next read; delete the test user and confirm the row is removed.
+5. A request with a missing or invalid webhook signature is rejected (`401`);
+   an unset `CLERK_WEBHOOK_SECRET` returns `503`.
+
+## Admin access
+
+- `/admin` and `/admin/*` redirect to the shared ScalMart console
+  (`https://admin.ecommerce.scalmint.com/admin?project=flash`) rather than
+  rendering a Flash admin screen.
+- `ADMIN_HOST`, if set, is only a legacy alias host: its root and `/admin*`
+  redirect to the unified console and all paths except `/sign-in*` and
+  `/api/webhooks*` return `404`.
+- `requireAdmin()` grants admin actions only with Clerk
+  `publicMetadata.role === "admin"` or a mirrored `profiles.role = 'admin'`.
 
 ## Location-sensitive catalogue
 
@@ -52,13 +80,20 @@ key is absent; no fixture is presented as real data.
 
 ## Payments and commissions
 
-- Paystack posts to the shared Scalmint hub (`/api/paystack-webhook`), not
-  directly to Flash. Scalmint's `HUB_SUBSCRIBERS` includes Flash with URL
-  `https://scaldive.scalmint.com/api/webhooks/paystack`, prefixes `FLP-` and
-  `FLC-`, and a secret equal to Flash's `PAYSTACK_WEBHOOK_SECRET`.
-- A hub delivery carries `x-hub-signature`; a direct Paystack delivery carries
-  `x-paystack-signature`. Both are accepted, but a bad or stale signature is
-  `401` before any database write.
+- Paystack posts to the shared Scalmint hub at
+  `https://affiliate.scalmint.com/api/paystack-webhook`, not directly to Flash.
+  Production uses the hub's pair mode on the VPS:
+  `HUB_SUBSCRIBER_NAMES=operasch,flash`, `HUB_SUBSCRIBER_FLASH_URL=https://scaldive.scalmint.com/api/webhooks/paystack`,
+  `HUB_SUBSCRIBER_FLASH_PREFIXES=FLP-,FLC-` and
+  `HUB_SUBSCRIBER_FLASH_SECRET` equal to Flash's `PAYSTACK_WEBHOOK_SECRET`.
+  With the JSON `HUB_SUBSCRIBERS` form, Flash is an entry in the array; any
+  non-empty value, including `[]`, overrides pair mode, so use one format only.
+- A hub delivery carries `x-hub-signature: t=<ms>,v1=<hex>`, where `v1` is
+  HMAC-SHA256 over `<timestamp>.<raw body>` with a 5-minute window; a direct
+  Paystack delivery carries `x-paystack-signature`. Both are accepted, but a bad
+  or stale signature is `401` before any database write. A harmless signed
+  `hub.probe` event with no `data` id returns `200 {"status":"ignored"}` when
+  the shared secret matches.
 - A paid ticket/order/ride/parcel appears in Bookings and Track after
   verification, exactly once, with one `paystack_events` ledger row.
 - Commission is computed from database prices on the server: ticket sales,
@@ -108,5 +143,14 @@ key is absent; no fixture is presented as real data.
 
 ## Remaining blockers
 
+- `CLERK_WEBHOOK_SECRET` is absent from Vercel Production (and Preview and
+  Development), so `/api/webhooks/clerk` returns `503` and Clerk
+  `user.created`/`user.updated`/`user.deleted` sync is inactive. Create the Clerk
+  endpoint and set the signing secret, redeploy, then run the Clerk identity
+  sync checks above.
+- Preview and Development currently share the production `DATABASE_API_URL` and
+  lack several provider credentials. Treat them as read-only; do not create
+  bookings, payments, uploads, profile edits or webhook replays there. No
+  separate staging database exists yet.
 - Cloudinary backfill of catalogue images and deletion of local files.
 - Clerk seller provisioning (five accounts and their `seller_user_id` rows).
