@@ -89,8 +89,11 @@ function menuItemIdFor(name) {
 }
 
 function rideClassIdFor(title) {
-  const match = rideClasses.find((entry) => title.startsWith(entry.name));
-  return match ? match.id : null;
+  const text = (title ?? "").toLowerCase();
+  const match = rideClasses.find((entry) => text.includes(entry.name.toLowerCase()));
+  if (match) return match.id;
+  if (/\b(bike|keke|pragya)\b/.test(text)) return "flash-bike";
+  return "flash-go";
 }
 
 const ACCRA_AREAS = {
@@ -318,25 +321,38 @@ ticketRows.push(
   },
 );
 
-const restaurantRows = restaurants.map((restaurant) => ({
-  id: restaurant.id,
-  slug: restaurant.slug,
-  name: restaurant.name,
-  tagline: restaurant.tagline,
-  cuisine: restaurant.cuisine,
-  neighbourhood: restaurant.neighbourhood,
-  rating: restaurant.rating,
-  rating_count: restaurant.ratingCount,
-  delivery_fee: restaurant.deliveryFee,
-  eta_minutes: restaurant.etaMinutes,
-  distance_km: restaurant.distanceKm,
-  badge: restaurant.badge ?? null,
-  discount_percent: restaurant.discount?.percent ?? 0,
-  owner_user_id: restaurant.ownerId ?? null,
-  business_id: restaurant.businessId ?? null,
-  image_src: restaurant.image.src,
-  image_alt: restaurant.image.alt,
-}));
+// A business may run only one kitchen (the unique restaurants_business_id_key
+// index). The demo fixtures give every other kitchen to the same two seed
+// businesses, so only the first kitchen for each business keeps the link and
+// the rest stay owner-scoped rows, as they already do in production.
+const seededKitchenBusinesses = new Set();
+const restaurantRows = restaurants.map((restaurant) => {
+  const businessId = restaurant.businessId ?? null;
+  let seededBusinessId = null;
+  if (businessId && !seededKitchenBusinesses.has(businessId)) {
+    seededKitchenBusinesses.add(businessId);
+    seededBusinessId = businessId;
+  }
+  return {
+    id: restaurant.id,
+    slug: restaurant.slug,
+    name: restaurant.name,
+    tagline: restaurant.tagline,
+    cuisine: restaurant.cuisine,
+    neighbourhood: restaurant.neighbourhood,
+    rating: restaurant.rating,
+    rating_count: restaurant.ratingCount,
+    delivery_fee: restaurant.deliveryFee,
+    eta_minutes: restaurant.etaMinutes,
+    distance_km: restaurant.distanceKm,
+    badge: restaurant.badge ?? null,
+    discount_percent: restaurant.discount?.percent ?? 0,
+    owner_user_id: restaurant.ownerId ?? null,
+    business_id: seededBusinessId,
+    image_src: restaurant.image.src,
+    image_alt: restaurant.image.alt,
+  };
+});
 
 const menuRows = restaurants.flatMap((restaurant) =>
   restaurant.menu.map((item) => ({
@@ -692,6 +708,29 @@ const statements = [
     profileRows.map((row) => [t(row.id), t(row.name), t(row.email), t(row.avatar_src), t(row.avatar_alt), t(row.member_since), b(row.notifications_enabled)]),
     "id",
   ),
+  // Businesses must exist before the venue rows that point at them: a fresh
+  // database enforces the business_id foreign key on the very first seed run.
+  insert(
+    "businesses",
+    [
+      "id",
+      "user_id",
+      "kind",
+      "name",
+      "email",
+      "phone",
+      "neighbourhood",
+      "about",
+      "status",
+      "decided_at",
+    ],
+    businessRows.map((row) => [
+      t(row.id), t(row.user_id), t(row.kind), t(row.name), t(row.email), t(row.phone),
+      t(row.neighbourhood), t(row.about), t(row.status),
+      row.status === "pending" ? "null" : t("2026-08-21T08:05:00.000Z"),
+    ]),
+    "id",
+  ),
   insert(
     "events",
     [
@@ -769,27 +808,6 @@ const statements = [
     "menu_item_toppings",
     ["id", "menu_item_id", "name", "price", "position"],
     toppingRows.map((row) => [t(row.id), t(row.menu_item_id), t(row.name), n(row.price), n(row.position)]),
-    "id",
-  ),
-  insert(
-    "businesses",
-    [
-      "id",
-      "user_id",
-      "kind",
-      "name",
-      "email",
-      "phone",
-      "neighbourhood",
-      "about",
-      "status",
-      "decided_at",
-    ],
-    businessRows.map((row) => [
-      t(row.id), t(row.user_id), t(row.kind), t(row.name), t(row.email), t(row.phone),
-      t(row.neighbourhood), t(row.about), t(row.status),
-      row.status === "pending" ? "null" : t("2026-08-21T08:05:00.000Z"),
-    ]),
     "id",
   ),
   insert(

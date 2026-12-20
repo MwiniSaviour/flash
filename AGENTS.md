@@ -70,16 +70,18 @@ It is a separate package with its own toolchain — type-check it there
 - Use a Vercel Preview deployment for visual and integration checks. `npx vercel ls`
   and `npx vercel env ls` work; `npx vercel project ls` crashes with a Node
   out-of-memory error, so do not use it.
-- Preview and Development have the production `DATABASE_API_URL` and
-  `DATABASE_SERVICE_ROLE_KEY` configured. Treat every Preview/Development session
-  as read-only against production data: no bookings, payments, profile edits,
-  uploads, migrations or webhook replays until a separate staging database
-  exists. None is configured yet.
+- Preview and Development use the separate staging database: `flash_staging` in
+  the same `flash-db` Postgres cluster, reached through the `rest-staging`
+  PostgREST service at `https://db-api.flash.scalmint.com/staging` (nginx proxies
+  `/staging/rest/v1/` to `127.0.0.1:3005`). Its service-role token is separate
+  from production; never reuse the production token or URL on Preview. Staging
+  holds the generated fixture seed and is safe for test writes.
 - Preview/Development do not carry the full production provider set (notably
   `CLERK_WEBHOOK_SECRET`, `PAYSTACK_WEBHOOK_SECRET`, Cloudinary, dispatch and
-  notification credentials). A missing capability there is expected. Do not copy
-  production secrets into `.env.local` to work around it; ask for staging
-  credentials.
+  notification credentials). The live Paystack keys were removed from
+  Preview/Development, so checkout has no provider there; Clerk Preview uses the
+  test instance. A missing capability there is expected. Do not copy production
+  secrets into `.env.local` to work around it; ask for staging credentials.
 - Local `.env.local` and `npm run dev` are for demo-mode UI work only. A local
   file can hold stale values, so never use it to judge production configuration.
 - Production gaps that the code does not fail fast on (Clerk webhook secret,
@@ -194,8 +196,21 @@ impeccable detect --json .
   `admin.flash.scalmint.com`: `/` and `/admin*` redirect to the shared ops
   console, other paths 404 except `/sign-in*` and `/api/webhooks*`. Keep it
   until that legacy domain is retired.
-- Remaining: Preview/Development still carry production database credentials
-  and lack a staging database; do not run writes there, and do not copy
-  production secrets into `.env.local`.
+- Staging split completed: added `flash_staging` (25 tables, seeded from the
+  generated `supabase/seed.sql`), `rest-staging` PostgREST on
+  `127.0.0.1:3005`, and `/staging/rest/v1/` on the existing DB API host.
+  Production stays on `/rest/v1/` and is untouched.
+- Vercel Preview/Development now point `DATABASE_API_URL` at
+  `https://db-api.flash.scalmint.com/staging` with a staging-only
+  `DATABASE_SERVICE_ROLE_KEY`; production Paystack keys were removed from
+  Preview/Development. Staging isolation checks passed (staging anonymous 0
+  rows, staging token 2 fixture rows, staging token rejected on production with
+  401).
+- Fixed the seed generator (business ordering, kitchen dedupe and ride-class
+  fallback) and removed a stray trailing `EOF` from the transport fares
+  migration; `npm run db:check` is green.
+- Remaining: Preview/Development lack full provider credentials (Clerk webhook
+  secret, Paystack, Cloudinary, dispatch, notifications); staging is seeded
+  fixture data, not a production copy. Never reuse production tokens.
 - Shared VPS note: Docker build cache is capped at 10GB via
   `/etc/docker/daemon.json`; keep big regenerable caches pruned.

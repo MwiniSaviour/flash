@@ -19,7 +19,8 @@ Expected: all pass; no `demo: true` path in a successful write.
 
 Flash does not use a Supabase cloud project. The server talks to the VPS
 PostgREST API through `DATABASE_API_URL`, set to
-`https://db-api.flash.scalmint.com` in Vercel. The old
+`https://db-api.flash.scalmint.com` in Vercel Production and
+`https://db-api.flash.scalmint.com/staging` in Preview/Development. The old
 `db-api.scaldive.scalmint.com` hostname is not configured. The server-only
 `DATABASE_SERVICE_ROLE_KEY` is an HS256 JWT signed with the VPS
 `PGRST_JWT_SECRET`. There is no browser database credential. `assertProductionEnv()`
@@ -143,14 +144,15 @@ Smoke them below.
 
 ## Remaining blockers
 
-- `CLERK_WEBHOOK_SECRET` is absent from Vercel Production (and Preview and
-  Development), so `/api/webhooks/clerk` returns `503` and Clerk
-  `user.created`/`user.updated`/`user.deleted` sync is inactive. Create the Clerk
-  endpoint and set the signing secret, redeploy, then run the Clerk identity
-  sync checks above.
-- Preview and Development currently share the production `DATABASE_API_URL` and
-  lack several provider credentials. Treat them as read-only; do not create
-  bookings, payments, uploads, profile edits or webhook replays there. No
-  separate staging database exists yet.
+- `CLERK_WEBHOOK_SECRET` is configured in Vercel Production for
+  `https://scaldive.scalmint.com/api/webhooks/clerk`; Preview and Development
+  lack it, so Clerk identity sync can only be smoked in Production until a
+  staging Clerk webhook is configured.
+- Preview and Development use the separate `flash_staging` database and token
+  (`https://db-api.flash.scalmint.com/staging`). Staging contains the generated
+  fixture seed and is safe for test writes, but lacks full provider credentials
+  (`CLERK_WEBHOOK_SECRET`, Paystack, Cloudinary, dispatch, notifications).
+  Production Paystack keys were removed from Preview/Development; never copy
+  production tokens or provider secrets there.
 - Cloudinary backfill of catalogue images and deletion of local files.
 - Clerk seller provisioning (five accounts and their `seller_user_id` rows).

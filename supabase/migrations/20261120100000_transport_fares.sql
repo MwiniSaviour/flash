@@ -12,4 +12,3 @@ alter table public.platform_settings
     and delivery_per_km_pesewas between 0 and 100000
     and delivery_base_km between 0 and 50
   );
-EOF

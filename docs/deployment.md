@@ -36,8 +36,8 @@ a fully working demo.
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | All | Support address shown in Help & Support. |
 | `NEXT_PUBLIC_SCALMART_ADMIN_URL` | Production | Shared ops console base, `https://admin.ecommerce.scalmint.com/admin`. Flash `/admin*` and a set `ADMIN_HOST` redirect here with `?project=flash`. |
 | `ADMIN_HOST` | Optional legacy | Optional legacy alias for an old Flash-only host. Leave unset; do not use `admin.scaldive.scalmint.com` or `admin.scalmint.com` (the separate ScalMint Ops project). When set, that host's `/` and `/admin*` redirect to the shared console and the rest 404s except `/sign-in*` and `/api/webhooks*`. |
-| `DATABASE_API_URL` | Server only | VPS PostgREST HTTPS origin, currently `https://db-api.flash.scalmint.com`. No Supabase cloud project. |
-| `DATABASE_SERVICE_ROLE_KEY` | Server only | Signed HS256 `service_role` JWT for PostgREST; bypasses RLS. |
+| `DATABASE_API_URL` | Server only | VPS PostgREST HTTPS origin: `https://db-api.flash.scalmint.com` in Production, `https://db-api.flash.scalmint.com/staging` in Preview/Development. No Supabase cloud project. |
+| `DATABASE_SERVICE_ROLE_KEY` | Server only | Signed HS256 `service_role` JWT for PostgREST; bypasses RLS. Preview/Development use a staging-only token. |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | All | Clerk session provider. |
 | `CLERK_SECRET_KEY` | Server only | Clerk server session. |
 | `CLERK_WEBHOOK_SECRET` | Server only | Required for verified Clerk → profile sync (`user.created`, `user.updated`, `user.deleted`). Without it `/api/webhooks/clerk` returns 503 and profiles are only created lazily on the first write. |
@@ -163,6 +163,18 @@ The checked-in nginx file only takes effect on the VPS after it is copied into
 the nginx configuration and reloaded; changing this repository does not update
 nginx by itself.
 
+### Staging database
+
+Preview and Development use the staging stack on the same VPS: the
+`flash_staging` database in the `flash-db` cluster, served by the
+`rest-staging` PostgREST container on `127.0.0.1:3005` with its own
+`PGRST_STAGING_JWT_SECRET` and `service_role` token, and exposed at
+`https://db-api.flash.scalmint.com/staging`. It is seeded from the generated
+`supabase/seed.sql` and is safe for test writes; it is not a copy of production.
+Keep staging and production tokens separate: never point Preview/Development or
+a local tunnel at the production `/rest/v1/` path or token. The staging token
+lives in `/opt/flash/.env.staging-token` on the VPS, not in git.
+
 ## Shared dispatch provisioning
 
 The engine lives in the ecommerce repo's `scalmart-api` Vercel project. Flash's
@@ -198,22 +210,23 @@ checks, push a branch and use the resulting Vercel Preview deployment
 
 Current limits, as audited in December 2026:
 
-- Preview and Development have the production `DATABASE_API_URL` and
-  `DATABASE_SERVICE_ROLE_KEY` configured. Treat them as **read-only against
-  production data**: do not create bookings or payments, edit profiles, upload
-  media, run migrations or replay Clerk webhooks until a separate staging
-  database exists. No staging database is configured yet.
+- Preview and Development use the staging `DATABASE_API_URL`
+  (`https://db-api.flash.scalmint.com/staging`) and a staging-only
+  `DATABASE_SERVICE_ROLE_KEY` backed by `flash_staging`. Staging contains the
+  generated fixture seed and is safe for test writes; it is not a copy of
+  production. Never reuse the production URL or token on Preview.
 - Preview/Development lack the full production provider set, including
   `CLERK_WEBHOOK_SECRET`, `PAYSTACK_WEBHOOK_SECRET`, Cloudinary, dispatch and
-  notification credentials. Missing provider capability there is expected; ask
-  for staging credentials rather than copying Production secrets into
-  `.env.local` or Preview.
+  notification credentials. The live Paystack keys are absent from
+  Preview/Development, so checkout has no provider there. Missing provider
+  capability is expected; ask for staging credentials rather than copying
+  Production secrets into `.env.local` or Preview.
 - Local `.env.local` is demo-mode tooling only and may be stale; never use it to
   judge production configuration.
 
-Use Preview for read-only screen and browser checks. Smoke anything that writes,
-charges, uploads or syncs identities against Production or against a future
-staging deployment.
+Use Preview for screen, browser and staging-write checks. Smoke anything that
+charges, uploads or syncs identities against Production only after the relevant
+provider is configured there or in staging.
 
 ## Local parity check
 

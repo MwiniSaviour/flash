@@ -4,11 +4,15 @@
 # the same way it talks to Supabase: PostgREST is the REST layer Supabase
 # exposes, and the app already speaks that protocol.
 #
-#   postgres  - the database the migration and the seed run against
-#   postgrest - the REST API the repository reads and writes through
+#   postgres      - the database the migration and the seed run against
+#   postgrest     - the production REST API the app reads and writes through
+#   rest-staging  - a second PostgREST over the flash_staging database, with its
+#                   own JWT secret and its own service_role key. Same Postgres
+#                   cluster and volume, so staging costs a few MB rather than a
+#                   second database server.
 #
-# Nothing is exposed publicly: both bind to 127.0.0.1 and are reached over an
-# SSH tunnel while developing.
+# Nothing is exposed publicly: all bind to 127.0.0.1 and are reached over an
+# SSH tunnel while developing, or through the nginx path in nginx-db-api.conf.
 
 services:
   db:
@@ -46,6 +50,23 @@ services:
       PGRST_DB_USE_LEGACY_GUCS: "false"
     ports:
       - "127.0.0.1:3001:3000"
+
+  rest-staging:
+    image: postgrest/postgrest:v12.2.12
+    container_name: flash-rest-staging
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${PGRST_DB_PASSWORD}@db:5432/flash_staging
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: ${PGRST_STAGING_JWT_SECRET}
+      PGRST_SERVER_PORT: 3000
+      PGRST_DB_USE_LEGACY_GUCS: "false"
+    ports:
+      - "127.0.0.1:3005:3000"
 
 volumes:
   flash-db-data:

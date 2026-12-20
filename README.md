@@ -17,8 +17,9 @@ npm run dev      # demo-mode UI only; use Vercel Preview for integration checks
 ```
 
 See `docs/deployment.md` for Vercel environments, Preview testing and production
-configuration. Do not connect local dev or a Preview deployment to production
-data for writes.
+configuration. Preview and Development use the staging database at
+`https://db-api.flash.scalmint.com/staging`; never connect local dev or Preview to
+production data or tokens.
 
 ## What's in it
 
