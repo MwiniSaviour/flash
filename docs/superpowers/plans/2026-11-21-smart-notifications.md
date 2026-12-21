@@ -450,7 +450,7 @@ export function hasNotificationsEnv(): boolean {
 # ---------------------------------------------------------------------------
 NEXT_PUBLIC_VAPID_PUBLIC_KEY=
 VAPID_PRIVATE_KEY=
-VAPID_SUBJECT=mailto:hello@flash.gh
+VAPID_SUBJECT=mailto:scaldive-support@scalmint.com
 FCM_PROJECT_ID=
 FCM_SERVICE_ACCOUNT_JSON=
 RESEND_API_KEY=

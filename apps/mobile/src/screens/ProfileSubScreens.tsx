@@ -285,7 +285,7 @@ export function HelpScreen() {
       <div className="mx-3.5 mt-3 rounded-[5px] bg-brand-soft/60 p-3.5">
         <p className="text-[13px] font-semibold text-ink">Still stuck?</p>
         <p className="mt-1 text-[12px] leading-relaxed text-muted">
-          Email <span className="font-semibold text-brand">support@prototype.fm</span> and the team
+          Email <span className="font-semibold text-brand">scaldive-support@scalmint.com</span> and the team
           will get back to you within one working day, or call{" "}
           <span className="font-semibold text-brand tabular-nums">052703858</span>.
         </p>

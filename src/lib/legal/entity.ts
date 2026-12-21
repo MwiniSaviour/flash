@@ -16,7 +16,7 @@ export const operator = {
   dpcNumber: "Not yet assigned",
   address: "Piisi, Wa, Ghana",
   telephone: "0552703858",
-  email: getEnv().supportEmail ?? "support@flash.gh",
+  email: getEnv().supportEmail ?? "scaldive-support@scalmint.com",
   dataProtectionContact: "0552703858 (Data Protection Supervisor)",
 } as const;
 
