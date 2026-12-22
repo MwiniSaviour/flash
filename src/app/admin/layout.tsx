@@ -1,5 +1,5 @@
-// Admin UI was merged into the ScalMart dashboard. Any /admin/* URL redirects
-// there with the Flash project selected; the unified dashboard owns the gate.
+// Flash hosts only the data-bound admin views (business approvals and sidebar
+// banners). Other /admin/* URLs redirect to the shared ScalMart ops console.
 export const dynamic = "force-dynamic";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {

@@ -96,7 +96,9 @@ export default async function ProfilePage() {
                   <p className="mt-1 text-[12.5px] leading-snug text-muted">
                     {business.status === "approved"
                       ? "Your business is approved. Manage your menu, your prices and the orders that come in."
-                      : "Your application is with the ScalDive team. You can look around the console, but you cannot post or take orders until it is approved."}
+                      : business.status === "pending"
+                        ? "Your application is under review. You can look around the console, but you cannot post or take orders until it is approved."
+                        : "Your application was not approved. You can look around the console, but you cannot post or take orders."}
                   </p>
                 </>
               ) : (

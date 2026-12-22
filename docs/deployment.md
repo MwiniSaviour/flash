@@ -34,8 +34,8 @@ a fully working demo.
 |---|---|---|
 | `NEXT_PUBLIC_SITE_URL` | Production | Final origin, currently `https://scaldive.scalmint.com`, no trailing slash. Leave unset on Preview so each deployment uses its own host. |
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | All | Support address shown in Help & Support. |
-| `NEXT_PUBLIC_SCALMART_ADMIN_URL` | Production | Shared ops console base, `https://admin.ecommerce.scalmint.com/admin`. Flash `/admin*` and a set `ADMIN_HOST` redirect here with `?project=flash`. |
-| `ADMIN_HOST` | Optional legacy | Optional legacy alias for an old Flash-only host. Leave unset; do not use `admin.scaldive.scalmint.com` or `admin.scalmint.com` (the separate ScalMint Ops project). When set, that host's `/` and `/admin*` redirect to the shared console and the rest 404s except `/sign-in*` and `/api/webhooks*`. |
+| `NEXT_PUBLIC_SCALMART_ADMIN_URL` | Production | Shared ops console base, `https://admin.ecommerce.scalmint.com/admin`. Flash's non-local `/admin/*` routes and a set `ADMIN_HOST` redirect here with `?project=flash`; `/admin`, `/admin/approvals` and `/admin/banners` render locally. |
+| `ADMIN_HOST` | Optional legacy | Optional legacy alias for an old Flash-only host. Leave unset; do not use `admin.scaldive.scalmint.com` or `admin.scalmint.com` (the separate ScalMint Ops project). When set, that host's `/` and `/admin*` redirect to the shared console and the rest 404s except `/sign-in*`, `/api/webhooks*` and `/admin/banners`. |
 | `DATABASE_API_URL` | Server only | VPS PostgREST HTTPS origin: `https://db-api.flash.scalmint.com` in Production, `https://db-api.flash.scalmint.com/staging` in Preview/Development. No Supabase cloud project. |
 | `DATABASE_SERVICE_ROLE_KEY` | Server only | Signed HS256 `service_role` JWT for PostgREST; bypasses RLS. Preview/Development use a staging-only token. |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | All | Clerk session provider. |
@@ -83,14 +83,20 @@ on `hub:<reference>`, and POSTs the raw payload to Flash at
 - A harmless signed `hub.probe` event with no `data` id returns
   `200 {"status":"ignored"}` when the secret matches, and `401` when it does not.
 
-## Admin access (shared console)
+## Admin access
 
-Flash does not render its own superadmin console. The shared ops console lives in
-the ScalMart admin dashboard at `https://admin.ecommerce.scalmint.com/admin`, and
-Flash's `/admin` and `/admin/*` routes redirect there with `?project=flash`
-(`src/proxy.ts`; `src/app/admin/page.tsx` is the fallback for environments that
-bypass the proxy).
+Flash hosts the admin views that need its own database, and keeps the shared ops
+console for everything else.
 
+- `/admin` redirects to `/admin/approvals`, the business-approvals queue. It
+  lists pending kitchen and events applications first and lets an admin approve
+  or decline them. `/admin/banners` is the sidebar-banner editor.
+- Every other `/admin/*` route redirects to the shared ops console at
+  `https://admin.ecommerce.scalmint.com/admin` with `?project=flash`
+  (`src/proxy.ts`). The approvals header also links there.
+- Business approvals render in Flash because the `businesses` table lives in
+  Flash's Postgres database; the shared ScalMart console has no Flash DB
+  connection.
 - Set `NEXT_PUBLIC_SCALMART_ADMIN_URL=https://admin.ecommerce.scalmint.com/admin`
   in production and leave `ADMIN_HOST` unset.
 - Do not point any admin link at `admin.scalmint.com`; that host belongs to the
@@ -99,20 +105,22 @@ bypass the proxy).
 
 `ADMIN_HOST` is an optional legacy alias. When set to a hostname pointed at this
 project, the proxy redirects that host's `/` and `/admin*` to the shared console
-and returns 404 for anything except `/sign-in*` and `/api/webhooks*`. It does not
-change where the console is rendered. Leave it unset unless such a DNS alias
-exists; do not add a new admin domain for Flash just to reach the console.
+and returns 404 for anything except `/sign-in*`, `/api/webhooks*` and
+`/admin/banners`. It does not change where the approvals queue is rendered.
+Leave it unset unless such a DNS alias exists; do not add a new admin domain for
+Flash just to reach the console.
 
-The real access control is the ops console login in ScalMart plus
-`publicMetadata.role === "admin"` in `requireAdmin()` on Flash's admin server
-actions (`src/lib/admin/actions.ts`). `requireAdmin()` also accepts a mirrored
-`profiles.role = 'admin'` as a fallback, so a hostname alone never grants access.
-Sign in with an admin account at
-`https://admin.ecommerce.scalmint.com/admin?project=flash`.
+`requireAdmin()` protects the local admin pages and every admin server action
+(`src/lib/admin/actions.ts`). It accepts Clerk
+`publicMetadata.role === "admin"` or a mirrored `profiles.role = 'admin'`, so a
+hostname alone never grants access. The shared ops console uses a separate Clerk
+application: signing in there does not grant Flash admin rights. Sign in to
+Flash with an account that has the admin role and open
+`https://scaldive.scalmint.com/admin`.
 
-If the shared console denies access after signing in, the account has no admin
-role. Roles live in Clerk's **public metadata** so they are visible in the Clerk
-Dashboard:
+If Flash or the shared console denies access after signing in, the account has
+no admin role. Roles live in Clerk's **public metadata** so they are visible in
+the Clerk Dashboard:
 
 1. Open **Users → [the account] → Metadata → Public → Edit**.
 2. Set `{ "role": "admin" }` for staff who need Flash admin actions.

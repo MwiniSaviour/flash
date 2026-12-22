@@ -70,8 +70,8 @@ export default async function DashboardPage() {
                 </div>
               </div>
               <p className="mt-2.5 text-[13px] leading-snug text-muted">
-                Your application is with the ScalDive team. You can look around the console, but you
-                cannot post services or take orders until it is approved.
+                Your application is under review. You can look around the console, but you cannot
+                post services or take orders until it is approved.
               </p>
             </div>
           </section>

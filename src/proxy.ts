@@ -1,12 +1,13 @@
 import { clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 
-import { isAdminHostAllowedPath, isPromoAdminPath } from "@/lib/admin/routes";
+import { isAdminHostAllowedPath, isLocalAdminPath } from "@/lib/admin/routes";
 import { getEnv } from "@/lib/env";
 
-/** Clerk's proxy. /admin* redirects to the shared ops console with ?project=flash on
- *  every host, except the Flash-hosted /admin/banners editor; ADMIN_HOST redirects "/"
- *  and 404s the rest except /sign-in, /api/webhooks and /admin/banners. */
+/** Clerk's proxy. On the main app, /admin and /admin/approvals render the
+ *  Flash business-approvals dashboard; /admin/banners renders the banners editor.
+ *  Every other /admin* URL redirects to the shared ops console with ?project=flash.
+ *  ADMIN_HOST keeps its legacy redirect/404 behavior. */
 const clerk = clerkMiddleware();
 
 const UNIFIED_ADMIN =
@@ -16,20 +17,17 @@ const UNIFIED_ADMIN =
 export default function proxy(request: NextRequest, event: NextFetchEvent) {
   const env = getEnv();
   const { pathname, hostname } = request.nextUrl;
+  const isAdminPath = pathname === "/admin" || pathname.startsWith("/admin/");
+  const legacyAdminHost = Boolean(env.adminHost) && hostname === env.adminHost;
 
-  // The shared ops console serves both ScalMart and Flash. Send every admin
-  // URL there with the Flash project selected, instead of rendering a second
-  // dashboard with a second gate.
-  if ((pathname === "/admin" || pathname.startsWith("/admin/")) && !isPromoAdminPath(pathname)) {
+  if (legacyAdminHost) {
+    if (pathname === "/") return NextResponse.redirect(`${UNIFIED_ADMIN}?project=flash`);
+    if (!isAdminHostAllowedPath(pathname)) {
+      if (isAdminPath) return NextResponse.redirect(`${UNIFIED_ADMIN}?project=flash`);
+      return new NextResponse(null, { status: 404 });
+    }
+  } else if (isAdminPath && !isLocalAdminPath(pathname)) {
     return NextResponse.redirect(`${UNIFIED_ADMIN}?project=flash`);
-  }
-
-  if (env.adminHost && hostname === env.adminHost && pathname === "/") {
-    return NextResponse.redirect(`${UNIFIED_ADMIN}?project=flash`);
-  }
-
-  if (env.adminHost && hostname === env.adminHost) {
-    if (!isAdminHostAllowedPath(pathname)) return new NextResponse(null, { status: 404 });
   }
 
   if (!env.clerkPublishableKey) return NextResponse.next();

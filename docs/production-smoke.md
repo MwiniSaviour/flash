@@ -46,14 +46,17 @@ Smoke them below.
 
 ## Admin access
 
-- `/admin` and `/admin/*` redirect to the shared ScalMart console
-  (`https://admin.ecommerce.scalmint.com/admin?project=flash`) rather than
-  rendering a Flash admin screen.
+- `/admin` redirects to `/admin/approvals`, the Flash business-approvals queue;
+  `/admin/banners` is the local banner editor.
+- Every other `/admin/*` route redirects to the shared ScalMart console
+  (`https://admin.ecommerce.scalmint.com/admin?project=flash`).
 - `ADMIN_HOST`, if set, is only a legacy alias host: its root and `/admin*`
-  redirect to the unified console and all paths except `/sign-in*` and
-  `/api/webhooks*` return `404`.
+  redirect to the unified console and all paths except `/sign-in*`,
+  `/api/webhooks*` and `/admin/banners` return `404`.
 - `requireAdmin()` grants admin actions only with Clerk
   `publicMetadata.role === "admin"` or a mirrored `profiles.role = 'admin'`.
+- A pending application is visible at `/admin/approvals` to a Flash admin, and
+  approving it sets `businesses.status = 'approved'`.
 
 ## Location-sensitive catalogue
 
@@ -74,8 +77,12 @@ Smoke them below.
    (`/dashboard/restaurant/<businessId>` or `/dashboard/events/<businessId>`):
    all open instead of returning `404`; an events console must not `404` on any
    of its sections (Overview, Tickets, Events, Ticket types, Attendees, Requests,
-   Payments).
-4. Confirm a customer with no business still gets `404` at `/dashboard`.
+   Payments). The dashboard and profile say the application is under review.
+4. As a Flash admin, open `/admin/approvals`: the application appears at the top
+   with Approve and Decline actions.
+5. Approve the application; confirm `businesses.status = 'approved'` and the
+   applicant can publish from the console.
+6. Confirm a customer with no business still gets `404` at `/dashboard`.
 
 ## Seller CRUD
 
