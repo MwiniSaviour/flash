@@ -13,6 +13,7 @@ import { COVER_IMAGES, EVENT_COVERS } from "./covers";
 import { assertSellerOwns } from "./ownership";
 import { ensureProfile } from "./profile";
 import { getApprovedBusiness, getOwnedBusiness } from "./repository";
+import { upsertSeller } from "./sellers";
 import type { Business, BusinessKind, BusinessStatus } from "./types";
 
 /**
@@ -109,6 +110,16 @@ export async function applyForBusiness(
           ? `You already run ${KIND_LABEL[input.kind]}.`
           : "You already have an application under review.",
     };
+  }
+
+  try {
+    await upsertSeller({
+      clerkUserId: userId,
+      displayName: profile.name.trim() || identity?.name?.trim() || "ScalDive seller",
+      email,
+    });
+  } catch {
+    return { ok: false, error: "We could not send your application. Try again." };
   }
 
   const id = `biz_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;

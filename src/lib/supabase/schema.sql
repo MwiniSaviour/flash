@@ -1,7 +1,7 @@
 -- Flash schema.
 --
 -- GENERATED FILE — do not edit.
--- Source: supabase/migrations (17 migrations)
+-- Source: supabase/migrations (18 migrations)
 -- Refresh: npm run db:schema
 --
 -- supabase/migrations/20261116115441_init.sql
@@ -1317,3 +1317,26 @@ grant select, insert, update, delete on table public.promo_banners to service_ro
 
 create trigger promo_banners_set_updated_at before update on public.promo_banners
   for each row execute function public.set_updated_at();
+
+-- supabase/migrations/20261222110000_backfill_sellers.sql
+-- Backfill seller rows for owners that already exist in production.
+--
+-- The sellers table was created after real businesses and products were already
+-- in use. The Clerk webhook only upserts a seller on role changes, so existing
+-- owners need their seller row seeded from their real profile before they can
+-- create menu items, events or ticket tiers.
+
+insert into public.sellers (clerk_user_id, display_name, email)
+select
+  p.id,
+  coalesce(nullif(btrim(p.name), ''), 'ScalDive seller'),
+  coalesce(nullif(btrim(p.email), ''), '')
+from public.profiles p
+where p.id in (
+  select user_id from public.businesses where user_id is not null
+  union
+  select owner_user_id from public.restaurants where owner_user_id is not null
+  union
+  select owner_user_id from public.events where owner_user_id is not null
+)
+on conflict (clerk_user_id) do nothing;

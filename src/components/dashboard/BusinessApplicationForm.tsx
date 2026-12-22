@@ -149,14 +149,14 @@ export function BusinessApplicationForm() {
 
         <a
           href={UNIFIED_DRIVER_APPLICATION_URL}
-          className="mt-2.5 flex w-full items-start gap-3 rounded-[14px] border border-brand/35 bg-brand-soft/30 p-3.5 text-left transition hover:border-brand/55 hover:bg-brand-soft/50"
+          className="mt-2.5 flex w-full items-start gap-3 rounded-[14px] border border-brand-solid bg-brand-solid p-3.5 text-left text-white shadow-brand transition hover:border-brand-solid-hover hover:bg-brand-solid-hover active:bg-brand-solid-pressed"
         >
-          <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border border-brand-solid bg-brand-solid">
+          <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border border-white/60 bg-white/15">
             <Icon name="arrow-right" size={11} className="text-white" />
           </span>
           <span className="min-w-0">
-            <span className="block text-[14px] font-bold text-ink">Driving?</span>
-            <span className="mt-0.5 block text-[12.5px] leading-snug text-muted">
+            <span className="block text-[14px] font-bold text-white">Driving?</span>
+            <span className="mt-0.5 block text-[12.5px] leading-snug text-white">
               Apply through the unified driver application form on ScalMart.
             </span>
           </span>

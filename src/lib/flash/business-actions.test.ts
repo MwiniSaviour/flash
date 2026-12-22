@@ -1,8 +1,15 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const state = vi.hoisted(() => ({
+  client: null as unknown,
+  sellerInputs: [] as unknown[],
+  writes: [] as string[],
+  sellerError: null as Error | null,
+}));
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => null }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => state.client }));
 vi.mock("@/lib/auth/server", () => ({
   currentUserId: async () => "user-1",
   currentClerkIdentity: async () => null,
@@ -14,6 +21,16 @@ vi.mock("./repository", () => ({
     status: "approved",
   }),
   getApprovedBusiness: async (kind: string) => ({ id: "biz-1", kind, status: "approved" }),
+}));
+vi.mock("./profile", () => ({
+  ensureProfile: async () => ({ name: "Ama Mensah", email: "ama@example.test" }),
+}));
+vi.mock("./sellers", () => ({
+  upsertSeller: async (input: unknown) => {
+    state.sellerInputs.push(input);
+    state.writes.push("sellers");
+    if (state.sellerError) throw state.sellerError;
+  },
 }));
 vi.mock("@/lib/media/cloudinary", () => ({ destroyImage: async () => {} }));
 vi.mock("@/lib/payments/paystack", () => ({
@@ -150,8 +167,96 @@ const writes: [string, () => Promise<unknown>][] = [
   ["payCommission", () => actions.payCommission({ paymentId: "pay-1", businessId: "biz-1" })],
 ];
 
+type QueryChain = {
+  eq: () => QueryChain;
+  in: () => QueryChain;
+  maybeSingle: () => Promise<{ data: null; error: null }>;
+};
+
+function fakeApplyClient(restaurantError: Error | null = null) {
+  const inserted: { table: string; payload: Record<string, unknown> }[] = [];
+  const client = {
+    from: (table: string) => ({
+      select: (): QueryChain => {
+        const chain: QueryChain = {
+          eq: () => chain,
+          in: () => chain,
+          maybeSingle: async () => ({ data: null, error: null }),
+        };
+        return chain;
+      },
+      insert: async (payload: Record<string, unknown>) => {
+        state.writes.push(table);
+        inserted.push({ table, payload });
+        return { error: table === "restaurants" && restaurantError ? restaurantError : null };
+      },
+      delete: () => ({
+        eq: async () => ({ error: null }),
+      }),
+    }),
+  };
+  return { client, inserted };
+}
+
+const application = {
+  kind: "restaurant" as const,
+  name: "Ama's Kitchen",
+  phone: "024 000 0000",
+  neighbourhood: "Wa",
+  about: "Home cooking",
+  acceptedTerms: true,
+  declaration: true,
+};
+
 describe("business actions", () => {
+  beforeEach(() => {
+    state.client = null;
+    state.sellerInputs = [];
+    state.writes = [];
+    state.sellerError = null;
+  });
+
   it.each(writes)("%s fails loudly without a database", async (_name, write) => {
     await expect(write()).rejects.toThrow("Database is not configured");
+  });
+});
+
+describe("applyForBusiness", () => {
+  it("registers the applicant as a seller before creating the kitchen", async () => {
+    const { client, inserted } = fakeApplyClient();
+    state.client = client;
+
+    const result = await actions.applyForBusiness(application);
+
+    expect(result).toEqual({
+      ok: true,
+      data: { id: expect.stringMatching(/^biz_/), status: "pending" },
+    });
+    expect(state.sellerInputs).toEqual([
+      {
+        clerkUserId: "user-1",
+        displayName: "Ama Mensah",
+        email: "ama@example.test",
+      },
+    ]);
+    expect(state.writes).toEqual(["sellers", "businesses", "restaurants"]);
+
+    const kitchen = inserted.find((row) => row.table === "restaurants")?.payload;
+    expect(kitchen?.owner_user_id).toBe("user-1");
+    expect(kitchen?.seller_user_id).toBe("user-1");
+  });
+
+  it("stops before writing a business when the seller row cannot be saved", async () => {
+    const { client, inserted } = fakeApplyClient();
+    state.client = client;
+    state.sellerError = new Error("seller write failed");
+
+    const result = await actions.applyForBusiness(application);
+
+    expect(result).toEqual({
+      ok: false,
+      error: "We could not send your application. Try again.",
+    });
+    expect(inserted).toEqual([]);
   });
 });
