@@ -133,7 +133,7 @@ export default async function DashboardPage() {
         {!businesses.length && !kitchens.length && !events.length ? (
           <div className="mt-5">
             <EmptyState
-              message="Run a kitchen, promote events or drive for ScalDive. Apply once and the console opens as soon as the team approves it."
+              message="Run a kitchen or promote events on ScalDive. Apply once and the console opens as soon as the team approves it."
               action="Apply to run a business"
               href="/business/apply"
             />

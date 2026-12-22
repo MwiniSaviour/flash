@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import { Icon } from "@/components/flash/Icon";
 import { useToast } from "@/components/flash/ToastProvider";
 import { applyForBusiness } from "@/lib/flash/business-actions";
+import { UNIFIED_DRIVER_APPLICATION_URL } from "@/lib/flash/links";
 import type { BusinessKind } from "@/lib/flash/types";
 import { cn } from "@/lib/utils";
 
@@ -20,11 +21,6 @@ const KINDS: { value: BusinessKind; label: string; detail: string }[] = [
     label: "Events",
     detail: "Post events, set what a ticket costs, and see who is coming.",
   },
-  {
-    value: "driver",
-    label: "Driving",
-    detail: "Carry orders and parcels. The driver console is not part of this build yet.",
-  },
 ];
 
 /**
@@ -36,23 +32,35 @@ const KINDS: { value: BusinessKind; label: string; detail: string }[] = [
 export function BusinessApplicationForm() {
   const [kind, setKind] = useState<BusinessKind>("restaurant");
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [neighbourhood, setNeighbourhood] = useState("");
   const [about, setAbout] = useState("");
+  const [agreed, setAgreed] = useState(false);
+  const [declared, setDeclared] = useState(false);
+  const [formError, setFormError] = useState("");
   const [sent, setSent] = useState(false);
   const [isPending, startTransition] = useTransition();
   const notify = useToast();
 
   function submit() {
+    if (!agreed) {
+      setFormError("Agree to the Terms of Service and Privacy Policy to continue.");
+      return;
+    }
+    if (!declared) {
+      setFormError("Confirm the declaration of intent to continue.");
+      return;
+    }
+    setFormError("");
     startTransition(async () => {
       const result = await applyForBusiness({
         kind,
         name,
-        email,
         phone,
         neighbourhood,
         about,
+        acceptedTerms: agreed,
+        declaration: declared,
       });
 
       if (!result.ok) {
@@ -74,8 +82,8 @@ export function BusinessApplicationForm() {
           Application sent
         </h2>
         <p className="mx-auto mt-1.5 max-w-[36ch] text-[13.5px] leading-relaxed text-muted">
-          The ScalDive team reads every application. You will hear at {email || "your email"} once it is
-          approved — and the console opens the moment it is.
+          The ScalDive team reads every application. You will get an update at your account email once it is
+          approved - and the console opens the moment it is.
         </p>
         <div className="mt-5 flex flex-col gap-2">
           <Link
@@ -138,6 +146,21 @@ export function BusinessApplicationForm() {
             );
           })}
         </div>
+
+        <a
+          href={UNIFIED_DRIVER_APPLICATION_URL}
+          className="mt-2.5 flex w-full items-start gap-3 rounded-[14px] border border-brand/35 bg-brand-soft/30 p-3.5 text-left transition hover:border-brand/55 hover:bg-brand-soft/50"
+        >
+          <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border border-brand-solid bg-brand-solid">
+            <Icon name="arrow-right" size={11} className="text-white" />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-[14px] font-bold text-ink">Driving?</span>
+            <span className="mt-0.5 block text-[12.5px] leading-snug text-muted">
+              Apply through the unified driver application form on ScalMart.
+            </span>
+          </span>
+        </a>
       </fieldset>
 
       <div className="mt-5">
@@ -154,28 +177,15 @@ export function BusinessApplicationForm() {
           />
         </label>
 
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <label className="block">
-            <span className="mb-1.5 block text-[12px] font-semibold text-muted">Email</span>
-            <input
-              type="email"
-              data-field="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="you@example.gh"
-              className="h-12 w-full rounded-[12px] border border-line bg-surface px-3.5 text-[14px] text-ink placeholder:text-muted focus:border-brand/50 focus:outline-none"
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1.5 block text-[12px] font-semibold text-muted">Phone</span>
-            <input
-              value={phone}
-              onChange={(event) => setPhone(event.target.value)}
-              placeholder="+233 24 000 0000"
-              className="h-12 w-full rounded-[12px] border border-line bg-surface px-3.5 text-[14px] text-ink placeholder:text-muted focus:border-brand/50 focus:outline-none"
-            />
-          </label>
-        </div>
+        <label className="mt-3 block">
+          <span className="mb-1.5 block text-[12px] font-semibold text-muted">Phone</span>
+          <input
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+            placeholder="+233 24 000 0000"
+            className="h-12 w-full rounded-[12px] border border-line bg-surface px-3.5 text-[14px] text-ink placeholder:text-muted focus:border-brand/50 focus:outline-none"
+          />
+        </label>
 
         <label className="mt-3 block">
           <span className="mb-1.5 block text-[12px] font-semibold text-muted">Where you are</span>
@@ -199,6 +209,52 @@ export function BusinessApplicationForm() {
             className="w-full rounded-[12px] border border-line bg-surface px-3.5 py-3 text-[14px] leading-relaxed text-ink placeholder:text-muted focus:border-brand/50 focus:outline-none"
           />
         </label>
+
+        <label className="mt-4 flex items-start gap-2 text-[12px] leading-relaxed text-muted">
+          <input
+            type="checkbox"
+            checked={agreed}
+            onChange={(event) => {
+              setAgreed(event.target.checked);
+              if (event.target.checked) setFormError("");
+            }}
+            className="mt-0.5 size-4 shrink-0 accent-brand"
+          />
+          <span>
+            I have read and agree to the{" "}
+            <Link href="/terms" target="_blank" rel="noopener noreferrer" className="font-bold text-brand underline">
+              Terms of Service
+            </Link>{" "}
+            and{" "}
+            <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="font-bold text-brand underline">
+              Privacy Policy
+            </Link>
+            .
+          </span>
+        </label>
+
+        <label className="mt-3 flex items-start gap-2 text-[12px] leading-relaxed text-muted">
+          <input
+            type="checkbox"
+            checked={declared}
+            onChange={(event) => {
+              setDeclared(event.target.checked);
+              if (event.target.checked) setFormError("");
+            }}
+            className="mt-0.5 size-4 shrink-0 accent-brand"
+          />
+          <span>
+            <span className="font-bold text-ink">Declaration of intent.</span> I declare that the
+            information I have provided is true and complete, and that I intend to operate this
+            business lawfully in Wa in accordance with ScalDive&apos;s Terms of Service.
+          </span>
+        </label>
+
+        {formError ? (
+          <p role="alert" className="mt-3 rounded-[10px] border border-danger/25 bg-danger-soft px-3 py-2 text-[12px] font-medium text-danger">
+            {formError}
+          </p>
+        ) : null}
       </div>
 
       <button

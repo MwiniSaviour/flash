@@ -33,10 +33,11 @@ const writes: [string, () => Promise<unknown>][] = [
       actions.applyForBusiness({
         kind: "restaurant",
         name: "Kitchen",
-        email: "owner@example.com",
         phone: "",
         neighbourhood: "",
         about: "",
+        acceptedTerms: true,
+        declaration: true,
       }),
   ],
   [

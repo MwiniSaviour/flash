@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { MarketingPage } from "@/components/marketing/MarketingPage";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { UNIFIED_DRIVER_APPLICATION_URL } from "@/lib/flash/links";
 import { pageSeo } from "@/lib/seo";
 import {
   breadcrumbNode,
@@ -118,7 +119,7 @@ export default function ParcelDeliveryWaPage() {
             ],
             links: [
               { href: "/for-business", label: "Deliver with ScalDive" },
-              { href: "/business/apply", label: "Apply as a driver" },
+              { href: UNIFIED_DRIVER_APPLICATION_URL, label: "Apply as a driver" },
             ],
           },
         ]}

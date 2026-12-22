@@ -11,6 +11,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 import { COVER_IMAGES, EVENT_COVERS } from "./covers";
 import { assertSellerOwns } from "./ownership";
+import { ensureProfile } from "./profile";
 import { getApprovedBusiness, getOwnedBusiness } from "./repository";
 import type { Business, BusinessKind, BusinessStatus } from "./types";
 
@@ -34,10 +35,11 @@ export type BusinessResult<T> = { ok: true; data: T } | { ok: false; error: stri
 export type BusinessInput = {
   kind: BusinessKind;
   name: string;
-  email: string;
   phone: string;
   neighbourhood: string;
   about: string;
+  acceptedTerms: boolean;
+  declaration: boolean;
 };
 
 const KIND_LABEL: Record<BusinessKind, string> = {
@@ -54,19 +56,39 @@ function slugify(value: string): string {
 /* Applying                                                                    */
 /* -------------------------------------------------------------------------- */
 
-/** Apply to run a kitchen, promote events, or drive for Flash. */
+/** Apply to run a kitchen or promote events. Drivers apply through ScalMart. */
 export async function applyForBusiness(
   input: BusinessInput,
 ): Promise<BusinessResult<{ id: string; status: BusinessStatus }>> {
+  if (input.kind === "driver") {
+    return {
+      ok: false,
+      error: "Driver applications use the unified driver application form on ScalMart.",
+    };
+  }
+
   const name = input.name.trim();
   if (!name) return { ok: false, error: "Tell us the name of the business." };
-  if (!input.email.trim()) return { ok: false, error: "We need an email to reach you on." };
+  if (!input.acceptedTerms) {
+    return { ok: false, error: "Agree to the Terms of Service and Privacy Policy to continue." };
+  }
+  if (!input.declaration) {
+    return { ok: false, error: "Confirm the declaration of intent to continue." };
+  }
 
   const userId = await currentUserId();
   if (!userId) return { ok: false, error: "Sign in to apply." };
 
   const client = createAdminClient();
   if (!client) throw new Error("Database is not configured");
+
+  // The signed-in account already owns the email; never trust a browser field.
+  const identity = await currentClerkIdentity();
+  const profile = await ensureProfile(client, userId);
+  const email = (profile.email || identity?.email || "").trim();
+  if (!email) {
+    return { ok: false, error: "Your account does not have an email address." };
+  }
 
   // One live application per kind: applying again while one is waiting only
   // slows the answer down.
@@ -96,7 +118,7 @@ export async function applyForBusiness(
     user_id: userId,
     kind: input.kind,
     name,
-    email: input.email.trim(),
+    email,
     phone: input.phone.trim(),
     neighbourhood: input.neighbourhood.trim(),
     about: input.about.trim(),

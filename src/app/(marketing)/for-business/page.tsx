@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { MarketingPage } from "@/components/marketing/MarketingPage";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { UNIFIED_DRIVER_APPLICATION_URL } from "@/lib/flash/links";
 import { pageSeo } from "@/lib/seo";
 import { breadcrumbNode, faqNode, webPageNode } from "@/lib/structured-data";
 
@@ -99,7 +100,7 @@ export default function ForBusinessPage() {
             links: [
               { href: "/ride-hailing-wa", label: "Rides in Wa" },
               { href: "/parcel-delivery-wa", label: "Parcel delivery in Wa" },
-              { href: "/business/apply", label: "Apply as a driver" },
+              { href: UNIFIED_DRIVER_APPLICATION_URL, label: "Apply as a driver" },
             ],
           },
           {
