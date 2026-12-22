@@ -47,7 +47,7 @@ export function ProfileControl({
       return (
         <Link
           href={signInHref(pathname)}
-          className={`inline-flex h-9 items-center rounded-full bg-brand-soft px-3.5 text-[12.5px] font-bold text-brand-ink transition active:scale-95 ${className}`}
+          className={`inline-flex h-11 items-center rounded-full bg-brand-soft px-3.5 text-[12.5px] font-bold text-brand-ink transition active:scale-95 ${className}`}
         >
           Sign in
         </Link>
@@ -92,7 +92,11 @@ export function ProfileControl({
   }
 
   return (
-    <Link href={profileHref} aria-label="Your profile" className={`rounded-full ${className}`}>
+    <Link
+      href={profileHref}
+      aria-label="Your profile"
+      className={`relative inline-block rounded-full after:absolute after:-inset-[5px] after:rounded-full after:content-[''] ${className}`}
+    >
       {avatar}
     </Link>
   );

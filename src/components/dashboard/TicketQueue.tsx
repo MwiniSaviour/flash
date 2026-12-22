@@ -61,7 +61,7 @@ export function TicketQueue({ tickets }: { tickets: Ticket[] }) {
                   type="button"
                   onClick={() => confirm(ticket.id)}
                   disabled={busy === ticket.id}
-                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] bg-brand-solid px-3 text-[13px] font-bold text-white transition hover:bg-brand-solid-hover disabled:opacity-60"
+                  className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[10px] bg-brand-solid px-3 text-[13px] font-bold text-white transition hover:bg-brand-solid-hover disabled:opacity-60"
                 >
                   <Icon name="check" size={14} />
                   Confirm

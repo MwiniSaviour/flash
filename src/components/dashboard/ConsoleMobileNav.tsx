@@ -80,7 +80,7 @@ export function ConsoleMobileNav({
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(true)}
-        className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line text-ink transition active:scale-95 lg:hidden"
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line text-ink transition active:scale-95 lg:hidden"
       >
         <Icon name="menu" size={19} />
       </button>
@@ -89,6 +89,41 @@ export function ConsoleMobileNav({
         <Sheet title={CONSOLE_LABEL[kind]} onClose={close}>
           <nav aria-label="Console sections" className="pb-2">
             <div className="space-y-0.5">
+              <Link
+                href="/dashboard"
+                onClick={close}
+                aria-current={pathname === "/dashboard" ? "page" : undefined}
+                className={ROW}
+              >
+                <RowBody icon="dashboard" label="Business hub" active={pathname === "/dashboard"} />
+              </Link>
+              <Link
+                href="/dashboard/products"
+                onClick={close}
+                aria-current={pathname === "/dashboard/products" ? "page" : undefined}
+                className={ROW}
+              >
+                <RowBody
+                  icon="store"
+                  label="My products"
+                  active={pathname === "/dashboard/products"}
+                />
+              </Link>
+              <Link
+                href="/dashboard/notifications"
+                onClick={close}
+                aria-current={pathname === "/dashboard/notifications" ? "page" : undefined}
+                className={ROW}
+              >
+                <RowBody
+                  icon="bell"
+                  label="Notifications"
+                  active={pathname === "/dashboard/notifications"}
+                />
+              </Link>
+            </div>
+
+            <div className="mt-3 space-y-0.5 border-t border-line/80 pt-3">
               {CONSOLE_SECTIONS[kind].map((section) => (
                 <Link
                   key={section.path}

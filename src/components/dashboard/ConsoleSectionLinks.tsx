@@ -19,20 +19,24 @@ export function ConsoleSectionLinks({
       <p className="mt-1 text-[13px] leading-snug text-muted">
         Each part of this console has its own page.
       </p>
-      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
         {sections.map((section) => (
           <Link
             key={section.path}
             href={consoleHref(kind, businessId, section.path)}
-            className="flex items-center gap-3 rounded-[14px] border border-line/90 bg-surface px-3.5 py-3 transition hover:border-line-strong"
+            className="flex min-h-[84px] flex-col items-start justify-between gap-2.5 rounded-[14px] border border-line/90 bg-surface p-3.5 transition hover:border-line-strong active:scale-[0.99] sm:min-h-0 sm:flex-row sm:items-center sm:gap-3"
           >
             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-surface-2 text-icon-idle">
               <Icon name={section.icon} size={18} />
             </span>
-            <span className="min-w-0 flex-1 text-[14px] font-semibold text-ink">
+            <span className="min-w-0 text-[13.5px] font-semibold leading-snug text-ink sm:flex-1 sm:text-[14px]">
               {section.label}
             </span>
-            <Icon name="chevron-right" size={16} className="shrink-0 text-muted-soft" />
+            <Icon
+              name="chevron-right"
+              size={16}
+              className="hidden shrink-0 text-muted-soft sm:block"
+            />
           </Link>
         ))}
       </div>

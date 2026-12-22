@@ -214,33 +214,6 @@ export default async function HomePage() {
       <section className="mt-6">
         <RideBriefCard quote={quote} />
       </section>
-
-      <section className="mt-8 px-5 pb-4">
-        <h2 className="text-[18px] font-bold leading-tight tracking-[-0.02em] text-ink">
-          Tickets, food, rides and parcels in Wa, Ghana
-        </h2>
-        <p className="mt-2 text-[13px] leading-relaxed text-muted">
-          ScalDive is built in Wa and Wa leads the roadmap. Use one account for event tickets,
-          food delivery, rides and parcel delivery — Wa first.
-        </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {[
-            { href: "/event-tickets-wa", label: "Event tickets in Wa" },
-            { href: "/food-delivery-wa", label: "Food delivery in Wa" },
-            { href: "/ride-hailing-wa", label: "Rides in Wa" },
-            { href: "/parcel-delivery-wa", label: "Parcel delivery in Wa" },
-            { href: "/wa", label: "ScalDive in Wa" },
-          ].map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className="inline-flex h-9 items-center rounded-full border border-line bg-surface px-3.5 text-[12px] font-semibold text-brand-ink"
-            >
-              {link.label}
-            </Link>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }

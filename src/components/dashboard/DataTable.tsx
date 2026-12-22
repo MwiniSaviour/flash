@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 export type TableColumn = {
   label: string;
   className?: string;
+  /** On phone cards, let this cell span the full width instead of one column. */
+  mobileFull?: boolean;
 };
 
 export type TableRow = {
@@ -30,11 +32,13 @@ export function TableButton({
   onClick,
   tone = "neutral",
   disabled = false,
+  className,
 }: {
   children: ReactNode;
   onClick: () => void;
   tone?: "neutral" | "primary" | "danger";
   disabled?: boolean;
+  className?: string;
 }) {
   return (
     <button
@@ -42,10 +46,11 @@ export function TableButton({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        "inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-[9px] px-2.5 text-[12px] font-semibold transition disabled:opacity-50",
+        "inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-[10px] px-3 text-[13px] font-semibold transition disabled:opacity-50 lg:h-8 lg:rounded-[9px] lg:px-2.5 lg:text-[12px]",
         tone === "primary" && "bg-brand-solid text-white hover:bg-brand-solid-hover",
         tone === "danger" && "bg-danger-soft text-danger-ink hover:bg-danger/15",
         tone === "neutral" && "border border-line bg-surface text-ink hover:border-line-strong",
+        className,
       )}
     >
       {children}
@@ -139,12 +144,16 @@ export function DataTable({
       ) : null}
 
       <div className="overflow-hidden rounded-[16px] border border-line/90 bg-surface">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/80 px-4 py-3.5">
+        <div className="flex flex-col gap-3 border-b border-line/80 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="text-[15px] font-bold tracking-[-0.015em] text-ink">{title}</h2>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {action}
-            <div className="flex h-9 w-[210px] items-center gap-2 rounded-[10px] border border-line bg-paper px-3 focus-within:border-brand/50">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            {action ? (
+              <div className="w-full [&>button]:w-full sm:w-auto sm:[&>button]:w-auto">
+                {action}
+              </div>
+            ) : null}
+            <div className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-[10px] border border-line bg-paper px-3 focus-within:border-brand/50 lg:h-9 lg:w-[210px] lg:flex-none">
               <Icon name="search" size={15} className="shrink-0 text-muted" />
               <input
                 type="search"
@@ -163,7 +172,7 @@ export function DataTable({
                 aria-label="Filter rows"
                 aria-expanded={filterOpen}
                 className={cn(
-                  "grid h-9 w-9 place-items-center rounded-[10px] border transition",
+                  "grid h-11 w-11 place-items-center rounded-[10px] border transition lg:h-9 lg:w-9",
                   filter
                     ? "border-brand/40 bg-brand-soft text-brand-ink"
                     : "border-line bg-paper text-icon-idle hover:border-line-strong",
@@ -173,14 +182,14 @@ export function DataTable({
               </button>
 
               {filterOpen ? (
-                <div className="absolute right-0 top-11 z-20 w-44 rounded-[12px] border border-line bg-surface p-1.5 shadow-raised">
+                <div className="absolute right-0 top-12 z-20 w-44 rounded-[12px] border border-line bg-surface p-1.5 shadow-raised">
                   <button
                     type="button"
                     onClick={() => {
                       setFilter(null);
                       setFilterOpen(false);
                     }}
-                    className="flex w-full items-center rounded-[9px] px-2.5 py-2 text-left text-[13px] font-semibold text-ink hover:bg-surface-2"
+                    className="flex min-h-11 w-full items-center rounded-[9px] px-3 py-2.5 text-left text-[13px] font-semibold text-ink hover:bg-surface-2"
                   >
                     All
                   </button>
@@ -192,7 +201,7 @@ export function DataTable({
                         setFilter(option);
                         setFilterOpen(false);
                       }}
-                      className="flex w-full items-center rounded-[9px] px-2.5 py-2 text-left text-[13px] text-ink-soft hover:bg-surface-2"
+                      className="flex min-h-11 w-full items-center rounded-[9px] px-3 py-2.5 text-left text-[13px] text-ink-soft hover:bg-surface-2"
                     >
                       {option}
                     </button>
@@ -205,14 +214,14 @@ export function DataTable({
               type="button"
               onClick={() => downloadCsv(title.toLowerCase().replace(/\s+/g, "-"), columns, visible)}
               aria-label={`Export ${title}`}
-              className="grid h-9 w-9 place-items-center rounded-[10px] border border-line bg-paper text-icon-idle transition hover:border-line-strong"
+              className="grid h-11 w-11 place-items-center rounded-[10px] border border-line bg-paper text-icon-idle transition hover:border-line-strong lg:h-9 lg:w-9"
             >
               <Icon name="download" size={16} />
             </button>
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="hidden overflow-x-auto lg:block">
           <table className="w-full min-w-[720px] border-collapse text-left">
             <thead>
               <tr className="border-b border-line/80 bg-paper/40">
@@ -248,13 +257,97 @@ export function DataTable({
               ))}
             </tbody>
           </table>
-
-          {visible.length === 0 ? (
-            <p className="px-4 py-8 text-center text-[13px] text-muted">{empty}</p>
-          ) : null}
         </div>
+
+        {visible.length ? (
+          <div className="divide-y divide-line/60 lg:hidden">
+            {visible.map((row) => (
+              <MobileRow
+                key={row.id}
+                row={row}
+                columns={columns}
+                expanded={expanded === row.id}
+                onToggle={() => toggle(row.id)}
+              />
+            ))}
+          </div>
+        ) : (
+          <p className="px-4 py-8 text-center text-[13px] text-muted">{empty}</p>
+        )}
       </div>
     </section>
+  );
+}
+
+function MobileRow({
+  row,
+  columns,
+  expanded,
+  onToggle,
+}: {
+  row: TableRow;
+  columns: TableColumn[];
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  const hasDetails = Boolean(row.details);
+
+  return (
+    <article className="p-4">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1 text-[14px] leading-snug text-ink">
+          {row.cells[0] ?? null}
+        </div>
+        {hasDetails ? (
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-expanded={expanded}
+            aria-label={expanded ? "Hide details" : "Show details"}
+            title={expanded ? "Hide details" : "Show details"}
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] border border-line bg-paper text-muted transition hover:border-line-strong hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+          >
+            <Icon
+              name="chevron-down"
+              size={17}
+              className={cn("transition-transform", expanded && "rotate-180")}
+            />
+          </button>
+        ) : null}
+      </div>
+
+      {row.cells.length > 1 ? (
+        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+          {row.cells.slice(1).map((cell, index) => {
+            const column = columns[index + 1];
+
+            return (
+              <div
+                key={index}
+                className={cn("min-w-0", column?.mobileFull && "col-span-2")}
+              >
+                <dt className="text-[10.5px] font-semibold uppercase tracking-[0.06em] text-muted">
+                  {column?.label ?? ""}
+                </dt>
+                <dd className="mt-1 break-words text-[13px] text-ink-soft">{cell}</dd>
+              </div>
+            );
+          })}
+        </dl>
+      ) : null}
+
+      {expanded && row.details ? (
+        <div className="mt-3 rounded-[12px] border border-line/70 bg-paper/60 p-3">
+          {row.details}
+        </div>
+      ) : null}
+
+      {row.actions ? (
+        <div className="mt-3 flex flex-wrap gap-2 [&>*]:min-w-0 [&>*]:flex-1">
+          {row.actions}
+        </div>
+      ) : null}
+    </article>
   );
 }
 

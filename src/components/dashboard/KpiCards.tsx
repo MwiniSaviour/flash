@@ -29,35 +29,42 @@ export function KpiCards({ cards }: { cards: KpiCard[] }) {
   return (
     <section
       aria-label="Key figures"
-      className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+      className="mt-6 grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4"
     >
       {cards.map((card) => (
-        <div key={card.label} className="rounded-[16px] border border-line/90 bg-surface p-4">
+        <div
+          key={card.label}
+          className="min-w-0 rounded-[16px] border border-line/90 bg-surface p-3.5 sm:p-4"
+        >
           <span
             className={cn(
-              "grid h-9 w-9 place-items-center rounded-[11px]",
+              "grid h-8 w-8 place-items-center rounded-[10px] sm:h-9 sm:w-9 sm:rounded-[11px]",
               TONES[card.tone ?? "neutral"],
             )}
           >
-            <Icon name={card.icon} size={18} />
+            <Icon name={card.icon} size={16} className="sm:size-[18px]" />
           </span>
 
-          <p className="mt-4 text-[26px] font-bold leading-none tracking-[-0.03em] text-ink">
+          <p className="mt-3 break-words text-[19px] font-bold leading-none tracking-[-0.03em] text-ink tabular-nums sm:mt-4 sm:text-[22px] lg:text-[26px]">
             {card.value}
           </p>
 
-          <div className="mt-2 flex items-end justify-between gap-2">
-            <p className="text-[12.5px] font-medium text-muted">{card.label}</p>
+          <div className="mt-2 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between sm:gap-2">
+            <p className="min-w-0 text-[11.5px] font-medium leading-snug text-muted sm:text-[12.5px]">
+              {card.label}
+            </p>
             {card.delta ? (
               <p
-                className={`shrink-0 text-[11px] font-bold ${
+                className={`shrink-0 text-[10.5px] font-bold sm:text-[11px] ${
                   card.delta.direction === "up" ? "text-success-ink" : "text-danger-ink"
                 }`}
               >
                 {card.delta.direction === "up" ? "↑" : "↓"} {card.delta.value}
               </p>
             ) : card.note ? (
-              <p className="shrink-0 text-[11px] font-semibold text-muted-soft">{card.note}</p>
+              <p className="shrink-0 text-[10.5px] font-semibold text-muted-soft sm:text-[11px]">
+                {card.note}
+              </p>
             ) : null}
           </div>
         </div>

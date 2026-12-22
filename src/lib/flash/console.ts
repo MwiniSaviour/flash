@@ -14,6 +14,8 @@ export type ConsoleSection = {
   /** The path under the business console. Empty is the overview. */
   path: string;
   label: string;
+  /** A shorter label for the phone tab bar. */
+  shortLabel?: string;
   icon: IconName;
 };
 
@@ -31,11 +33,17 @@ export const CONSOLE_SECTIONS: Record<ConsoleKind, ConsoleSection[]> = {
     { path: "", label: "Overview", icon: "home" },
     { path: "tickets", label: "Tickets", icon: "ticket" },
     { path: "events", label: "Events", icon: "calendar" },
-    { path: "ticket-types", label: "Ticket types", icon: "ticket-stub" },
+    { path: "ticket-types", label: "Ticket types", shortLabel: "Tiers", icon: "ticket-stub" },
     { path: "attendees", label: "Attendees", icon: "user" },
     { path: "requests", label: "Requests", icon: "bell" },
     { path: "settlement", label: "Payments", icon: "banknote" },
   ],
+};
+
+/** The handful of sections that get a bottom tab on the phone. */
+export const CONSOLE_PRIMARY_PATHS: Record<ConsoleKind, string[]> = {
+  restaurant: ["", "orders", "dishes", "storefront", "settlement"],
+  events: ["", "tickets", "events", "ticket-types", "settlement"],
 };
 
 export const CONSOLE_LABEL: Record<ConsoleKind, string> = {

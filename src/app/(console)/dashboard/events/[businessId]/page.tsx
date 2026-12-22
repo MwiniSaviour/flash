@@ -78,8 +78,6 @@ export default async function EventsOverviewPage({
     <>
       <ConsoleHeader title="Overview" description="Where this company stands right now." />
 
-      <CommissionDue businessId={businessId} charges={dueCharges} />
-
       <KpiCards
         cards={[
           {
@@ -111,6 +109,8 @@ export default async function EventsOverviewPage({
           },
         ]}
       />
+
+      <CommissionDue businessId={businessId} charges={dueCharges} />
 
       <div className="mt-5">
         <ApprovalNotice business={business} />

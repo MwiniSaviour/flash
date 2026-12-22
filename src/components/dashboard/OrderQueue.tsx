@@ -95,13 +95,13 @@ export function OrderQueue({ orders }: { orders: Order[] }) {
                     : "Eaten in"}
               </p>
 
-              <div className="mt-3 flex items-center gap-2">
+              <div className="mt-3 flex flex-wrap items-center gap-2">
                 {waiting ? (
                   <button
                     type="button"
                     onClick={() => act(order.id, "confirm")}
                     disabled={busy === order.id}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-brand-solid px-3 text-[13px] font-bold text-white transition hover:bg-brand-solid-hover disabled:opacity-60"
+                    className="inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] bg-brand-solid px-3 text-[13px] font-bold text-white transition hover:bg-brand-solid-hover disabled:opacity-60"
                   >
                     <Icon name="check" size={14} />
                     Accept the order
@@ -111,7 +111,7 @@ export function OrderQueue({ orders }: { orders: Order[] }) {
                     type="button"
                     onClick={() => act(order.id, "complete")}
                     disabled={busy === order.id}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 text-[13px] font-semibold text-ink transition hover:bg-surface-2 disabled:opacity-60"
+                    className="inline-flex h-11 items-center justify-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 text-[13px] font-semibold text-ink transition hover:bg-surface-2 disabled:opacity-60"
                   >
                     <Icon name="check" size={14} />
                     Mark delivered

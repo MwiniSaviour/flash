@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 
 import { DataTable, TableButton, type TableRow } from "@/components/dashboard/DataTable";
 import { RecordDrawer, type DrawerField, type DrawerValues } from "@/components/dashboard/RecordDrawer";
-import { ScreenHeader } from "@/components/flash/ui";
 import { cedis, relativeDay } from "@/lib/flash/format";
 import { saveProduct, type ProductKind } from "@/lib/flash/product-actions";
 import type { Event, Restaurant } from "@/lib/flash/types";
@@ -136,16 +135,14 @@ export function SellerProducts({ events, restaurants }: { events: Event[]; resta
 
   return (
     <div className="pb-5">
-      <ScreenHeader title="My products" subtitle="Create and manage the products you sell." className="pt-2" />
-
-      <div className="mt-4 flex gap-2 px-5">
+      <div className="mt-4 flex gap-2">
         {(["event", "restaurant"] as const).map((item) => (
           <button
             key={item}
             type="button"
             onClick={() => setKind(item)}
             className={cn(
-              "h-9 rounded-full px-4 text-[13px] font-semibold transition",
+              "h-11 rounded-full px-4 text-[13px] font-semibold transition sm:h-9",
               kind === item ? "bg-brand-solid text-white" : "border border-line bg-surface text-muted",
             )}
           >
@@ -154,7 +151,7 @@ export function SellerProducts({ events, restaurants }: { events: Event[]; resta
         ))}
       </div>
 
-      <div className="mt-4 px-5">
+      <div className="mt-4">
         <DataTable
           title={kind === "event" ? "Your events" : "Your kitchens"}
           columns={[

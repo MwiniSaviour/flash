@@ -70,7 +70,7 @@ export function SettlementForm({ businessId }: { businessId: string }) {
                 setType(option);
                 setCode("");
               }}
-              className={`h-10 flex-1 rounded-[10px] border px-3 text-[12.5px] font-semibold ${
+              className={`h-11 flex-1 rounded-[10px] border px-3 text-[12.5px] font-semibold ${
                 type === option
                   ? "border-brand bg-brand-soft text-brand-ink"
                   : "border-line text-muted"

@@ -8,8 +8,15 @@ import { Icon } from "@/components/flash/Icon";
 import { useToast } from "@/components/flash/ToastProvider";
 import { markNotificationsRead, setNotificationsEnabled } from "@/lib/flash/profile-actions";
 import type { AppNotification } from "@/lib/flash/notifications";
+import { cn } from "@/lib/utils";
 
-export function NotificationInbox({ items }: { items: AppNotification[] }) {
+export function NotificationInbox({
+  items,
+  className,
+}: {
+  items: AppNotification[];
+  className?: string;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const notify = useToast();
@@ -26,14 +33,14 @@ export function NotificationInbox({ items }: { items: AppNotification[] }) {
   }
 
   return (
-    <div className="mt-5 px-5">
+    <div className={cn("mt-5 px-5", className)}>
       {items.length ? (
         <>
           <button
             type="button"
             disabled={pending || !items.some((item) => !item.read)}
             onClick={() => mark(items.filter((item) => !item.read).map((item) => item.key))}
-            className="mb-3 h-9 rounded-[10px] border border-line bg-surface px-3 text-[12.5px] font-semibold text-ink disabled:opacity-50"
+            className="mb-3 h-11 rounded-[10px] border border-line bg-surface px-3 text-[12.5px] font-semibold text-ink disabled:opacity-50 sm:h-9"
           >
             Mark all as read
           </button>
@@ -63,7 +70,7 @@ export function NotificationInbox({ items }: { items: AppNotification[] }) {
                     <div className="mt-2 flex items-center gap-3">
                       <Link
                         href={item.href}
-                        className="inline-flex items-center gap-1 text-[12.5px] font-bold text-brand-ink"
+                        className="inline-flex min-h-11 items-center gap-1 text-[12.5px] font-bold text-brand-ink"
                       >
                         View
                         <Icon name="chevron-right" size={12} />
@@ -73,7 +80,7 @@ export function NotificationInbox({ items }: { items: AppNotification[] }) {
                           type="button"
                           disabled={pending}
                           onClick={() => mark([item.key])}
-                          className="text-[12.5px] font-semibold text-muted"
+                          className="inline-flex min-h-11 items-center text-[12.5px] font-semibold text-muted"
                         >
                           Mark as read
                         </button>
@@ -124,7 +131,7 @@ export function NotificationPreference({ enabled }: { enabled: boolean }) {
           aria-checked={on}
           disabled={pending}
           onClick={toggle}
-          className={`relative h-[30px] w-[52px] shrink-0 rounded-full transition-colors ${
+          className={`relative h-[30px] w-[52px] shrink-0 rounded-full transition-colors before:absolute before:-inset-y-[7px] before:inset-x-0 before:content-[''] ${
             on ? "bg-brand-solid" : "bg-line-strong"
           }`}
         >

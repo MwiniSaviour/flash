@@ -70,7 +70,7 @@ export async function ConsoleTopbar({
         <Link
           href="/dashboard/notifications"
           aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
-          className="relative grid h-9 w-9 place-items-center rounded-full border border-line bg-surface text-icon-idle"
+          className="relative grid h-11 w-11 place-items-center rounded-full border border-line bg-surface text-icon-idle transition hover:border-line-strong lg:h-9 lg:w-9"
         >
           <Icon name="bell" size={18} />
           {unread ? (
@@ -88,7 +88,7 @@ export async function ConsoleTopbar({
           />
         ) : null}
 
-        <div className="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-2">
+        <div className="flex items-center gap-2 pr-1">
           <ProfileControl user={user} size={36} />
           <span className="hidden text-[13px] font-semibold text-ink sm:block">Account</span>
         </div>

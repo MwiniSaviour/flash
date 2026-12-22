@@ -1,7 +1,6 @@
 import Link from "next/link";
 
 import { FlashLogo } from "@/components/flash/FlashLogo";
-import { SiteFooter } from "@/components/marketing/SiteFooter";
 import { EFFECTIVE_DATE, operator } from "@/lib/legal/entity";
 
 export type LegalBlock =
@@ -48,7 +47,6 @@ export function LegalPage({
   sections: LegalSection[];
 }) {
   return (
-    <>
     <main className="min-h-dvh bg-paper pb-16">
       <header className="border-b border-line bg-surface/70">
         <div className="mx-auto flex max-w-[760px] items-center justify-between px-5 py-4">
@@ -141,7 +139,5 @@ export function LegalPage({
         </ul>
       </nav>
     </main>
-    <SiteFooter />
-    </>
   );
 }

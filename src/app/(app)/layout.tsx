@@ -1,5 +1,4 @@
 import { BottomNav } from "@/components/flash/BottomNav";
-import { SiteFooter } from "@/components/marketing/SiteFooter";
 import { RightRail } from "@/components/flash/RightRail";
 import { SideRail } from "@/components/flash/SideRail";
 import { TopBar } from "@/components/flash/TopBar";
@@ -73,9 +72,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </div>
           </div>
 
-          <div className="pb-24 lg:pb-0">
-            <SiteFooter />
-          </div>
           <BottomNav />
         </div>
       </BookingProvider>

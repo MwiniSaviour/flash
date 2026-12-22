@@ -52,13 +52,15 @@ export function CommissionDue({
 
       <ul className="mt-3 space-y-2 border-t border-line/70 pt-3">
         {charges.map((charge) => (
-          <li key={charge.id} className="flex items-center justify-between gap-3">
-            <span className="min-w-0 truncate text-[12.5px] text-muted">{charge.label}</span>
+          <li key={charge.id} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+            <span className="min-w-0 text-[12.5px] leading-snug text-muted sm:truncate">
+              {charge.label}
+            </span>
             <button
               type="button"
               onClick={() => pay(charge.id)}
               disabled={isPending}
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] bg-brand-solid px-3 text-[12.5px] font-bold text-white disabled:opacity-60"
+              className="inline-flex h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-[10px] bg-brand-solid px-3 text-[12.5px] font-bold text-white disabled:opacity-60 sm:h-9 sm:w-auto"
             >
               <Icon name="arrow-right" size={14} />
               {pendingId === charge.id ? "Opening…" : "Pay commission"}

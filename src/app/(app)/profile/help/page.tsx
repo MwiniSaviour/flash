@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { AccountRow } from "@/components/flash/Account";
 import { ProfilePageHeader } from "@/components/dashboard/ProfilePageHeader";
 import { Icon } from "@/components/flash/Icon";
 import { getEnv } from "@/lib/env";
@@ -63,6 +64,13 @@ export default function HelpPage() {
               <p className="mt-2.5 text-[12.5px] leading-relaxed text-muted">{item.answer}</p>
             </details>
           ))}
+        </div>
+      </section>
+
+      <section className="mt-6 px-5">
+        <h2 className="text-[14px] font-bold text-ink">More help</h2>
+        <div className="mt-3 rounded-[14px] border border-line/90 bg-surface px-4">
+          <AccountRow icon="sparkles" label="Blog" href="/blog" />
         </div>
       </section>
 

@@ -254,7 +254,7 @@ export function DishesTable({
         description="Everything on the menu. Select a row for the full detail."
         columns={[
           { label: "Dish" },
-          { label: "Tags" },
+          { label: "Tags", mobileFull: true },
           { label: "Price" },
           { label: "Discount" },
           { label: "Status" },
@@ -400,7 +400,7 @@ export function OrdersTable({ orders }: { orders: Order[] }) {
         description="Select a row to see the items, charges, rider and reference."
         columns={[
           { label: "Order" },
-          { label: "Items" },
+          { label: "Items", mobileFull: true },
           { label: "Total" },
           { label: "Status" },
         ]}
@@ -420,7 +420,7 @@ export function CustomersTable({ customers }: { customers: ConsoleCustomer[] }) 
       description="Select a row for the customer's full record."
       columns={[
         { label: "Name" },
-        { label: "Email" },
+        { label: "Email", mobileFull: true },
         { label: "Orders" },
         { label: "Spend" },
       ]}
@@ -551,7 +551,7 @@ export function EventsTable({
         columns={[
           { label: "Event" },
           { label: "Date" },
-          { label: "Venue" },
+          { label: "Venue", mobileFull: true },
           { label: "Capacity" },
           { label: "Status" },
         ]}
@@ -864,7 +864,7 @@ export function TicketsTable({ tickets, events }: { tickets: Ticket[]; events: E
         description="Select a row for the booking reference, purchase date and status."
         columns={[
           { label: "Booking" },
-          { label: "Event" },
+          { label: "Event", mobileFull: true },
           { label: "Ticket" },
           { label: "Qty" },
           { label: "Status" },
@@ -885,7 +885,7 @@ export function AttendeesTable({ customers }: { customers: ConsoleCustomer[] }) 
       description="Select a row for the attendee's tickets and booking value."
       columns={[
         { label: "Name" },
-        { label: "Email" },
+        { label: "Email", mobileFull: true },
         { label: "Tickets" },
         { label: "Value" },
       ]}

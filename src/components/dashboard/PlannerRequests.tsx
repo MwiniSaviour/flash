@@ -59,7 +59,7 @@ export function PlannerRequests({ rows }: { rows: TicketRequest[] }) {
                 type="button"
                 disabled={isPending}
                 onClick={() => decide(row.id, "fulfilled")}
-                className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-brand-solid px-3 text-[12.5px] font-bold text-white disabled:opacity-60"
+                className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-brand-solid px-3 text-[12.5px] font-bold text-white disabled:opacity-60 sm:h-9 sm:flex-none"
               >
                 <Icon name="check" size={14} />
                 Fulfil
@@ -68,7 +68,7 @@ export function PlannerRequests({ rows }: { rows: TicketRequest[] }) {
                 type="button"
                 disabled={isPending}
                 onClick={() => decide(row.id, "declined")}
-                className="inline-flex h-9 items-center rounded-[10px] border border-line px-3 text-[12.5px] font-semibold text-ink disabled:opacity-60"
+                className="inline-flex h-11 flex-1 items-center justify-center rounded-[10px] border border-line px-3 text-[12.5px] font-semibold text-ink disabled:opacity-60 sm:h-9 sm:flex-none"
               >
                 Decline
               </button>
