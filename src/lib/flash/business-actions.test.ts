@@ -5,6 +5,8 @@ const state = vi.hoisted(() => ({
   sellerInputs: [] as unknown[],
   writes: [] as string[],
   sellerError: null as Error | null,
+  roleGrants: [] as string[],
+  roleError: null as Error | null,
 }));
 
 vi.mock("server-only", () => ({}));
@@ -13,6 +15,10 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => state.client }
 vi.mock("@/lib/auth/server", () => ({
   currentUserId: async () => "user-1",
   currentClerkIdentity: async () => null,
+  grantBusinessOwnerRole: async (userId: string) => {
+    state.roleGrants.push(userId);
+    if (state.roleError) throw state.roleError;
+  },
 }));
 vi.mock("./repository", () => ({
   getOwnedBusiness: async (id: string, kind: string) => ({
@@ -190,6 +196,13 @@ function fakeApplyClient(restaurantError: Error | null = null) {
         inserted.push({ table, payload });
         return { error: table === "restaurants" && restaurantError ? restaurantError : null };
       },
+      update: (payload: Record<string, unknown>) => ({
+        eq: async () => {
+          state.writes.push(table);
+          inserted.push({ table, payload });
+          return { error: null };
+        },
+      }),
       delete: () => ({
         eq: async () => ({ error: null }),
       }),
@@ -214,6 +227,8 @@ describe("business actions", () => {
     state.sellerInputs = [];
     state.writes = [];
     state.sellerError = null;
+    state.roleGrants = [];
+    state.roleError = null;
   });
 
   it.each(writes)("%s fails loudly without a database", async (_name, write) => {
@@ -222,6 +237,15 @@ describe("business actions", () => {
 });
 
 describe("applyForBusiness", () => {
+  beforeEach(() => {
+    state.client = null;
+    state.sellerInputs = [];
+    state.writes = [];
+    state.sellerError = null;
+    state.roleGrants = [];
+    state.roleError = null;
+  });
+
   it("registers the applicant as a seller before creating the kitchen", async () => {
     const { client, inserted } = fakeApplyClient();
     state.client = client;
@@ -239,11 +263,29 @@ describe("applyForBusiness", () => {
         email: "ama@example.test",
       },
     ]);
-    expect(state.writes).toEqual(["sellers", "businesses", "restaurants"]);
+    expect(state.writes).toEqual(["sellers", "businesses", "restaurants", "profiles"]);
+    expect(state.roleGrants).toEqual(["user-1"]);
 
     const kitchen = inserted.find((row) => row.table === "restaurants")?.payload;
     expect(kitchen?.owner_user_id).toBe("user-1");
     expect(kitchen?.seller_user_id).toBe("user-1");
+
+    const mirroredProfile = inserted.find((row) => row.table === "profiles")?.payload;
+    expect(mirroredProfile?.role).toBe("business");
+  });
+
+  it("still returns the application when Clerk cannot refresh the role yet", async () => {
+    const { client } = fakeApplyClient();
+    state.client = client;
+    state.roleError = new Error("clerk unavailable");
+
+    const result = await actions.applyForBusiness(application);
+
+    expect(result).toEqual({
+      ok: true,
+      data: { id: expect.stringMatching(/^biz_/), status: "pending" },
+    });
+    expect(state.roleGrants).toEqual(["user-1"]);
   });
 
   it("stops before writing a business when the seller row cannot be saved", async () => {

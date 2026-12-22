@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { currentClerkIdentity, currentUserId } from "@/lib/auth/server";
+import { currentClerkIdentity, currentUserId, grantBusinessOwnerRole } from "@/lib/auth/server";
 import { commitImageWrite, destroyImage } from "@/lib/media/cloudinary";
 import { isAllowedImageUrl, publicIdFromUrl } from "@/lib/media/url";
 import { createTransferRecipient, listPaystackBanks } from "@/lib/payments/paystack";
@@ -161,6 +161,31 @@ export async function applyForBusiness(
     if (venueError) {
       await client.from("businesses").delete().eq("id", id);
       return { ok: false, error: "We could not finish setting up your kitchen. Try again." };
+    }
+  }
+
+  // The console gate reads the Clerk role. The applicant already owns the
+  // business, so a Clerk hiccup must not turn their new console into a 404:
+  // ownership opens it until the role catches up.
+  try {
+    await grantBusinessOwnerRole(userId);
+  } catch (roleError) {
+    console.error("[business] could not grant business_owner role", {
+      userId,
+      message: roleError instanceof Error ? roleError.message : "unknown error",
+    });
+  }
+
+  if ((profile as { role?: string }).role !== "admin") {
+    const { error: profileRoleError } = await client
+      .from("profiles")
+      .update({ role: "business" })
+      .eq("id", userId);
+    if (profileRoleError) {
+      console.error("[business] could not mirror business role on profile", {
+        userId,
+        message: profileRoleError.message,
+      });
     }
   }
 

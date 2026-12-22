@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { currentRole, currentUserId } from "@/lib/auth/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
+import { canOpenBusinessConsole } from "./console-access";
 import { assertSellerOwns } from "./ownership";
 
 /**
@@ -94,7 +95,10 @@ export async function saveProduct(
     if (!existing) return { ok: false, error: "That product no longer exists." };
 
     try {
-      assertSellerOwns(existing.owner_user_id, userId, role);
+      // An owner whose Clerk role is still refreshing can manage what they
+      // already own; a non-owner falls back to the ordinary role check.
+      const effectiveRole = existing.owner_user_id === userId ? "business_owner" : role;
+      assertSellerOwns(existing.owner_user_id, userId, effectiveRole);
     } catch {
       return { ok: false, error: "Not your product." };
     }
@@ -103,6 +107,10 @@ export async function saveProduct(
     const { error } = await client.from(table).update(patch).eq("id", id);
     if (error) return { ok: false, error: error.message };
   } else {
+    if (!(await canOpenBusinessConsole())) {
+      return { ok: false, error: "You need a business before adding products." };
+    }
+
     const now = new Date().toISOString();
     let createdId = "";
 

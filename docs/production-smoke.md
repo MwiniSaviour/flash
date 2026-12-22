@@ -63,6 +63,20 @@ Smoke them below.
 4. Deny permission with no cached city: every available area appears.
 5. `/search?q=<term>` finds rows from any city.
 
+## Business onboarding
+
+1. Sign in as a customer and submit `/business/apply` for a kitchen or an events
+   company.
+2. Confirm the application row has `status = pending`, the seller row exists,
+   Clerk public metadata carries `role: "business_owner"` and the profile has
+   `role = "business"`.
+3. Open `/dashboard`, `/dashboard/products` and the matching console
+   (`/dashboard/restaurant/<businessId>` or `/dashboard/events/<businessId>`):
+   all open instead of returning `404`; an events console must not `404` on any
+   of its sections (Overview, Tickets, Events, Ticket types, Attendees, Requests,
+   Payments).
+4. Confirm a customer with no business still gets `404` at `/dashboard`.
+
 ## Seller CRUD
 
 1. Sign in with one of the five seller accounts (`business_owner` role, or the

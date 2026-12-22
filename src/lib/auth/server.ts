@@ -1,6 +1,6 @@
 import "server-only";
 
-import { auth, currentUser } from "@clerk/nextjs/server";
+import { auth, clerkClient, currentUser } from "@clerk/nextjs/server";
 
 import { getEnv } from "@/lib/env";
 import { DEFAULT_ROLE, roleOf, type UserRole } from "@/lib/flash/roles";
@@ -39,6 +39,34 @@ export async function currentRole(): Promise<UserRole> {
 
   const user = await currentUser();
   return roleOf((user?.publicMetadata as { role?: unknown } | undefined)?.role);
+}
+
+/**
+ * Mark an applicant as a business owner in Clerk.
+ *
+ * A session token can carry the old customer role until it refreshes, so the
+ * console also accepts business ownership directly. This keeps the source of
+ * truth aligned for the next token and for screens that only read the role.
+ * Platform admins keep their admin role instead of being demoted.
+ */
+export async function grantBusinessOwnerRole(userId: string): Promise<void> {
+  const env = getEnv();
+  if (!env.clerkPublishableKey || !env.clerkSecretKey) return;
+
+  const clerk = await clerkClient();
+  const user = await clerk.users.getUser(userId);
+  const metadata = { ...(user.publicMetadata ?? {}) } as Record<string, unknown>;
+  if (
+    metadata.role === "admin" ||
+    metadata.role === "business_owner" ||
+    metadata.role === "seller"
+  ) {
+    return;
+  }
+
+  await clerk.users.updateUserMetadata(userId, {
+    publicMetadata: { ...metadata, role: "business_owner" },
+  });
 }
 
 /** Clerk's own details for the signed-in customer, used to seed a profile row. */

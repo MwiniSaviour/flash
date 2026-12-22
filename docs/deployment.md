@@ -117,8 +117,11 @@ Dashboard:
 1. Open **Users → [the account] → Metadata → Public → Edit**.
 2. Set `{ "role": "admin" }` for staff who need Flash admin actions.
 3. Set `{ "role": "business_owner" }` for kitchen and event owners who manage
-   the business console at `/dashboard` - only this role, the legacy
-   `{ "role": "seller" }` alias, or an administrator can open it.
+   the business console at `/dashboard`. This role, the legacy
+   `{ "role": "seller" }` alias, or an administrator can open it; an account
+   that already owns a business in the database can also open it while a newly
+   granted role is still refreshing. Applying for a business grants
+   `business_owner` from the app and mirrors `profiles.role = "business"`.
 4. Set `{ "role": "customer" }` for everyone else. The Clerk `user.created`
    webhook assigns this default once `CLERK_WEBHOOK_SECRET` is configured;
    `roleOf()` also defaults missing or unknown roles to `customer`.

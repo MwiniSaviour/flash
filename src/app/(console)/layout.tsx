@@ -1,9 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { BottomNav } from "@/components/flash/BottomNav";
-import { currentRole } from "@/lib/auth/server";
-import { getEnv } from "@/lib/env";
-import { canManageBusiness } from "@/lib/flash/roles";
+import { canOpenBusinessConsole } from "@/lib/flash/console-access";
 
 /**
  * The console shell.
@@ -16,10 +14,10 @@ import { canManageBusiness } from "@/lib/flash/roles";
 export const dynamic = "force-dynamic";
 
 export default async function ConsoleLayout({ children }: { children: React.ReactNode }) {
-  // The business console is for the Business owner role. Keyless demo mode has
-  // no Clerk roles, so it keeps working; a connected deployment does not let a
-  // plain customer into a console by guessing a business id.
-  if (getEnv().clerkPublishableKey && !canManageBusiness(await currentRole())) notFound();
+  // The business console opens for business owners, sellers and admins, and for
+  // an applicant who already owns a business while their Clerk role refreshes.
+  // A signed-out visitor or a plain customer with no business still gets a 404.
+  if (!(await canOpenBusinessConsole())) notFound();
 
   return (
     <div className="min-h-dvh">
