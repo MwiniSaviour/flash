@@ -1330,3 +1330,15 @@ on conflict (user_id, id) do update set user_id = excluded.user_id, id = exclude
 insert into public.saved_places (user_id, id, label, detail, position)
 values ('usr-saviour-mwini', 'sp-mad', 'MAD', 'Accra Mall', 4)
 on conflict (user_id, id) do update set user_id = excluded.user_id, id = excluded.id, label = excluded.label, detail = excluded.detail, position = excluded.position;
+
+insert into public.promo_banners (id, category, title, body, cta_label, cta_href, image_src, image_alt, image_public_id, active, position, starts_at, ends_at, created_at, updated_at)
+values ('bnr-scaldive-wa', 'app', 'One app for Wa', 'Tickets, food, rides and parcels in one place.', 'See ScalDive in Wa', '/wa', null, null, null, true, 0, null, null, '2026-12-22T00:00:00.000Z', '2026-12-22T00:00:00.000Z')
+on conflict (id) do update set id = excluded.id, category = excluded.category, title = excluded.title, body = excluded.body, cta_label = excluded.cta_label, cta_href = excluded.cta_href, image_src = excluded.image_src, image_alt = excluded.image_alt, image_public_id = excluded.image_public_id, active = excluded.active, position = excluded.position, starts_at = excluded.starts_at, ends_at = excluded.ends_at, created_at = excluded.created_at, updated_at = excluded.updated_at;
+
+insert into public.promo_banners (id, category, title, body, cta_label, cta_href, image_src, image_alt, image_public_id, active, position, starts_at, ends_at, created_at, updated_at)
+values ('bnr-for-business', 'affiliate', 'Know a Wa business?', 'Point venues, kitchens and drivers to ScalDive.', 'For businesses', '/for-business', null, null, null, true, 1, null, null, '2026-12-22T00:00:00.000Z', '2026-12-22T00:00:00.000Z')
+on conflict (id) do update set id = excluded.id, category = excluded.category, title = excluded.title, body = excluded.body, cta_label = excluded.cta_label, cta_href = excluded.cta_href, image_src = excluded.image_src, image_alt = excluded.image_alt, image_public_id = excluded.image_public_id, active = excluded.active, position = excluded.position, starts_at = excluded.starts_at, ends_at = excluded.ends_at, created_at = excluded.created_at, updated_at = excluded.updated_at;
+
+insert into public.promo_banners (id, category, title, body, cta_label, cta_href, image_src, image_alt, image_public_id, active, position, starts_at, ends_at, created_at, updated_at)
+values ('bnr-wa-first', 'update', 'Wa first', 'We are onboarding Wa venues, kitchens and drivers first.', 'How it works', '/how-it-works', null, null, null, true, 2, null, null, '2026-12-22T00:00:00.000Z', '2026-12-22T00:00:00.000Z')
+on conflict (id) do update set id = excluded.id, category = excluded.category, title = excluded.title, body = excluded.body, cta_label = excluded.cta_label, cta_href = excluded.cta_href, image_src = excluded.image_src, image_alt = excluded.image_alt, image_public_id = excluded.image_public_id, active = excluded.active, position = excluded.position, starts_at = excluded.starts_at, ends_at = excluded.ends_at, created_at = excluded.created_at, updated_at = excluded.updated_at;

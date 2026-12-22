@@ -38,6 +38,12 @@ import {
 } from "./delivery";
 import { ensureProfile } from "./profile";
 import { discountLabel } from "./pricing";
+import {
+  isPromoBannerLive,
+  sortPromoBanners,
+  toPromoBanner,
+  type PromoBanner,
+} from "./promo-banners";
 import { isBusinessRole } from "./roles";
 import type {
   Booking,
@@ -65,6 +71,7 @@ import type {
   OrderWithLinesRow,
   ParcelWithCourierRow,
   ProfileRow,
+  PromoBannerRow,
   RestaurantRow,
   RestaurantWithMenuRow,
   RideClassRow,
@@ -702,6 +709,25 @@ export async function getTrendingEvents(limit = 4): Promise<Event[]> {
 export async function listRestaurants(): Promise<Restaurant[]> {
   const client = requireClient();
   return liveRestaurants(client);
+}
+
+/** Sidebar promos that are switched on and inside their date window. */
+export async function listActivePromoBanners(now: Date = new Date()): Promise<PromoBanner[]> {
+  const client = requireClient();
+  const { data, error } = await client
+    .from("promo_banners")
+    .select("*")
+    .eq("active", true)
+    .order("position", { ascending: true })
+    .order("created_at", { ascending: true });
+
+  if (error) throw error;
+
+  return sortPromoBanners(
+    ((data ?? []) as PromoBannerRow[])
+      .map(toPromoBanner)
+      .filter((banner) => isPromoBannerLive(banner, now)),
+  );
 }
 
 export async function getRestaurantBySlug(slug: string): Promise<Restaurant | undefined> {

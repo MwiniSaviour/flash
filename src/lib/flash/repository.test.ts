@@ -51,6 +51,7 @@ const reads: [string, () => Promise<unknown>][] = [
   ["listDeliveries", () => repository.listDeliveries()],
   ["listPastDeliveries", () => repository.listPastDeliveries()],
   ["getDelivery", () => repository.getDelivery("id")],
+  ["listActivePromoBanners", () => repository.listActivePromoBanners()],
 ];
 
 describe("repository reads", () => {

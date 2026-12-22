@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   destroy: vi.fn(),
   config: vi.fn(),
   currentUserId: vi.fn(),
+  requireAdmin: vi.fn(),
   createAdminClient: vi.fn(),
   hasCloudinaryEnv: true,
   cloudName: "flash-test",
@@ -28,6 +29,7 @@ vi.mock("@/lib/env", () => ({
   hasCloudinaryEnv: () => mocks.hasCloudinaryEnv,
 }));
 vi.mock("@/lib/auth/server", () => ({ currentUserId: mocks.currentUserId }));
+vi.mock("@/lib/admin/auth", () => ({ requireAdmin: mocks.requireAdmin }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminClient }));
 
 import { uploadImageAction } from "./actions";
@@ -66,6 +68,7 @@ beforeEach(() => {
   mocks.cloudName = "flash-test";
   mocks.cloudinaryFolder = "flash";
   mocks.currentUserId.mockResolvedValue("user-1");
+  mocks.requireAdmin.mockResolvedValue({ id: "admin-1", role: "admin" });
   mocks.upload.mockResolvedValue(ownedResult());
   mocks.destroy.mockResolvedValue(undefined);
 });
@@ -143,6 +146,48 @@ describe("uploadImageAction boundary", () => {
     expect(result.ok).toBe(false);
     expect(mocks.destroy).toHaveBeenCalledWith("flash/user-2/cover/abc", { invalidate: true });
     expect(mocks.createAdminClient).not.toHaveBeenCalled();
+  });
+});
+
+describe("promo upload boundary", () => {
+  it("uses the admin's folder and never the customer session", async () => {
+    mocks.upload.mockResolvedValue(ownedResult("admin-1", "promo"));
+
+    const result = await uploadImageAction(form(jpegBytes()), "promo");
+
+    expect(result.ok).toBe(true);
+    expect(mocks.requireAdmin).toHaveBeenCalledTimes(1);
+    expect(mocks.currentUserId).not.toHaveBeenCalled();
+    const [, options] = mocks.upload.mock.calls[0];
+    expect(options.folder).toBe("flash/admin-1/promo");
+    if (result.ok) {
+      expect(result.data.publicId).toBe("flash/admin-1/promo/abc");
+      expect(isOwnedCloudinaryUrl(result.data.url, "admin-1")).toBe(true);
+    }
+  });
+
+  it("refuses a non-admin upload before reading the file", async () => {
+    mocks.requireAdmin.mockResolvedValue(null);
+
+    const result = await uploadImageAction(form(jpegBytes()), "promo");
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Only an administrator can upload a promo flyer.",
+    });
+    expect(mocks.upload).not.toHaveBeenCalled();
+    expect(mocks.currentUserId).not.toHaveBeenCalled();
+  });
+
+  it("uses admin-editor wording when Cloudinary is not configured", async () => {
+    mocks.hasCloudinaryEnv = false;
+
+    const result = await uploadImageAction(form(jpegBytes()), "promo");
+
+    expect(result).toMatchObject({ ok: false, demo: true });
+    if (!result.ok) expect(result.error).toMatch(/Publish a text-led banner/);
+    expect(mocks.requireAdmin).not.toHaveBeenCalled();
+    expect(mocks.currentUserId).not.toHaveBeenCalled();
   });
 });
 

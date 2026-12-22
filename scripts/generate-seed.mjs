@@ -24,6 +24,7 @@ import { parcelQuote } from "../src/lib/flash/data/parcels.ts";
 import { user, tickets, activeOrder, bookings } from "../src/lib/flash/data/account.ts";
 import { secondSeller, secondSellerBusinesses } from "../src/lib/flash/data/sellers.ts";
 import { deliveries, pastDeliveries } from "../src/lib/flash/data/tracking.ts";
+import { promoBanners } from "../src/lib/flash/data/promos.ts";
 
 const DEMO_USER = user.id;
 const DEMO_YEAR = 2026;
@@ -884,6 +885,20 @@ const statements = [
     savedPlaceRows.map((row) => [t(row.user_id), t(row.id), t(row.label), t(row.detail), n(row.position)]),
     "user_id, id",
   ),
+  insert(
+    "promo_banners",
+    [
+      "id", "category", "title", "body", "cta_label", "cta_href", "image_src", "image_alt",
+      "image_public_id", "active", "position", "starts_at", "ends_at", "created_at", "updated_at",
+    ],
+    promoBanners.map((banner) => [
+      t(banner.id), t(banner.category), t(banner.title), t(banner.body), t(banner.ctaLabel),
+      t(banner.ctaHref), t(banner.image?.src ?? null), t(banner.image?.alt ?? null),
+      t(banner.imagePublicId ?? null), b(banner.active), n(banner.position),
+      ts(banner.startsAt ?? null), ts(banner.endsAt ?? null), ts(banner.createdAt), ts(banner.updatedAt),
+    ]),
+    "id",
+  ),
 ];
 
 const header = `-- Flash demo seed.
@@ -920,6 +935,7 @@ console.log(
     `rides ${rideRows.length}`,
     `parcels ${parcelRows.length}`,
     `saved_places ${savedPlaceRows.length}`,
+    `promo_banners ${promoBanners.length}`,
   ].join(", "),
 );
 

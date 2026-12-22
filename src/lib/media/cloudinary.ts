@@ -48,12 +48,14 @@ function configuredCloudinary() {
   return cloudinary;
 }
 
+export type ImageUploadKind = "cover" | "dish" | "poster" | "promo";
+
 /** Uploads one image and returns its stored, compressed public URL. */
 export async function uploadImage(
   bytes: Buffer,
   format: Format,
   userId: string,
-  kind: "cover" | "dish" | "poster",
+  kind: ImageUploadKind,
 ): Promise<UploadedImage> {
   const client = configuredCloudinary();
   if (!client) throw new Error("Cloudinary is not configured.");
@@ -80,7 +82,7 @@ export async function uploadImage(
       !isOwnedCloudinaryUrl(result.secure_url, userId)
     ) {
       if (result.public_id) await destroyImage(result.public_id);
-      throw new Error("Uploaded outside the signed-in seller's folder.");
+      throw new Error("Uploaded outside the uploader's folder.");
     }
 
     return {

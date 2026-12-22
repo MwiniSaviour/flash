@@ -5,28 +5,29 @@ import { usePathname } from "next/navigation";
 
 import { FlashLogo } from "@/components/flash/FlashLogo";
 import { Icon } from "@/components/flash/Icon";
-import { AccountControl } from "@/components/auth/AccountControl";
+import { SideRailPromo } from "@/components/flash/SideRailPromo";
 import { isActivePath, navItems } from "@/lib/flash/navigation";
-import type { FlashUser } from "@/lib/flash/types";
+import type { PromoBanner } from "@/lib/flash/promo-banners";
 import { cn } from "@/lib/utils";
 
 /**
  * The desktop navigation rail.
  *
  * The social-app idiom the product asked for: a persistent left rail that
- * holds the brand, the destinations and the account at the bottom, so the
- * centre column can stay a single readable stream.
+ * holds the brand, the destinations and the managed promo carousel below them,
+ * so the centre column can stay a single readable stream. The account lives
+ * once, in the top bar.
  */
-export function SideRail({ user }: { user: FlashUser }) {
+export function SideRail({ promos }: { promos: PromoBanner[] }) {
   const pathname = usePathname();
 
   return (
     <aside className="no-print sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col border-r border-line/70 px-4 py-5 lg:flex">
-      <Link href="/" className="px-2" aria-label="ScalDive — home">
+      <Link href="/" className="shrink-0 px-2" aria-label="ScalDive — home">
         <FlashLogo />
       </Link>
 
-      <nav aria-label="Primary" className="mt-8 flex flex-col gap-1">
+      <nav aria-label="Primary" className="mt-8 flex shrink-0 flex-col gap-1">
         {navItems.map((item) => {
           const active = isActivePath(pathname, item.href);
 
@@ -57,9 +58,11 @@ export function SideRail({ user }: { user: FlashUser }) {
         })}
       </nav>
 
-      <div className="mt-auto border-t border-line/70 pt-4">
-        <AccountControl user={user} variant="row" />
-      </div>
+      {promos.length > 0 ? (
+        <div className="mt-auto min-h-0 overflow-y-auto pt-6 pb-2">
+          <SideRailPromo banners={promos} />
+        </div>
+      ) : null}
     </aside>
   );
 }

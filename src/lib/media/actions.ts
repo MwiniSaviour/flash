@@ -1,8 +1,9 @@
 "use server";
 
+import { requireAdmin } from "@/lib/admin/auth";
 import { currentUserId } from "@/lib/auth/server";
 import { hasCloudinaryEnv } from "@/lib/env";
-import { uploadImage } from "@/lib/media/cloudinary";
+import { uploadImage, type ImageUploadKind } from "@/lib/media/cloudinary";
 import { MAX_IMAGE_BYTES, validateImageUpload } from "@/lib/media/validate";
 
 import type { UploadedImage } from "./cloudinary";
@@ -12,7 +13,8 @@ import type { UploadedImage } from "./cloudinary";
  *
  * The browser hands over a File, never a credential. The server checks the
  * bytes, signs the upload to Cloudinary and returns the stored public URL.
- * All three photo fields (cover, dish, poster) use this same path.
+ * Seller photo fields (cover, dish, poster) use the signed-in user's folder;
+ * admin promo flyers use the admin's folder and require the admin gate.
  */
 
 export type UploadResult =
@@ -21,18 +23,29 @@ export type UploadResult =
 
 export async function uploadImageAction(
   formData: FormData,
-  kind: "cover" | "dish" | "poster",
+  kind: ImageUploadKind,
 ): Promise<UploadResult> {
+  const promo = kind === "promo";
+
   if (!hasCloudinaryEnv()) {
     return {
       ok: false,
-      error: "Cloudinary is not connected. Choose one of the catalogue photos.",
+      error: promo
+        ? "Cloudinary is not connected. Publish a text-led banner instead."
+        : "Cloudinary is not connected. Choose one of the catalogue photos.",
       demo: true,
     };
   }
 
-  const userId = await currentUserId();
-  if (!userId) return { ok: false, error: "Sign in to upload a photo." };
+  let userId: string | null = null;
+  if (promo) {
+    const admin = await requireAdmin();
+    if (!admin) return { ok: false, error: "Only an administrator can upload a promo flyer." };
+    userId = admin.id;
+  } else {
+    userId = await currentUserId();
+    if (!userId) return { ok: false, error: "Sign in to upload a photo." };
+  }
 
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) {

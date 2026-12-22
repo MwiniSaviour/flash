@@ -17,6 +17,24 @@ export interface ProfileRow {
   notifications_enabled: boolean;
 }
 
+export interface PromoBannerRow {
+  id: string;
+  category: string;
+  title: string;
+  body: string;
+  cta_label: string;
+  cta_href: string;
+  image_src: string | null;
+  image_alt: string | null;
+  image_public_id: string | null;
+  active: boolean;
+  position: number;
+  starts_at: string | null;
+  ends_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface BusinessRow {
   id: string;
   user_id: string;

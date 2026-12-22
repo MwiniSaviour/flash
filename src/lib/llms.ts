@@ -29,6 +29,7 @@ ${link("About ScalDive", "/about")}
 ${link("Help and FAQ", "/faq")}
 ${link("Contact ScalDive", "/contact")}
 ${link("For venues, kitchens and drivers", "/for-business")}
+${link("Blog and site index", "/blog")}
 
 ## Services
 
@@ -119,6 +120,7 @@ ${link("Send a parcel", "/parcel")}
 - How it works: ${absoluteUrl("/how-it-works")}
 - About: ${absoluteUrl("/about")}
 - For business: ${absoluteUrl("/for-business")}
+- Blog and site index: ${absoluteUrl("/blog")}
 - Terms of Use: ${absoluteUrl("/terms")}
 - Privacy Policy: ${absoluteUrl("/privacy")}
 - Cookies: ${absoluteUrl("/cookies")}

@@ -28,11 +28,13 @@ import {
   Info,
   LayoutGrid,
   MapPin,
+  Megaphone,
   Menu,
   Minus,
   Music,
   Navigation,
   Package,
+  Pencil,
   Phone,
   Play,
   Plus,
@@ -45,11 +47,13 @@ import {
   Share2,
   SlidersHorizontal,
   Soup,
+  Sparkles,
   Star,
   Store,
   Ticket,
   TicketCheck,
   Timer,
+  Trash2,
   Truck,
   User,
   UtensilsCrossed,
@@ -131,7 +135,11 @@ export type IconName =
   | "more"
   | "flash"
   | "dashboard"
-  | "store";
+  | "store"
+  | "sparkles"
+  | "megaphone"
+  | "pencil"
+  | "trash";
 
 const ICONS: Record<IconName, LucideIcon> = {
   home: House,
@@ -196,6 +204,10 @@ const ICONS: Record<IconName, LucideIcon> = {
   flash: Zap,
   dashboard: LayoutGrid,
   store: Store,
+  sparkles: Sparkles,
+  megaphone: Megaphone,
+  pencil: Pencil,
+  trash: Trash2,
 };
 
 /** Glyphs that take a solid fill when the design calls for an active state. */
