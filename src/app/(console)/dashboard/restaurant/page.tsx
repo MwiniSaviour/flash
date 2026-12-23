@@ -1,13 +1,9 @@
 import { redirect } from "next/navigation";
 
-import { consoleHref } from "@/lib/flash/console";
-import { listBusinesses } from "@/lib/flash/repository";
+import { consoleEntryHref } from "@/lib/flash/console";
+import { readConsoleBusinesses } from "@/lib/flash/console-access";
 
-/** Send a manager to the kitchen they run: approved first, then any. */
+/** Sends every visitor through the shared count-based console target. */
 export default async function RestaurantConsoleIndex() {
-  const businesses = await listBusinesses();
-  const kitchens = businesses.filter((business) => business.kind === "restaurant");
-  const chosen = kitchens.find((business) => business.status === "approved") ?? kitchens[0];
-
-  redirect(chosen ? consoleHref("restaurant", chosen.id) : "/dashboard");
+  redirect(consoleEntryHref(await readConsoleBusinesses()));
 }

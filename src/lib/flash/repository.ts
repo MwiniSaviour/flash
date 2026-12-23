@@ -21,6 +21,7 @@ import {
 } from "@/lib/dispatch/status";
 import type { DispatchRequestType } from "@/lib/dispatch/types";
 import { getEnv } from "@/lib/env";
+import { sellerDisplayImage } from "@/lib/media/seller-images";
 import { notifyCompletion } from "@/lib/notifications/service";
 import { releaseDriverPayoutForDispatch } from "@/lib/payments/service";
 import { createAdminClient, type AdminClient } from "@/lib/supabase/admin";
@@ -45,6 +46,7 @@ import {
   type PromoBanner,
 } from "./promo-banners";
 import { isBusinessRole } from "./roles";
+import { settlementSummaryFromRow } from "./settlement";
 import type {
   Booking,
   BookingStatus,
@@ -115,7 +117,7 @@ export function toEvent(row: EventRecord): Event {
     date: row.event_date,
     startTime: row.start_time.slice(0, 5),
     endTime: row.end_time.slice(0, 5),
-    image: { src: row.image_src, alt: row.image_alt },
+    image: sellerDisplayImage(row.image_src, row.image_alt, "event"),
     categories: row.categories as Event["categories"],
     featured: row.featured,
     trending: row.trending,
@@ -161,13 +163,13 @@ export function toRestaurant(row: RestaurantRecord): Restaurant {
       : undefined,
     ownerId: row.owner_user_id ?? undefined,
     businessId: row.business_id ?? undefined,
-    image: { src: row.image_src, alt: row.image_alt },
+    image: sellerDisplayImage(row.image_src, row.image_alt, "restaurant"),
     menu: row.menu.map((item) => ({
       id: item.id,
       name: item.name,
       description: item.description,
       price: item.price,
-      image: { src: item.image_src, alt: item.image_alt },
+      image: sellerDisplayImage(item.image_src, item.image_alt, "dish"),
       popular: item.popular,
       vegetarian: item.vegetarian,
       tagline: item.tagline,
@@ -532,9 +534,7 @@ async function liveBookings(client: AdminClient, userId: string): Promise<Bookin
       when: event ? eventStart(event.event_date, event.start_time) : ticket.purchased_at,
       price: (ticket.event_tiers?.price ?? 0) * ticket.quantity,
       reference: ticket.reference,
-      image: event
-        ? { src: event.image_src, alt: event.image_alt }
-        : { src: "", alt: "The event" },
+      image: sellerDisplayImage(event?.image_src, event?.image_alt, "event"),
       details: [
         lines,
         event ? `Doors ${doorsTime(event.start_time)}` : "",
@@ -600,9 +600,11 @@ async function liveBookings(client: AdminClient, userId: string): Promise<Bookin
       when: order.placed_at,
       price: order.subtotal + order.delivery_fee,
       reference: order.reference,
-      image: order.restaurants
-        ? { src: order.restaurants.image_src, alt: order.restaurants.image_alt }
-        : { src: "", alt: "Your order" },
+      image: sellerDisplayImage(
+        order.restaurants?.image_src,
+        order.restaurants?.image_alt,
+        "restaurant",
+      ),
       details: [
         last ? `${lines.length} items • ${last.name} × ${last.quantity}` : "",
         order.address,
@@ -955,6 +957,7 @@ function toBusiness(row: BusinessRow): Business {
     neighbourhood: row.neighbourhood,
     about: row.about,
     status: row.status as Business["status"],
+    settlement: settlementSummaryFromRow(row),
     createdAt: row.created_at,
     decidedAt: row.decided_at ?? undefined,
   };

@@ -21,12 +21,7 @@ export default async function EventsConsoleLayout({
   if (!business) notFound();
 
   return (
-    <ConsoleShell
-      kind="events"
-      businessId={business.id}
-      businesses={businesses}
-      currentId={business.id}
-    >
+    <ConsoleShell kind="events" businessId={business.id}>
       <ConsoleTopbar
         name={business.name}
         kind="events"

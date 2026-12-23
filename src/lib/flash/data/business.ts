@@ -7,6 +7,7 @@
  * somebody else made it.
  */
 
+import { UNCONFIGURED_SETTLEMENT } from "@/lib/flash/settlement";
 import type { Business, Order, Ticket } from "@/lib/flash/types";
 
 import { demoStore } from "./demo-store.ts";
@@ -28,6 +29,7 @@ export const businesses: Business[] = demoStore.businesses ?? (demoStore.busines
     status: "approved",
     createdAt: "2026-09-02T09:00:00.000Z",
     decidedAt: "2026-09-04T10:12:00.000Z",
+    settlement: UNCONFIGURED_SETTLEMENT,
   },
   {
     id: "biz-urban-vibes",
@@ -41,6 +43,7 @@ export const businesses: Business[] = demoStore.businesses ?? (demoStore.busines
     status: "approved",
     createdAt: "2026-08-19T14:30:00.000Z",
     decidedAt: "2026-08-21T08:05:00.000Z",
+    settlement: UNCONFIGURED_SETTLEMENT,
   },
   ...secondSellerBusinesses,
 ]);

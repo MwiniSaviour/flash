@@ -9,6 +9,7 @@
  */
 
 import { adaptDispatchStatus } from "@/lib/dispatch/status";
+import { sellerDisplayImage } from "@/lib/media/seller-images";
 
 import { clock, dayMonth } from "./format";
 import type {
@@ -166,7 +167,7 @@ export function orderToDelivery(order: OrderWithLinesRow): Delivery {
     riderAssigned: hasRider,
     rider: riderOf(order.drivers),
     image: restaurant
-      ? { src: restaurant.image_src, alt: restaurant.image_alt }
+      ? sellerDisplayImage(restaurant.image_src, restaurant.image_alt, "restaurant")
       : RIDE_CARD_IMAGE,
     steps: buildSteps(ORDER_STEPS, ORDER_STEP[order.status] ?? 0),
     receipt: {
@@ -265,7 +266,7 @@ export function orderToPastDelivery(order: OrderWithLinesRow): PastDelivery {
     when: dayMonth(order.placed_at),
     price: order.subtotal + order.delivery_fee,
     image: restaurant
-      ? { src: restaurant.image_src, alt: restaurant.image_alt }
+      ? sellerDisplayImage(restaurant.image_src, restaurant.image_alt, "restaurant")
       : RIDE_CARD_IMAGE,
     href: `/orders/${order.id}`,
   };

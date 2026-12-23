@@ -1,13 +1,9 @@
 import { redirect } from "next/navigation";
 
-import { consoleHref } from "@/lib/flash/console";
-import { listBusinesses } from "@/lib/flash/repository";
+import { consoleEntryHref } from "@/lib/flash/console";
+import { readConsoleBusinesses } from "@/lib/flash/console-access";
 
-/** Send a promoter to the events company they run: approved first, then any. */
+/** Sends every visitor through the shared count-based console target. */
 export default async function EventsConsoleIndex() {
-  const businesses = await listBusinesses();
-  const companies = businesses.filter((business) => business.kind === "events");
-  const chosen = companies.find((business) => business.status === "approved") ?? companies[0];
-
-  redirect(chosen ? consoleHref("events", chosen.id) : "/dashboard");
+  redirect(consoleEntryHref(await readConsoleBusinesses()));
 }

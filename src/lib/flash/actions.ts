@@ -16,7 +16,8 @@ import {
 } from "@/lib/dispatch/types";
 import { getEnv } from "@/lib/env";
 import { commitImageWrite } from "@/lib/media/cloudinary";
-import { isOwnedCloudinaryUrl, publicIdFromUrl } from "@/lib/media/url";
+import { requireOwnedSellerImage, sellerImageAlt } from "@/lib/media/seller-images";
+import { publicIdFromUrl } from "@/lib/media/url";
 import { newDatedReference } from "@/lib/references";
 import { paystackConfigured } from "@/lib/payments/paystack";
 import { computeTicketCommission, platformSettings } from "@/lib/payments/commission";
@@ -24,7 +25,6 @@ import { confirmDelivery, recordCashCommission, startCheckout } from "@/lib/paym
 import { createAdminClient, type AdminClient } from "@/lib/supabase/admin";
 
 import { haversineKm, type GeoPoint } from "./geo";
-import { findCover } from "./covers";
 import {
   parcelQuote,
   parcelTypes,
@@ -892,9 +892,8 @@ export async function requestRide(input: {
 /**
  * Change the kitchen's cover.
  *
- * The cover is the first thing a customer sees, so only the photographs in the
- * catalogue are allowed — and the alt text that describes the frame travels
- * with it.
+ * The cover is the first thing a customer sees, so it must be an upload this
+ * account made for the kitchen — legacy catalogue defaults cannot be re-chosen.
  */
 export async function updateCover(input: {
   restaurantId: string;
@@ -904,14 +903,9 @@ export async function updateCover(input: {
   const userId = await currentUserId();
   if (!userId) return { ok: false, error: "Sign in to manage your kitchen." };
 
-  // A catalogue photograph, or a Cloudinary asset this account uploaded.
-  const cover =
-    findCover(input.imageSrc) ??
-    (isOwnedCloudinaryUrl(input.imageSrc, userId)
-      ? { src: input.imageSrc, alt: "The kitchen's own cover photograph" }
-      : null);
-
-  if (!cover) return { ok: false, error: "That photograph is not yours to use." };
+  const image = requireOwnedSellerImage(input.imageSrc, userId);
+  if (!image.ok) return { ok: false, error: image.error };
+  const cover = { src: image.src, alt: sellerImageAlt(undefined, "restaurant") };
 
   if (!client) throw new Error("Database is not configured");
 
@@ -932,6 +926,7 @@ export async function updateCover(input: {
   try {
     await commitImageWrite({
       newPublicId: publicIdFromUrl(cover.src),
+      uploadedPublicId: cover.src !== kitchen.image_src ? publicIdFromUrl(cover.src) : null,
       previousPublicId: publicIdFromUrl(kitchen.image_src ?? ""),
       write: async () => {
         const { error } = await client

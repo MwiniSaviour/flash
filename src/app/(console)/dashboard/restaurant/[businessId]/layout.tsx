@@ -27,12 +27,7 @@ export default async function RestaurantConsoleLayout({
   if (!business) notFound();
 
   return (
-    <ConsoleShell
-      kind="restaurant"
-      businessId={business.id}
-      businesses={businesses}
-      currentId={business.id}
-    >
+    <ConsoleShell kind="restaurant" businessId={business.id}>
       <ConsoleTopbar
         name={business.name}
         kind="restaurant"

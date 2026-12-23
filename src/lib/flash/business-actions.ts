@@ -4,17 +4,25 @@ import { revalidatePath } from "next/cache";
 
 import { currentClerkIdentity, currentUserId, grantBusinessOwnerRole } from "@/lib/auth/server";
 import { commitImageWrite, destroyImage } from "@/lib/media/cloudinary";
-import { isAllowedImageUrl, publicIdFromUrl } from "@/lib/media/url";
+import {
+  isOwnedSellerImage,
+  requireOwnedSellerImage,
+  sellerImageAlt,
+  SELLER_IMAGE_REQUIRED_ERROR,
+  type SellerImageContext,
+} from "@/lib/media/seller-images";
+import { publicIdFromUrl } from "@/lib/media/url";
 import { createTransferRecipient, listPaystackBanks } from "@/lib/payments/paystack";
 import { startCommissionCheckout } from "@/lib/payments/service";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { COVER_IMAGES, EVENT_COVERS } from "./covers";
+import type { ConsoleKind } from "./console";
 import { assertSellerOwns } from "./ownership";
 import { ensureProfile } from "./profile";
 import { getApprovedBusiness, getOwnedBusiness } from "./repository";
 import { upsertSeller } from "./sellers";
-import type { Business, BusinessKind, BusinessStatus } from "./types";
+import { settlementSummaryFromRow } from "./settlement";
+import type { Business, BusinessKind, BusinessStatus, SettlementSummary } from "./types";
 
 /**
  * The business actions.
@@ -154,8 +162,8 @@ export async function applyForBusiness(
       owner_user_id: userId,
       seller_user_id: userId,
       business_id: id,
-      image_src: COVER_IMAGES[0].src,
-      image_alt: COVER_IMAGES[0].alt,
+      image_src: "",
+      image_alt: "",
     });
 
     if (venueError) {
@@ -228,6 +236,39 @@ async function requireApproved(
   return { userId, business };
 }
 
+function resolveEditedSellerImage(
+  input: { imageSrc?: string; imageAlt?: string },
+  existing: { image_src?: unknown; image_alt?: unknown },
+  userId: string,
+  context: SellerImageContext,
+): { ok: true; src: string; alt: string; isNew: boolean } | { ok: false; error: string } {
+  const previousSrc = typeof existing.image_src === "string" ? existing.image_src.trim() : "";
+  const previousAlt = typeof existing.image_alt === "string" ? existing.image_alt : undefined;
+  const chosen = input.imageSrc?.trim() ?? "";
+
+  if (chosen) {
+    const image = requireOwnedSellerImage(chosen, userId);
+    if (!image.ok) return image;
+    return {
+      ok: true,
+      src: image.src,
+      alt: sellerImageAlt(input.imageAlt, context),
+      isNew: image.src !== previousSrc,
+    };
+  }
+
+  if (isOwnedSellerImage(previousSrc, userId)) {
+    return {
+      ok: true,
+      src: previousSrc,
+      alt: input.imageAlt?.trim() || sellerImageAlt(previousAlt, context),
+      isNew: false,
+    };
+  }
+
+  return { ok: false, error: SELLER_IMAGE_REQUIRED_ERROR };
+}
+
 /* -------------------------------------------------------------------------- */
 /* Kitchens                                                                    */
 /* -------------------------------------------------------------------------- */
@@ -251,14 +292,8 @@ export async function publishMenuItem(input: {
   const gate = await requireApproved("restaurant", input.businessId);
   if ("error" in gate) return { ok: false, error: gate.error };
 
-  if (input.imageSrc && !isAllowedImageUrl(input.imageSrc, gate.userId)) {
-    return { ok: false, error: "That photograph is not yours to use." };
-  }
-
-  const image = {
-    src: input.imageSrc ?? COVER_IMAGES[0].src,
-    alt: input.imageAlt ?? COVER_IMAGES[0].alt,
-  };
+  const image = requireOwnedSellerImage(input.imageSrc, gate.userId);
+  if (!image.ok) return { ok: false, error: image.error };
 
   const client = createAdminClient();
   if (!client) throw new Error("Database is not configured");
@@ -296,7 +331,7 @@ export async function publishMenuItem(input: {
     tagline: "Made for you tonight",
     price,
     image_src: image.src,
-    image_alt: image.alt,
+    image_alt: sellerImageAlt(input.imageAlt, "dish"),
     popular: false,
     vegetarian: false,
   });
@@ -457,14 +492,8 @@ export async function publishEvent(input: {
   const gate = await requireApproved("events", input.businessId);
   if ("error" in gate) return { ok: false, error: gate.error };
 
-  if (input.imageSrc && !isAllowedImageUrl(input.imageSrc, gate.userId)) {
-    return { ok: false, error: "That poster is not yours to use." };
-  }
-
-  const image = {
-    src: input.imageSrc ?? EVENT_COVERS[0].src,
-    alt: input.imageAlt ?? EVENT_COVERS[0].alt,
-  };
+  const image = requireOwnedSellerImage(input.imageSrc, gate.userId);
+  if (!image.ok) return { ok: false, error: image.error };
 
   const client = createAdminClient();
   if (!client) throw new Error("Database is not configured");
@@ -490,7 +519,7 @@ export async function publishEvent(input: {
     start_time: input.startTime,
     end_time: input.endTime,
     image_src: image.src,
-    image_alt: image.alt,
+    image_alt: sellerImageAlt(input.imageAlt, "event"),
     categories: ["Live Show"],
     featured: false,
     trending: false,
@@ -804,14 +833,9 @@ export async function createMenuItem(input: {
   const gate = await requireApproved("restaurant", input.businessId);
   if ("error" in gate) return { ok: false, error: gate.error };
 
-  if (input.imageSrc && !isAllowedImageUrl(input.imageSrc, gate.userId)) {
-    return { ok: false, error: "That photograph is not yours to use." };
-  }
+  const image = requireOwnedSellerImage(input.imageSrc, gate.userId);
+  if (!image.ok) return { ok: false, error: image.error };
 
-  const image = {
-    src: input.imageSrc ?? COVER_IMAGES[0].src,
-    alt: input.imageAlt ?? COVER_IMAGES[0].alt,
-  };
   const price = Math.round(input.price);
   const tags = parseTags(input.tags);
   const client = createAdminClient();
@@ -847,7 +871,7 @@ export async function createMenuItem(input: {
     tagline: "",
     price,
     image_src: image.src,
-    image_alt: image.alt,
+    image_alt: sellerImageAlt(input.imageAlt, "dish"),
     popular: false,
     vegetarian: false,
     tags,
@@ -901,10 +925,6 @@ export async function updateMenuItem(input: {
   const gate = await requireApproved("restaurant", input.businessId);
   if ("error" in gate) return { ok: false, error: gate.error };
 
-  if (input.imageSrc && !isAllowedImageUrl(input.imageSrc, gate.userId)) {
-    return { ok: false, error: "That photograph is not yours to use." };
-  }
-
   const price = Math.round(input.price);
   const tags = parseTags(input.tags);
   const client = createAdminClient();
@@ -912,12 +932,13 @@ export async function updateMenuItem(input: {
 
   const { data: item, error: itemError } = await client
     .from("menu_items")
-    .select("id, image_src, restaurants!inner(seller_user_id, owner_user_id, business_id, slug)")
+    .select("id, image_src, image_alt, restaurants!inner(seller_user_id, owner_user_id, business_id, slug)")
     .eq("id", input.menuItemId)
     .maybeSingle();
 
   if (itemError) throw itemError;
-  const owner = Array.isArray(item?.restaurants) ? item?.restaurants[0] : item?.restaurants;
+  if (!item) return { ok: false, error: "That dish is not yours to change." };
+  const owner = Array.isArray(item.restaurants) ? item.restaurants[0] : item.restaurants;
   if (!owner || owner.business_id !== gate.business.id) {
     return { ok: false, error: "That dish is not yours to change." };
   }
@@ -931,11 +952,16 @@ export async function updateMenuItem(input: {
     return { ok: false, error: "That dish is not yours to change." };
   }
 
-  const uploaded = input.imageSrc ? publicIdFromUrl(input.imageSrc) : null;
-  const previousPublicId = publicIdFromUrl(item?.image_src ?? "");
+  const image = resolveEditedSellerImage(input, item, gate.userId, "dish");
+  if (!image.ok) return { ok: false, error: image.error };
+
+  const uploaded = image.isNew ? publicIdFromUrl(image.src) : null;
+  const previousPublicId = publicIdFromUrl(
+    typeof item.image_src === "string" ? item.image_src : "",
+  );
   try {
     await commitImageWrite({
-      newPublicId: input.imageSrc ? uploaded : previousPublicId,
+      newPublicId: publicIdFromUrl(image.src),
       uploadedPublicId: uploaded,
       previousPublicId,
       write: async () => {
@@ -945,8 +971,8 @@ export async function updateMenuItem(input: {
             name,
             description: input.description.trim(),
             price,
-            image_src: input.imageSrc ?? item?.image_src ?? COVER_IMAGES[0].src,
-            image_alt: input.imageAlt ?? COVER_IMAGES[0].alt,
+            image_src: image.src,
+            image_alt: image.alt,
             tags,
             ...discountColumns(discount),
           })
@@ -992,7 +1018,8 @@ export async function deleteMenuItem(input: {
     .maybeSingle();
 
   if (itemError) throw itemError;
-  const owner = Array.isArray(item?.restaurants) ? item?.restaurants[0] : item?.restaurants;
+  if (!item) return { ok: false, error: "That dish is not yours to change." };
+  const owner = Array.isArray(item.restaurants) ? item.restaurants[0] : item.restaurants;
   if (!owner || owner.business_id !== gate.business.id) {
     return { ok: false, error: "That dish is not yours to change." };
   }
@@ -1034,16 +1061,12 @@ export async function updateEvent(input: {
   const gate = await requireApproved("events", input.businessId);
   if ("error" in gate) return { ok: false, error: gate.error };
 
-  if (input.imageSrc && !isAllowedImageUrl(input.imageSrc, gate.userId)) {
-    return { ok: false, error: "That poster is not yours to use." };
-  }
-
   const client = createAdminClient();
   if (!client) throw new Error("Database is not configured");
 
   const { data: event, error: eventError } = await client
     .from("events")
-    .select("id, slug, seller_user_id, owner_user_id, business_id")
+    .select("id, slug, seller_user_id, owner_user_id, business_id, image_src, image_alt")
     .eq("id", input.eventId)
     .maybeSingle();
 
@@ -1061,21 +1084,34 @@ export async function updateEvent(input: {
     return { ok: false, error: "That event is not yours to change." };
   }
 
-  const { error } = await client
-    .from("events")
-    .update({
-      title,
-      venue: input.venue.trim(),
-      neighbourhood: input.neighbourhood.trim(),
-      event_date: input.date,
-      start_time: input.startTime,
-      end_time: input.endTime,
-      image_src: input.imageSrc ?? undefined,
-      image_alt: input.imageAlt ?? undefined,
-    })
-    .eq("id", input.eventId);
+  const image = resolveEditedSellerImage(input, event, gate.userId, "event");
+  if (!image.ok) return { ok: false, error: image.error };
 
-  if (error) return { ok: false, error: "We could not save that event. Try again." };
+  try {
+    await commitImageWrite({
+      newPublicId: publicIdFromUrl(image.src),
+      uploadedPublicId: image.isNew ? publicIdFromUrl(image.src) : null,
+      previousPublicId: publicIdFromUrl(event.image_src ?? ""),
+      write: async () => {
+        const { error } = await client
+          .from("events")
+          .update({
+            title,
+            venue: input.venue.trim(),
+            neighbourhood: input.neighbourhood.trim(),
+            event_date: input.date,
+            start_time: input.startTime,
+            end_time: input.endTime,
+            image_src: image.src,
+            image_alt: image.alt,
+          })
+          .eq("id", input.eventId);
+        if (error) throw error;
+      },
+    });
+  } catch {
+    return { ok: false, error: "We could not save that event. Try again." };
+  }
 
   revalidateConsole("events", gate.business.id);
   revalidatePath(`/events/${event.slug}`);
@@ -1238,22 +1274,18 @@ export async function getSettlementBanks(): Promise<
 
 /** Registers the account a business is paid through and verifies it. */
 export async function saveSettlementDetails(input: {
+  kind: ConsoleKind;
   businessId: string;
   bankCode: string;
   accountNumber: string;
   type: "mobile_money" | "nuban";
   accountName: string;
-}): Promise<BusinessResult<{ recipientCode: string }>> {
-  const gate = await requireApproved("restaurant", input.businessId);
-  const eventsGate = "error" in gate ? null : gate;
-
-  // The same action serves kitchens and event planners.
-  let owner = eventsGate;
-  if (!owner) {
-    const other = await requireApproved("events", input.businessId);
-    if (!("error" in other)) owner = other;
+}): Promise<BusinessResult<{ settlement: SettlementSummary }>> {
+  const owner = await requireApproved(input.kind, input.businessId);
+  if ("error" in owner) return { ok: false, error: owner.error };
+  if (input.type !== "mobile_money" && input.type !== "nuban") {
+    return { ok: false, error: "Choose Mobile Money or a bank account." };
   }
-  if (!owner) return { ok: false, error: "You cannot change this business's payment details." };
 
   const code = input.bankCode.trim();
   const account = input.accountNumber.replace(/\D/g, "");
@@ -1275,21 +1307,23 @@ export async function saveSettlementDetails(input: {
   const client = createAdminClient();
   if (!client) throw new Error("Database is not configured");
 
+  const saved = {
+    settlement_bank: code,
+    settlement_account: account.slice(-4),
+    settlement_type: input.type,
+    transfer_recipient_code: result.recipientCode,
+    settlement_verified: true,
+  };
+
   const { error } = await client
     .from("businesses")
-    .update({
-      settlement_bank: code,
-      settlement_account: account.slice(-4),
-      settlement_type: input.type,
-      transfer_recipient_code: result.recipientCode,
-      settlement_verified: true,
-    })
+    .update(saved)
     .eq("id", input.businessId);
 
   if (error) return { ok: false, error: "We could not save those payment details." };
 
-  revalidateConsole(owner.business.kind, input.businessId);
-  return { ok: true, data: { recipientCode: result.recipientCode } };
+  revalidateConsole(input.kind, owner.business.id);
+  return { ok: true, data: { settlement: settlementSummaryFromRow(saved) } };
 }
 
 /* -------------------------------------------------------------------------- */

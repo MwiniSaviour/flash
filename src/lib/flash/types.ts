@@ -179,6 +179,23 @@ export type BusinessKind = "restaurant" | "events" | "driver";
 /** Where an application stands. */
 export type BusinessStatus = "pending" | "approved" | "declined";
 
+/** How a business receives payouts. */
+export type SettlementType = "mobile_money" | "nuban";
+
+/**
+ * The safe, masked view of a business's payout account.
+ *
+ * The full account number, account name and Paystack recipient code never leave
+ * the server after the details are saved.
+ */
+export interface SettlementSummary {
+  configured: boolean;
+  verified: boolean;
+  type: SettlementType | null;
+  bankCode: string;
+  accountLast4: string;
+}
+
 /**
  * A business.
  *
@@ -197,6 +214,7 @@ export interface Business {
   neighbourhood: string;
   about: string;
   status: BusinessStatus;
+  settlement: SettlementSummary;
   createdAt: string;
   decidedAt?: string;
 }

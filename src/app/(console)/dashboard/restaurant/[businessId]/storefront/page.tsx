@@ -36,7 +36,11 @@ export default async function RestaurantStorefrontPage({
         description="The photograph customers see first, and the poster you print."
       />
       <div className="mt-6">
-        <CoverPicker kitchen={kitchen} canUpload={hasCloudinaryEnv()} />
+        <CoverPicker
+          userId={kitchen.ownerId ?? ""}
+          kitchen={kitchen}
+          canUpload={hasCloudinaryEnv()}
+        />
       </div>
       <div className="mt-6">
         <StorefrontPoster restaurant={kitchen} url={url} />

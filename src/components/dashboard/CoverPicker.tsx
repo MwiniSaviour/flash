@@ -6,8 +6,8 @@ import { Icon } from "@/components/flash/Icon";
 import { PhotoUpload } from "@/components/flash/PhotoUpload";
 import { useToast } from "@/components/flash/ToastProvider";
 import { updateCover } from "@/lib/flash/actions";
-import { COVER_IMAGES } from "@/lib/flash/covers";
 import type { Restaurant } from "@/lib/flash/types";
+import { sellerDisplayImage, sellerFormImage } from "@/lib/media/seller-images";
 import { cn } from "@/lib/utils";
 
 /**
@@ -17,20 +17,31 @@ import { cn } from "@/lib/utils";
  * the food list and the poster, so changing it here changes all three.
  */
 export function CoverPicker({
+  userId,
   kitchen,
   canUpload = false,
 }: {
+  userId: string;
   kitchen: Restaurant;
   canUpload?: boolean;
 }) {
-  const [cover, setCover] = useState(kitchen.image.src);
+  const [cover, setCover] = useState(() => sellerFormImage(kitchen.image.src, userId));
   const [saved, setSaved] = useState(false);
   const [isPending, startTransition] = useTransition();
   const notify = useToast();
 
-  const chosen = COVER_IMAGES.find((image) => image.src === cover);
+  const preview = sellerDisplayImage(
+    cover || kitchen.image.src,
+    kitchen.image.alt,
+    "restaurant",
+  );
+  const canSave = Boolean(cover) && cover !== kitchen.image.src;
 
   function save() {
+    if (!cover) {
+      notify("Upload a photo before saving.");
+      return;
+    }
     setSaved(false);
 
     startTransition(async () => {
@@ -51,11 +62,7 @@ export function CoverPicker({
       <div className="overflow-hidden rounded-[16px] border border-line/90 bg-surface">
         <div className="relative aspect-[16/9] w-full overflow-hidden bg-media">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={chosen?.src ?? kitchen.image.src}
-            alt={chosen?.alt ?? kitchen.image.alt}
-            className="h-full w-full object-cover"
-          />
+          <img src={preview.src} alt={preview.alt} className="h-full w-full object-cover" />
           <span className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent" />
           <p className="absolute inset-x-0 bottom-0 px-4 pb-3 text-[15px] font-bold tracking-[-0.015em] text-white">
             {kitchen.name}
@@ -63,54 +70,33 @@ export function CoverPicker({
         </div>
       </div>
 
-      <ul className="mt-3 grid grid-cols-3 gap-2">
-        {COVER_IMAGES.map((image) => {
-          const active = image.src === cover;
-
-          return (
-            <li key={image.src}>
-              <button
-                type="button"
-                onClick={() => setCover(image.src)}
-                aria-pressed={active}
-                aria-label={`Use ${image.alt} as the cover`}
-                className={cn(
-                  "block w-full overflow-hidden rounded-[12px] border-2 transition active:scale-[0.97]",
-                  active ? "border-brand-solid" : "border-transparent",
-                )}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={image.src}
-                  alt=""
-                  className="aspect-square w-full object-cover"
-                  loading="lazy"
-                />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-
       {canUpload ? (
-        <div className="mt-4 border-t border-line/70 pt-4">
-          <p className="mb-2.5 text-[12px] font-semibold text-muted">Or use your own photograph</p>
+        <div className="mt-4">
+          <p className="mb-2.5 text-[12.5px] text-muted">
+            {cover
+              ? "Replace this photo with a new one from your kitchen."
+              : "Upload a cover photo to update this kitchen."}
+          </p>
           <PhotoUpload
             kind="cover"
-            label="Upload a cover photo"
+            label={cover ? "Replace cover photo" : "Upload a cover photo"}
             value={cover}
             onChange={setCover}
           />
         </div>
-      ) : null}
+      ) : (
+        <p className="mt-4 rounded-[12px] bg-paper px-3.5 py-3 text-[12.5px] text-muted">
+          Photo uploads are unavailable right now. A photo is required to change the cover.
+        </p>
+      )}
 
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button
           type="button"
           onClick={save}
-          disabled={isPending || cover === kitchen.image.src}
+          disabled={isPending || !canSave}
           className={cn(
-            "inline-flex h-[46px] items-center justify-center gap-2 rounded-[12px] px-4 text-[14px] font-bold transition",
+            "inline-flex h-[46px] items-center justify-center gap-2 rounded-[12px] px-4 text-[14px] font-bold transition disabled:opacity-55",
             saved
               ? "bg-success-soft text-success-ink"
               : "bg-brand-solid text-white shadow-brand hover:bg-brand-solid-hover",

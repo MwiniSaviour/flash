@@ -18,6 +18,7 @@ const { sniffImageFormat, validateImageUpload } = await import(
 );
 const { deliverySrcSet, deliveryUrl, isOwnedCloudinaryUrl, publicIdFromUrl } =
   await import("../src/lib/media/url.ts");
+const seller = await import("../src/lib/media/seller-images.ts");
 
 // A local catalogue photo is left alone.
 assert.equal(deliveryUrl("/assets/images/dish-fried-rice.jpg"), "/assets/images/dish-fried-rice.jpg");
@@ -43,4 +44,36 @@ assert.equal(isOwnedCloudinaryUrl(stored, "user_1"), true);
 assert.equal(isOwnedCloudinaryUrl(stored, "user_2"), false);
 assert.equal(isOwnedCloudinaryUrl("https://elsewhere.test/x.png", "user_1"), false);
 
-console.log("media checks: 13 passed");
+// Seller photos display only from this project; writes belong to one seller and kind.
+const stock = "/assets/images/dish-fried-rice.jpg";
+const otherFolder =
+  "https://res.cloudinary.com/flash-test/image/upload/v123/another-folder/user_1/dish/abc.webp";
+const promo =
+  "https://res.cloudinary.com/flash-test/image/upload/v123/flash/user_1/promo/abc.webp";
+assert.equal(seller.isProjectSellerUpload(stored), true);
+assert.equal(seller.isProjectSellerUpload(stock), false);
+assert.equal(seller.isProjectSellerUpload(otherFolder), false);
+assert.deepEqual(seller.sellerDisplayImage(stock, "Fake stock", "dish"), {
+  src: seller.SELLER_IMAGE_PLACEHOLDER_SRC,
+  alt: "No dish photo uploaded yet",
+});
+assert.deepEqual(seller.sellerDisplayImage(stored, "Jollof", "dish"), {
+  src: stored,
+  alt: "Jollof",
+});
+assert.equal(seller.sellerDisplayImage(stored, "", "dish").alt, "Dish photo");
+assert.equal(seller.isOwnedSellerImage(stored, "user_1"), true);
+assert.equal(seller.isOwnedSellerImage(stored, "user_2"), false);
+assert.equal(seller.isOwnedSellerImage(promo, "user_1"), false);
+assert.deepEqual(seller.requireOwnedSellerImage(stock, "user_1"), {
+  ok: false,
+  error: seller.SELLER_IMAGE_REQUIRED_ERROR,
+});
+const foreignStored =
+  "https://res.cloudinary.com/flash-test/image/upload/v123/flash/user_2/dish/abc.webp";
+assert.equal(seller.sellerFormImage(stock, "user_1"), "");
+assert.equal(seller.sellerFormImage(stored, "user_1"), stored);
+assert.equal(seller.sellerFormImage(stored, "user_2"), "");
+assert.equal(seller.sellerFormImage(foreignStored, "user_1"), "");
+
+console.log("media checks: 27 passed");

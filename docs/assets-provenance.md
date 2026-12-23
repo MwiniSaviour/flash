@@ -17,10 +17,11 @@ commercial release; the legal notes at the bottom are load-bearing.
 | Portrait photography (`images/avatar-*`) | 11 | Open portrait libraries, carried over from the reference app | **Unverified — prototype only.** |
 | Line icons | — | Lucide (npm), rendered inline as SVG | **ISC licence.** Owned by the project in use. |
 | Support avatar (`images/customer-support.svg`) | 1 | Drawn for this project | **Owned by this project.** |
+| Seller photo placeholder (`images/seller-placeholder.svg`) | 1 | Drawn for this project | **Owned by this project.** |
 | Empty-state illustration (`images/no-data-found.png`) | 1 | Supplied for this project's interface pass | **Unverified — prototype only.** See §7. |
 | Onboarding illustrations (`images/onboarding-*`) | 3 | Supplied for this project's onboarding pass, optimised to WebP | **Unverified — prototype only.** See §9. |
 
-Total files under `public/`: **41**.
+Total files under `public/`: **42**.
 
 ---
 
@@ -32,6 +33,7 @@ Total files under `public/`: **41**.
 | `src/app/icon.svg` | Drawn for this project | The same mark as the app icon. |
 | `public/icon.svg` | Copy of `src/app/icon.svg` | The native shell's favicon; Vite serves it from the shared `public/` folder. |
 | `public/og-image.png` | Drawn for this project | The 1200 × 630 social share card: pulse mark, wordmark and the four services. |
+| `public/assets/images/seller-placeholder.svg` | Drawn for this project | Neutral 1200 × 900 cloche-and-plate mark shown wherever a kitchen, dish or event has no seller-uploaded photo. Inline SVG original, no third-party artwork. |
 
 The reference repository shipped the *Radio Waa* wordmark, icon set and PWA
 icons under `public/assets/logo/`. Those were removed when the project was

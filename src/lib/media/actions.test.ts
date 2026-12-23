@@ -102,6 +102,10 @@ describe("uploadImageAction boundary", () => {
     const result = await uploadImageAction(form(jpegBytes()), "cover");
 
     expect(result).toMatchObject({ ok: false, demo: true });
+    if (!result.ok) {
+      expect(result.error).not.toMatch(/catalogue/i);
+      expect(result.error).toMatch(/uploads are unavailable|photo is required/i);
+    }
     expect(mocks.currentUserId).not.toHaveBeenCalled();
     expect(mocks.upload).not.toHaveBeenCalled();
   });

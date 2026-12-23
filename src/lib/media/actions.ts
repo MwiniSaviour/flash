@@ -32,7 +32,7 @@ export async function uploadImageAction(
       ok: false,
       error: promo
         ? "Cloudinary is not connected. Publish a text-led banner instead."
-        : "Cloudinary is not connected. Choose one of the catalogue photos.",
+        : "Photo uploads are unavailable right now. A photo is required to save; try again once uploads are connected.",
       demo: true,
     };
   }

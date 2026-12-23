@@ -6,6 +6,7 @@
  * its approved businesses, so no event or kitchen is an orphan row.
  */
 
+import { UNCONFIGURED_SETTLEMENT } from "@/lib/flash/settlement";
 import type { Business, FlashUser } from "@/lib/flash/types";
 
 export const PRIMARY_SELLER_ID = "usr-saviour-mwini";
@@ -34,6 +35,7 @@ export const secondSellerBusinesses: Business[] = [
     status: "approved",
     createdAt: "2026-09-02T09:00:00.000Z",
     decidedAt: "2026-09-04T10:12:00.000Z",
+    settlement: UNCONFIGURED_SETTLEMENT,
   },
   {
     id: "biz-nana-live",
@@ -47,6 +49,7 @@ export const secondSellerBusinesses: Business[] = [
     status: "approved",
     createdAt: "2026-08-19T14:30:00.000Z",
     decidedAt: "2026-08-21T08:05:00.000Z",
+    settlement: UNCONFIGURED_SETTLEMENT,
   },
 ];
 

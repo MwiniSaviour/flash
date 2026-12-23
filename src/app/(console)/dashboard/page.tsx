@@ -1,12 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { ConsoleShell } from "@/components/dashboard/ConsoleShell";
 import { ConsoleTopbar } from "@/components/dashboard/ConsoleTopbar";
 import { Icon } from "@/components/flash/Icon";
 import { EmptyState } from "@/components/flash/ui";
-import { consoleHref, isConsoleBusiness } from "@/lib/flash/console";
-import { listBusinesses, listMyEvents, listMyKitchens } from "@/lib/flash/repository";
+import {
+  CONSOLE_HUB_HREF,
+  CONSOLE_PRODUCTS_HREF,
+  consoleEntryHref,
+  consoleHref,
+  isConsoleBusiness,
+} from "@/lib/flash/console";
+import { readConsoleBusinesses } from "@/lib/flash/console-access";
+import { listMyEvents, listMyKitchens } from "@/lib/flash/repository";
 
 export const metadata: Metadata = {
   title: "Your business",
@@ -33,24 +41,33 @@ const STATUS_LABEL = {
  * approved business still gets a console to finish setting up.
  */
 export default async function DashboardPage() {
-  const [businesses, kitchens, events] = await Promise.all([
-    listBusinesses(),
-    listMyKitchens(),
-    listMyEvents(),
-  ]);
+  const businesses = await readConsoleBusinesses();
+  const entry = consoleEntryHref(businesses);
+  if (entry !== CONSOLE_HUB_HREF) redirect(entry);
+
+  const [kitchens, events] = await Promise.all([listMyKitchens(), listMyEvents()]);
 
   const pending = businesses.filter((business) => business.status === "pending");
   const consoles = businesses.filter(isConsoleBusiness);
 
   return (
     <ConsoleShell>
-      <ConsoleTopbar name="Your business" />
+      <ConsoleTopbar name="Your business" businesses={businesses} />
       <div className="pb-8">
-        <header>
-          <p className="text-[12.5px] font-medium text-muted">Your business</p>
-          <h1 className="mt-0.5 text-[27px] font-bold leading-[1.1] tracking-[-0.03em] text-ink">
-            {businesses.length ? "What you run" : "Run something on ScalDive"}
-          </h1>
+        <header className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[12.5px] font-medium text-muted">Your business</p>
+            <h1 className="mt-0.5 text-[27px] font-bold leading-[1.1] tracking-[-0.03em] text-ink">
+              {businesses.length ? "What you run" : "Run something on ScalDive"}
+            </h1>
+          </div>
+          <Link
+            href={CONSOLE_PRODUCTS_HREF}
+            className="mt-0.5 inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-[12.5px] font-bold text-ink transition hover:border-line-strong"
+          >
+            <Icon name="store" size={15} className="text-icon-idle" />
+            My products
+          </Link>
         </header>
 
         {pending.length ? (

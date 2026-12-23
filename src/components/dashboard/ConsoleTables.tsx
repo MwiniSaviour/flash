@@ -21,7 +21,6 @@ import {
   updateMenuItem,
   updateTicketTier,
 } from "@/lib/flash/business-actions";
-import { COVER_IMAGES, EVENT_COVERS } from "@/lib/flash/covers";
 import {
   activeDiscountPercent,
   discountLabel,
@@ -31,6 +30,7 @@ import {
 } from "@/lib/flash/pricing";
 import type { ConsoleCustomer } from "@/lib/flash/repository";
 import type { Event, MenuItem, Order, Ticket, TicketTier } from "@/lib/flash/types";
+import { sellerFormImage } from "@/lib/media/seller-images";
 import { cn } from "@/lib/utils";
 
 import { DataTable, DetailGrid, TableButton, type TableRow } from "./DataTable";
@@ -107,17 +107,12 @@ const DISH_FIELDS: DrawerField[] = [
   { type: "number", name: "discountPercent", label: "Discount (%)", min: 0, max: 100 },
   { type: "date", name: "discountStartsAt", label: "Discount starts" },
   { type: "date", name: "discountEndsAt", label: "Discount expires" },
-  {
-    type: "image",
-    name: "imageSrc",
-    label: "Photograph",
-    sources: COVER_IMAGES,
-    uploadKind: "dish",
-  },
+  { type: "image", name: "imageSrc", label: "Photograph", uploadKind: "dish" },
   { type: "text", name: "imageAlt", label: "Photo description" },
 ];
 
-function dishInitial(item?: MenuItem): DrawerValues {
+function dishInitial(item: MenuItem | undefined, userId: string): DrawerValues {
+  const photo = sellerFormImage(item?.image.src, userId);
   return {
     name: item?.name ?? "",
     description: item?.description ?? "",
@@ -126,8 +121,8 @@ function dishInitial(item?: MenuItem): DrawerValues {
     discountPercent: item?.discountPercent ?? 0,
     discountStartsAt: item?.discountStartsAt ?? "",
     discountEndsAt: item?.discountEndsAt ?? "",
-    imageSrc: item?.image.src ?? COVER_IMAGES[0].src,
-    imageAlt: item?.image.alt ?? "",
+    imageSrc: photo,
+    imageAlt: photo ? (item?.image.alt ?? "") : "",
   };
 }
 
@@ -156,11 +151,13 @@ function DiscountCell({ item, today }: { item: MenuItem | TicketTier; today: str
 
 /** Dishes: every field editable, with create and delete. */
 export function DishesTable({
+  userId,
   businessId,
   restaurantId,
   items,
   today,
 }: {
+  userId: string;
   businessId: string;
   restaurantId: string;
   items: MenuItem[];
@@ -270,9 +267,10 @@ export function DishesTable({
 
       {editing ? (
         <RecordDrawer
+          userId={userId}
           title={editing === "new" ? "Add a dish" : "Edit dish"}
           fields={DISH_FIELDS}
-          initial={dishInitial(editing === "new" ? undefined : editing)}
+          initial={dishInitial(editing === "new" ? undefined : editing, userId)}
           onClose={() => setEditing(null)}
           onSave={async (values) => {
             const base = {
@@ -457,13 +455,7 @@ const EVENT_FIELDS: DrawerField[] = [
   { type: "date", name: "date", label: "Date" },
   { type: "text", name: "startTime", label: "Starts (HH:MM)" },
   { type: "text", name: "endTime", label: "Ends (HH:MM)" },
-  {
-    type: "image",
-    name: "imageSrc",
-    label: "Poster",
-    sources: EVENT_COVERS,
-    uploadKind: "poster",
-  },
+  { type: "image", name: "imageSrc", label: "Poster", uploadKind: "poster" },
   { type: "text", name: "imageAlt", label: "Photo description" },
 ];
 
@@ -479,10 +471,12 @@ const NEW_EVENT_FIELDS: DrawerField[] = [
 
 /** Events: create, edit the public details, or close one without losing tickets. */
 export function EventsTable({
+  userId,
   businessId,
   events,
   today,
 }: {
+  userId: string;
   businessId: string;
   events: Event[];
   today: string;
@@ -492,6 +486,7 @@ export function EventsTable({
   const [editing, setEditing] = useState<Event | null>(null);
   const [closing, setClosing] = useState<Event | null>(null);
   const { run, pending } = useTableAction();
+  const editingPhoto = editing ? sellerFormImage(editing.image.src, userId) : "";
 
   const rows: TableRow[] = events.map((event) => {
     const status = event.live ? "Live" : event.date >= today ? "Scheduled" : "Closed";
@@ -566,6 +561,7 @@ export function EventsTable({
 
       {creating ? (
         <RecordDrawer
+          userId={userId}
           title="Post an event"
           fields={NEW_EVENT_FIELDS}
           initial={{
@@ -575,8 +571,8 @@ export function EventsTable({
             date: "",
             startTime: "18:00",
             endTime: "22:00",
-            imageSrc: EVENT_COVERS[0].src,
-            imageAlt: EVENT_COVERS[0].alt,
+            imageSrc: "",
+            imageAlt: "",
             tierName: "General Admission",
             price: 0,
             capacity: 100,
@@ -611,6 +607,7 @@ export function EventsTable({
 
       {editing ? (
         <RecordDrawer
+          userId={userId}
           title="Edit event"
           fields={EVENT_FIELDS}
           initial={{
@@ -620,8 +617,8 @@ export function EventsTable({
             date: editing.date,
             startTime: editing.startTime,
             endTime: editing.endTime,
-            imageSrc: editing.image.src,
-            imageAlt: editing.image.alt,
+            imageSrc: editingPhoto,
+            imageAlt: editingPhoto ? editing.image.alt : "",
           }}
           onClose={() => setEditing(null)}
           onSave={(values) =>

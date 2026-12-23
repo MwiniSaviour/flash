@@ -12,10 +12,7 @@ import {
   consoleHref,
   type ConsoleKind,
 } from "@/lib/flash/console";
-import type { Business } from "@/lib/flash/types";
 import { cn } from "@/lib/utils";
-
-import { BusinessSwitcher } from "./BusinessSwitcher";
 
 const ROW =
   "flex w-full items-center gap-3 rounded-[13px] px-2.5 py-2.5 text-left transition-colors hover:bg-surface-2/60 active:bg-surface-2";
@@ -55,13 +52,9 @@ function RowBody({
 export function ConsoleMobileNav({
   kind,
   businessId,
-  businesses,
-  currentId,
 }: {
   kind: ConsoleKind;
   businessId: string;
-  businesses: Business[];
-  currentId: string;
 }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
@@ -87,66 +80,22 @@ export function ConsoleMobileNav({
 
       {open ? (
         <Sheet title={CONSOLE_LABEL[kind]} onClose={close}>
-          <nav aria-label="Console sections" className="pb-2">
-            <div className="space-y-0.5">
+          <nav aria-label="Console sections" className="space-y-0.5 pb-2">
+            {CONSOLE_SECTIONS[kind].map((section) => (
               <Link
-                href="/dashboard"
+                key={section.path}
+                href={consoleHref(kind, businessId, section.path)}
                 onClick={close}
-                aria-current={pathname === "/dashboard" ? "page" : undefined}
-                className={ROW}
-              >
-                <RowBody icon="dashboard" label="Business hub" active={pathname === "/dashboard"} />
-              </Link>
-              <Link
-                href="/dashboard/products"
-                onClick={close}
-                aria-current={pathname === "/dashboard/products" ? "page" : undefined}
+                aria-current={isActive(section.path) ? "page" : undefined}
                 className={ROW}
               >
                 <RowBody
-                  icon="store"
-                  label="My products"
-                  active={pathname === "/dashboard/products"}
+                  icon={section.icon}
+                  label={section.label}
+                  active={isActive(section.path)}
                 />
               </Link>
-              <Link
-                href="/dashboard/notifications"
-                onClick={close}
-                aria-current={pathname === "/dashboard/notifications" ? "page" : undefined}
-                className={ROW}
-              >
-                <RowBody
-                  icon="bell"
-                  label="Notifications"
-                  active={pathname === "/dashboard/notifications"}
-                />
-              </Link>
-            </div>
-
-            <div className="mt-3 space-y-0.5 border-t border-line/80 pt-3">
-              {CONSOLE_SECTIONS[kind].map((section) => (
-                <Link
-                  key={section.path}
-                  href={consoleHref(kind, businessId, section.path)}
-                  onClick={close}
-                  aria-current={isActive(section.path) ? "page" : undefined}
-                  className={ROW}
-                >
-                  <RowBody
-                    icon={section.icon}
-                    label={section.label}
-                    active={isActive(section.path)}
-                  />
-                </Link>
-              ))}
-            </div>
-
-            <BusinessSwitcher
-              businesses={businesses}
-              currentId={currentId}
-              onNavigate={close}
-              className="mt-3 border-t border-line/80 pt-3"
-            />
+            ))}
           </nav>
         </Sheet>
       ) : null}

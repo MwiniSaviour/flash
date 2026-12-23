@@ -1,6 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { orderToDelivery, parcelToDelivery, rideToDelivery } from "./delivery";
+vi.mock("@/lib/env", () => ({
+  getEnv: () => ({
+    cloudinaryCloudName: "flash-test",
+    cloudinaryFolder: "flash",
+  }),
+  hasDatabaseAdminEnv: () => false,
+}));
+
+import { SELLER_IMAGE_PLACEHOLDER_SRC } from "@/lib/media/seller-images";
+
+import { orderToDelivery, orderToPastDelivery, parcelToDelivery, rideToDelivery } from "./delivery";
 import type {
   DriverRow,
   OrderWithLinesRow,
@@ -202,5 +212,27 @@ describe("delivery mappers hide progress until a rider is assigned", () => {
     expect(mapped.statusLabel).toBe("Awaiting confirmation");
     expect(mapped.progress).toBe(0);
     expect(mapped.eta).toBe("");
+  });
+});
+
+describe("delivery mappers hide legacy seller imagery", () => {
+  it("replaces a legacy restaurant image in live and past deliveries with the neutral placeholder", () => {
+    const live = orderToDelivery(order());
+    const past = orderToPastDelivery(order());
+
+    expect(live.image.src).toBe(SELLER_IMAGE_PLACEHOLDER_SRC);
+    expect(live.image.alt).toMatch(/kitchen|restaurant/i);
+    expect(past.image.src).toBe(SELLER_IMAGE_PLACEHOLDER_SRC);
+  });
+
+  it("keeps an owned seller upload in live and past deliveries", () => {
+    const upload = "https://res.cloudinary.com/flash-test/image/upload/flash/user-1/cover/kitchen.webp";
+    const mappedOrder = order({ restaurants: { ...restaurant, image_src: upload } });
+
+    expect(orderToDelivery(mappedOrder).image).toEqual({
+      src: upload,
+      alt: restaurant.image_alt,
+    });
+    expect(orderToPastDelivery(mappedOrder).image.src).toBe(upload);
   });
 });

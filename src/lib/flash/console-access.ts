@@ -5,6 +5,7 @@ import { getEnv } from "@/lib/env";
 
 import { listBusinesses } from "./repository";
 import { canManageBusiness } from "./roles";
+import type { Business } from "./types";
 
 /**
  * Whether the signed-in account may open any business console screen.
@@ -21,5 +22,26 @@ export async function canOpenBusinessConsole(): Promise<boolean> {
   if (!userId) return false;
   if (canManageBusiness(role)) return true;
 
-  return (await listBusinesses()).length > 0;
+  try {
+    return (await listBusinesses()).length > 0;
+  } catch (error) {
+    console.error("[console] business read failed; keeping access closed", error);
+    return false;
+  }
+}
+
+/**
+ * Read the businesses that decide a console route's entry target.
+ *
+ * A failed read must not render a hub or products page as though the account
+ * had no consoles; returning an empty list sends the visitor through the
+ * zero-business target instead.
+ */
+export async function readConsoleBusinesses(): Promise<Business[]> {
+  try {
+    return await listBusinesses();
+  } catch (error) {
+    console.error("[console] business read failed; using the apply target", error);
+    return [];
+  }
 }

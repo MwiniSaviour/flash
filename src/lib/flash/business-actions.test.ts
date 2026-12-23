@@ -7,10 +7,22 @@ const state = vi.hoisted(() => ({
   sellerError: null as Error | null,
   roleGrants: [] as string[],
   roleError: null as Error | null,
+  gateCalls: [] as string[],
+  missingBusiness: false,
+  recipientInputs: [] as unknown[],
+  recipientResult: null as { ok: true; recipientCode: string } | { ok: false; message?: string } | null,
+  updateWrites: [] as { table: string; payload: Record<string, unknown> }[],
+  updateError: null as Error | null,
 }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("@/lib/env", () => ({
+  getEnv: () => ({
+    cloudinaryCloudName: "flash-test",
+    cloudinaryFolder: "flash",
+  }),
+}));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => state.client }));
 vi.mock("@/lib/auth/server", () => ({
   currentUserId: async () => "user-1",
@@ -21,11 +33,11 @@ vi.mock("@/lib/auth/server", () => ({
   },
 }));
 vi.mock("./repository", () => ({
-  getOwnedBusiness: async (id: string, kind: string) => ({
-    id,
-    kind,
-    status: "approved",
-  }),
+  getOwnedBusiness: async (id: string, kind: string) => {
+    state.gateCalls.push(kind);
+    if (state.missingBusiness) return null;
+    return { id, kind, status: "approved", name: "Ama's Kitchen" };
+  },
   getApprovedBusiness: async (kind: string) => ({ id: "biz-1", kind, status: "approved" }),
 }));
 vi.mock("./profile", () => ({
@@ -38,16 +50,25 @@ vi.mock("./sellers", () => ({
     if (state.sellerError) throw state.sellerError;
   },
 }));
-vi.mock("@/lib/media/cloudinary", () => ({ destroyImage: async () => {} }));
+vi.mock("@/lib/media/cloudinary", () => ({
+  destroyImage: async () => {},
+  commitImageWrite: async ({ write }: { write: () => Promise<unknown> }) => write(),
+}));
 vi.mock("@/lib/payments/paystack", () => ({
   listPaystackBanks: async () => ({ banks: [], momo: [] }),
-  createTransferRecipient: async () => ({ ok: true, recipientCode: "REC-1" }),
+  createTransferRecipient: async (input: unknown) => {
+    state.recipientInputs.push(input);
+    return state.recipientResult ?? { ok: true, recipientCode: "REC-1" };
+  },
 }));
 vi.mock("@/lib/payments/service", () => ({
   startCommissionCheckout: async () => ({ ok: true, checkoutUrl: null }),
 }));
 
 import * as actions from "./business-actions";
+
+const DISH = "https://res.cloudinary.com/flash-test/image/upload/flash/user-1/dish/dish.webp";
+const POSTER = "https://res.cloudinary.com/flash-test/image/upload/flash/user-1/poster/poster.webp";
 
 const writes: [string, () => Promise<unknown>][] = [
   [
@@ -72,6 +93,7 @@ const writes: [string, () => Promise<unknown>][] = [
         name: "Dish",
         description: "",
         price: 10,
+        imageSrc: DISH,
       }),
   ],
   ["setMenuItemPrice", () => actions.setMenuItemPrice({ menuItemId: "mi-1", price: 10 })],
@@ -93,6 +115,7 @@ const writes: [string, () => Promise<unknown>][] = [
         tierName: "General Admission",
         price: 10,
         capacity: 100,
+        imageSrc: POSTER,
       }),
   ],
   ["setTierPrice", () => actions.setTierPrice({ tierId: "tier-1", price: 10 })],
@@ -110,6 +133,7 @@ const writes: [string, () => Promise<unknown>][] = [
         description: "",
         tags: "",
         price: 10,
+        imageSrc: DISH,
       }),
   ],
   [
@@ -159,6 +183,7 @@ const writes: [string, () => Promise<unknown>][] = [
     "saveSettlementDetails",
     () =>
       actions.saveSettlementDetails({
+        kind: "restaurant",
         businessId: "biz-1",
         bankCode: "ACC",
         accountNumber: "0123456789",
@@ -269,6 +294,8 @@ describe("applyForBusiness", () => {
     const kitchen = inserted.find((row) => row.table === "restaurants")?.payload;
     expect(kitchen?.owner_user_id).toBe("user-1");
     expect(kitchen?.seller_user_id).toBe("user-1");
+    expect(kitchen?.image_src).toBe("");
+    expect(kitchen?.image_alt).toBe("");
 
     const mirroredProfile = inserted.find((row) => row.table === "profiles")?.payload;
     expect(mirroredProfile?.role).toBe("business");
@@ -302,3 +329,320 @@ describe("applyForBusiness", () => {
     expect(inserted).toEqual([]);
   });
 });
+
+describe("saveSettlementDetails", () => {
+  const input = {
+    kind: "events" as const,
+    businessId: "biz-1",
+    bankCode: " MTN ",
+    accountNumber: "024 123 4567",
+    type: "mobile_money" as const,
+    accountName: "Ama Mensah",
+  };
+
+  beforeEach(() => {
+    state.client = null;
+    state.gateCalls = [];
+    state.missingBusiness = false;
+    state.recipientInputs = [];
+    state.recipientResult = null;
+    state.updateWrites = [];
+    state.updateError = null;
+  });
+
+  it("checks only the caller's console kind and returns only a masked summary", async () => {
+    state.client = fakeSettlementClient();
+
+    const result = await actions.saveSettlementDetails(input);
+
+    expect(state.gateCalls).toEqual(["events"]);
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        settlement: {
+          configured: true,
+          verified: true,
+          type: "mobile_money",
+          bankCode: "MTN",
+          accountLast4: "4567",
+        },
+      },
+    });
+    expect(JSON.stringify(result)).not.toContain("0241234567");
+    expect(JSON.stringify(result)).not.toContain("REC-1");
+    expect(state.recipientInputs).toEqual([
+      {
+        type: "mobile_money",
+        name: "Ama Mensah",
+        accountNumber: "0241234567",
+        bankCode: "MTN",
+      },
+    ]);
+    expect(state.updateWrites).toEqual([
+      {
+        table: "businesses",
+        payload: {
+          settlement_bank: "MTN",
+          settlement_account: "4567",
+          settlement_type: "mobile_money",
+          transfer_recipient_code: "REC-1",
+          settlement_verified: true,
+        },
+      },
+    ]);
+  });
+
+  it("rejects a business outside the requested console without falling back", async () => {
+    state.client = fakeSettlementClient();
+    state.missingBusiness = true;
+
+    const result = await actions.saveSettlementDetails(input);
+
+    expect(result).toEqual({ ok: false, error: "That business is not yours to manage." });
+    expect(state.gateCalls).toEqual(["events"]);
+    expect(state.recipientInputs).toEqual([]);
+    expect(state.updateWrites).toEqual([]);
+  });
+
+  it("rejects a bad account before calling the payment provider", async () => {
+    state.client = fakeSettlementClient();
+
+    const result = await actions.saveSettlementDetails({ ...input, accountNumber: "12345" });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Choose a provider and enter a valid account number.",
+    });
+    expect(state.recipientInputs).toEqual([]);
+    expect(state.updateWrites).toEqual([]);
+  });
+
+  it("rejects an unsupported account type before calling the payment provider", async () => {
+    state.client = fakeSettlementClient();
+
+    const result = await actions.saveSettlementDetails({
+      ...input,
+      type: "card" as never,
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Choose Mobile Money or a bank account.",
+    });
+    expect(state.recipientInputs).toEqual([]);
+    expect(state.updateWrites).toEqual([]);
+  });
+
+  it("returns the provider error and writes nothing when recipient creation fails", async () => {
+    state.client = fakeSettlementClient();
+    state.recipientResult = { ok: false, message: "Account name does not match." };
+
+    const result = await actions.saveSettlementDetails(input);
+
+    expect(result).toEqual({ ok: false, error: "Account name does not match." });
+    expect(state.updateWrites).toEqual([]);
+  });
+
+  it("returns a save error without claiming the settlement is configured", async () => {
+    state.client = fakeSettlementClient();
+    state.updateError = new Error("write failed");
+
+    const result = await actions.saveSettlementDetails(input);
+
+    expect(result).toEqual({
+      ok: false,
+      error: "We could not save those payment details.",
+    });
+  });
+});
+
+describe("seller image rules on catalog writes", () => {
+  beforeEach(() => {
+    state.client = null;
+    state.writes = [];
+  });
+
+  it("requires an owned upload when publishing a dish", async () => {
+    const result = await actions.publishMenuItem({
+      restaurantId: "rst-1",
+      businessId: "biz-1",
+      name: "Dish",
+      description: "",
+      price: 10,
+    });
+
+    expect(result).toEqual({ ok: false, error: "Upload a photo before saving." });
+  });
+
+  it("rejects a catalogue default when publishing a dish", async () => {
+    const result = await actions.publishMenuItem({
+      restaurantId: "rst-1",
+      businessId: "biz-1",
+      name: "Dish",
+      description: "",
+      price: 10,
+      imageSrc: "/assets/images/dish-fried-rice.jpg",
+    });
+
+    expect(result).toEqual({ ok: false, error: "Upload a photo before saving." });
+  });
+
+  it("requires an owned upload when adding a dish", async () => {
+    const result = await actions.createMenuItem({
+      businessId: "biz-1",
+      restaurantId: "rst-1",
+      name: "Dish",
+      description: "",
+      tags: "",
+      price: 10,
+    });
+
+    expect(result).toEqual({ ok: false, error: "Upload a photo before saving." });
+  });
+
+  it("requires an owned upload when publishing an event", async () => {
+    const result = await actions.publishEvent({
+      businessId: "biz-1",
+      title: "Show",
+      venue: "Venue",
+      neighbourhood: "",
+      date: "2026-12-01",
+      startTime: "19:00",
+      endTime: "22:00",
+      tierName: "General Admission",
+      price: 10,
+      capacity: 100,
+      imageSrc: "/assets/images/event-jazz.jpg",
+    });
+
+    expect(result).toEqual({ ok: false, error: "Upload a photo before saving." });
+  });
+
+  it("blocks editing a dish that still carries a legacy stock image", async () => {
+    const { client, updates } = fakeEditClient({
+      image_src: "/assets/images/dish-fried-rice.jpg",
+      image_alt: "Fried rice",
+      restaurants: {
+        seller_user_id: "user-1",
+        owner_user_id: "user-1",
+        business_id: "biz-1",
+        slug: "ama-kitchen",
+      },
+    });
+    state.client = client;
+
+    const result = await actions.updateMenuItem({
+      businessId: "biz-1",
+      menuItemId: "mi-1",
+      name: "Dish",
+      description: "",
+      tags: "",
+      price: 10,
+    });
+
+    expect(result).toEqual({ ok: false, error: "Upload a photo before saving." });
+    expect(updates).toEqual([]);
+  });
+
+  it("lets a dish edit retain its owned upload", async () => {
+    const { client, updates } = fakeEditClient({
+      image_src: DISH,
+      image_alt: "Jollof",
+      restaurants: {
+        seller_user_id: "user-1",
+        owner_user_id: "user-1",
+        business_id: "biz-1",
+        slug: "ama-kitchen",
+      },
+    });
+    state.client = client;
+
+    const result = await actions.updateMenuItem({
+      businessId: "biz-1",
+      menuItemId: "mi-1",
+      name: "Dish",
+      description: "",
+      tags: "",
+      price: 10,
+    });
+
+    expect(result).toEqual({ ok: true, data: { id: "mi-1" } });
+    expect(updates.find((u) => u.table === "menu_items")?.payload.image_src).toBe(DISH);
+  });
+
+  it("blocks editing an event that still carries a legacy stock poster", async () => {
+    const { client, updates } = fakeEditClient({
+      image_src: "/assets/images/event-jazz.jpg",
+      image_alt: "Jazz",
+      seller_user_id: "user-1",
+      owner_user_id: "user-1",
+      business_id: "biz-1",
+      slug: "jazz-night",
+    });
+    state.client = client;
+
+    const result = await actions.updateEvent({
+      businessId: "biz-1",
+      eventId: "evt-1",
+      title: "Show",
+      venue: "Venue",
+      neighbourhood: "",
+      date: "2026-12-01",
+      startTime: "19:00",
+      endTime: "22:00",
+    });
+
+    expect(result).toEqual({ ok: false, error: "Upload a photo before saving." });
+    expect(updates).toEqual([]);
+  });
+});
+
+function fakeSettlementClient() {
+  return {
+    from: (table: string) => ({
+      update: (payload: Record<string, unknown>) => ({
+        eq: async () => {
+          state.updateWrites.push({ table, payload });
+          return { error: state.updateError };
+        },
+      }),
+    }),
+  };
+}
+
+function fakeEditClient(row: Record<string, unknown>) {
+  const updates: { table: string; payload: Record<string, unknown> }[] = [];
+  const client = {
+    from: (table: string) => ({
+      select: () => {
+        const chain = {
+          eq: () => chain,
+          in: () => chain,
+          maybeSingle: async () => ({
+            data: table === "menu_items" || table === "events" ? { id: `${table}-1`, ...row } : null,
+            error: null,
+          }),
+        };
+        return chain;
+      },
+      update: (payload: Record<string, unknown>) => {
+        let recorded = false;
+        const chain = {
+          eq: () => {
+            if (!recorded) {
+              updates.push({ table, payload });
+              recorded = true;
+            }
+            return chain;
+          },
+          then: (
+            resolve: (value: { error: null }) => unknown,
+            reject: (reason: unknown) => unknown,
+          ) => Promise.resolve({ error: null }).then(resolve, reject),
+        };
+        return chain;
+      },
+    }),
+  };
+  return { client, updates };
+}

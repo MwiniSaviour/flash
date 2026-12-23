@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { Icon, type IconName } from "@/components/flash/Icon";
+import { Icon } from "@/components/flash/Icon";
 import {
   CONSOLE_PRIMARY_PATHS,
   CONSOLE_SECTIONS,
@@ -15,12 +15,6 @@ import { cn } from "@/lib/utils";
 const NAV_CLASS =
   "no-print fixed inset-x-0 bottom-0 z-30 border-t border-line/80 bg-paper/95 pb-[max(env(safe-area-inset-bottom),0px)] backdrop-blur-xl lg:hidden";
 
-const HUB_TABS: { href: string; label: string; icon: IconName; exact?: boolean }[] = [
-  { href: "/dashboard", label: "Business", icon: "dashboard", exact: true },
-  { href: "/dashboard/products", label: "Products", icon: "store" },
-  { href: "/dashboard/notifications", label: "Alerts", icon: "bell" },
-];
-
 export function ConsoleBottomNav({
   kind,
   businessId,
@@ -30,42 +24,7 @@ export function ConsoleBottomNav({
 }) {
   const pathname = usePathname();
 
-  if (!kind || !businessId) {
-    return (
-      <nav aria-label="Business sections" className={NAV_CLASS}>
-        <ul className="mx-auto grid h-[68px] max-w-[420px] grid-cols-3 items-stretch px-1.5 py-1.5">
-          {HUB_TABS.map((tab) => {
-            const active = tab.exact
-              ? pathname === tab.href
-              : pathname === tab.href || pathname.startsWith(`${tab.href}/`);
-
-            return (
-              <li key={tab.href}>
-                <Link
-                  href={tab.href}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "flex h-full flex-col items-center justify-center gap-1 rounded-[12px] px-1 text-center transition active:scale-[0.97]",
-                    active ? "text-brand" : "text-muted hover:text-ink",
-                  )}
-                >
-                  <Icon name={tab.icon} size={20} filled={active} className="shrink-0" />
-                  <span
-                    className={cn(
-                      "whitespace-nowrap text-[10.5px] leading-none tracking-[0.01em]",
-                      active ? "font-semibold text-brand" : "font-medium text-muted",
-                    )}
-                  >
-                    {tab.label}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
-    );
-  }
+  if (!kind || !businessId) return null;
 
   const base = consoleHref(kind, businessId);
   const tabPaths = new Set(CONSOLE_PRIMARY_PATHS[kind]);

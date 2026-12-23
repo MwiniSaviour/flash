@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" role="img" aria-label="Neutral placeholder">
+  <rect width="1200" height="900" fill="#f1eee7"/>
+  <circle cx="600" cy="450" r="196" fill="#e8e4dc"/>
+  <path d="M470 486h260a18 18 0 0 0 18-18v-10c0-72-55-132-128-141v-35h56a12 12 0 0 0 0-24H524a12 12 0 0 0 0 24h56v35c-73 9-128 69-128 141v10a18 18 0 0 0 18 18Zm-24 48h308a12 12 0 0 1 0 24H446a12 12 0 0 1 0-24Z" fill="#8d867d"/>
+  <circle cx="600" cy="281" r="13" fill="#d3cec3"/>
+</svg>

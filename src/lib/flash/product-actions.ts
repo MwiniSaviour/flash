@@ -3,6 +3,12 @@
 import { revalidatePath } from "next/cache";
 
 import { currentRole, currentUserId } from "@/lib/auth/server";
+import {
+  isOwnedSellerImage,
+  requireOwnedSellerImage,
+  sellerImageAlt,
+  SELLER_IMAGE_REQUIRED_ERROR,
+} from "@/lib/media/seller-images";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { canOpenBusinessConsole } from "./console-access";
@@ -12,8 +18,8 @@ import { assertSellerOwns } from "./ownership";
  * Seller-owned product writes.
  *
  * A seller creates, edits and archives only rows whose `owner_user_id` is
- * their Clerk id. Admins may manage any row. Prices and image URLs are stored
- * as given by the console form; the storefront always re-reads them.
+ * their Clerk id. Admins may manage any row. Image fields accept only owned
+ * console uploads; an existing owned image may be retained while editing.
  */
 
 export type ProductKind = "event" | "restaurant";
@@ -84,11 +90,14 @@ export async function saveProduct(
   const role = await currentRole();
   const table = TABLE[kind];
   const id = values.id ? String(values.id) : "";
+  const context = kind === "event" ? "event" : "restaurant";
+  const chosen = String(values.image_src ?? "").trim();
+  let image: { src: string; alt: string };
 
   if (id) {
     const { data: existing, error: readError } = await client
       .from(table)
-      .select("owner_user_id")
+      .select("owner_user_id, image_src, image_alt")
       .eq("id", id)
       .maybeSingle();
     if (readError) return { ok: false, error: "That product could not be loaded." };
@@ -103,7 +112,26 @@ export async function saveProduct(
       return { ok: false, error: "Not your product." };
     }
 
-    const patch = kind === "event" ? eventPatch(values) : restaurantPatch(values);
+    if (chosen) {
+      const checked = requireOwnedSellerImage(chosen, userId);
+      if (!checked.ok) return checked;
+      image = { src: checked.src, alt: sellerImageAlt(String(values.image_alt ?? ""), context) };
+    } else {
+      const owner = typeof existing.owner_user_id === "string" ? existing.owner_user_id : "";
+      const existingSrc = typeof existing.image_src === "string" ? existing.image_src : "";
+      const mayRetain =
+        role === "admin" || owner === userId
+          ? isOwnedSellerImage(existingSrc, owner)
+          : false;
+      if (!mayRetain) return { ok: false, error: SELLER_IMAGE_REQUIRED_ERROR };
+      image = {
+        src: existingSrc,
+        alt: sellerImageAlt(String(values.image_alt ?? ""), context),
+      };
+    }
+
+    const next = { ...values, image_src: image.src, image_alt: image.alt };
+    const patch = kind === "event" ? eventPatch(next) : restaurantPatch(next);
     const { error } = await client.from(table).update(patch).eq("id", id);
     if (error) return { ok: false, error: error.message };
   } else {
@@ -111,12 +139,20 @@ export async function saveProduct(
       return { ok: false, error: "You need a business before adding products." };
     }
 
+    const checked = requireOwnedSellerImage(chosen, userId);
+    if (!checked.ok) return checked;
+    const next = {
+      ...values,
+      image_src: checked.src,
+      image_alt: sellerImageAlt(String(values.image_alt ?? ""), context),
+    };
+
     const now = new Date().toISOString();
     let createdId = "";
 
     if (kind === "event") {
       const base = {
-        ...eventPatch(values),
+        ...eventPatch(next),
         id: `evt-${crypto.randomUUID().slice(0, 8)}`,
         slug: String(values.slug ?? values.title ?? "event")
           .toLowerCase()
@@ -132,7 +168,7 @@ export async function saveProduct(
       createdId = data.id;
     } else {
       const base = {
-        ...restaurantPatch(values),
+        ...restaurantPatch(next),
         id: `rst-${crypto.randomUUID().slice(0, 8)}`,
         slug: String(values.slug ?? values.name ?? "kitchen")
           .toLowerCase()
@@ -154,6 +190,53 @@ export async function saveProduct(
     revalidatePath("/dashboard/products");
     return { ok: true, id: createdId };
   }
+
+  revalidatePath("/events");
+  revalidatePath("/food");
+  revalidatePath("/search");
+  revalidatePath("/dashboard/products");
+  return { ok: true, id };
+}
+
+export async function unlistEvent({
+  eventId,
+}: {
+  eventId: string;
+}): Promise<SaveProductResult> {
+  const client = createAdminClient();
+  if (!client) return { ok: false, error: "Database is not configured." };
+
+  const userId = await currentUserId();
+  if (!userId) return { ok: false, error: "Sign in to manage products." };
+
+  const id = eventId.trim();
+  if (!id) return { ok: false, error: "That product no longer exists." };
+
+  const { data: existing, error: readError } = await client
+    .from("events")
+    .select("owner_user_id")
+    .eq("id", id)
+    .maybeSingle();
+  if (readError) return { ok: false, error: "That event could not be loaded." };
+  if (!existing) return { ok: false, error: "That product no longer exists." };
+
+  const role = await currentRole();
+  try {
+    const effectiveRole = existing.owner_user_id === userId ? "business_owner" : role;
+    assertSellerOwns(existing.owner_user_id, userId, effectiveRole);
+  } catch {
+    return { ok: false, error: "Not your product." };
+  }
+
+  const { error } = await client
+    .from("events")
+    .update({
+      trending: false,
+      live: false,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id);
+  if (error) return { ok: false, error: error.message };
 
   revalidatePath("/events");
   revalidatePath("/food");

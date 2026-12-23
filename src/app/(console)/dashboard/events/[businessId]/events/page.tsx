@@ -26,7 +26,12 @@ export default async function EventsEventsPage({
     <>
       <h1 className="sr-only">Events</h1>
       <div className="mt-6">
-        <EventsTable businessId={business.id} events={events} today={today} />
+        <EventsTable
+          userId={business.userId}
+          businessId={business.id}
+          events={events}
+          today={today}
+        />
       </div>
     </>
   );

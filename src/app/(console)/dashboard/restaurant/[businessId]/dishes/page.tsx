@@ -36,6 +36,7 @@ export default async function RestaurantDishesPage({
       <h1 className="sr-only">Dishes</h1>
       <div className="mt-6">
         <DishesTable
+          userId={business.userId}
           businessId={business.id}
           restaurantId={kitchen.id}
           items={kitchen.menu}

@@ -1,10 +1,11 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { ConsoleHeader } from "@/components/dashboard/ConsoleHeader";
 import { ConsoleShell } from "@/components/dashboard/ConsoleShell";
 import { ConsoleTopbar } from "@/components/dashboard/ConsoleTopbar";
 import { SellerProducts } from "@/components/dashboard/SellerProducts";
-import { canOpenBusinessConsole } from "@/lib/flash/console-access";
+import { CONSOLE_PRODUCTS_HREF, ownedConsoleKinds, productsEntryHref } from "@/lib/flash/console";
+import { canOpenBusinessConsole, readConsoleBusinesses } from "@/lib/flash/console-access";
 import { listMyEvents, listMyKitchens } from "@/lib/flash/repository";
 
 export const dynamic = "force-dynamic";
@@ -17,15 +18,28 @@ export const metadata = {
 export default async function ProductsPage() {
   if (!(await canOpenBusinessConsole())) notFound();
 
-  const [events, restaurants] = await Promise.all([listMyEvents(), listMyKitchens()]);
+  const businesses = await readConsoleBusinesses();
+  const entry = productsEntryHref(businesses);
+  if (entry !== CONSOLE_PRODUCTS_HREF) redirect(entry);
+
+  const kinds = ownedConsoleKinds(businesses);
+  const [events, restaurants] = await Promise.all([
+    kinds.includes("events") ? listMyEvents() : [],
+    kinds.includes("restaurant") ? listMyKitchens() : [],
+  ]);
   return (
     <ConsoleShell>
-      <ConsoleTopbar name="Your business" />
+      <ConsoleTopbar name="Your business" businesses={businesses} />
       <ConsoleHeader
         title="My products"
         description="Create and manage the products you sell."
       />
-      <SellerProducts events={events} restaurants={restaurants} />
+      <SellerProducts
+        userId={businesses[0]?.userId ?? ""}
+        events={events}
+        restaurants={restaurants}
+        kinds={kinds}
+      />
     </ConsoleShell>
   );
 }

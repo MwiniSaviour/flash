@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
   userId: "user-1" as string | null,
   businesses: [] as { id: string }[],
   businessReads: 0,
+  failRead: false,
 }));
 
 vi.mock("server-only", () => ({}));
@@ -19,11 +20,12 @@ vi.mock("@/lib/auth/server", () => ({
 vi.mock("./repository", () => ({
   listBusinesses: async () => {
     state.businessReads += 1;
+    if (state.failRead) throw new Error("database unavailable");
     return state.businesses;
   },
 }));
 
-import { canOpenBusinessConsole } from "./console-access";
+import { canOpenBusinessConsole, readConsoleBusinesses } from "./console-access";
 
 beforeEach(() => {
   state.clerkEnabled = true;
@@ -31,6 +33,7 @@ beforeEach(() => {
   state.userId = "user-1";
   state.businesses = [];
   state.businessReads = 0;
+  state.failRead = false;
 });
 
 describe("canOpenBusinessConsole", () => {
@@ -64,10 +67,34 @@ describe("canOpenBusinessConsole", () => {
     expect(state.businessReads).toBe(1);
   });
 
+  it("keeps a plain customer out when the business read fails", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    state.failRead = true;
+
+    try {
+      await expect(canOpenBusinessConsole()).resolves.toBe(false);
+      expect(state.businessReads).toBe(1);
+      expect(error).toHaveBeenCalledOnce();
+    } finally {
+      error.mockRestore();
+    }
+  });
+
   it("lets an applicant whose business was created before the Clerk role refresh in", async () => {
     state.role = "customer";
     state.businesses = [{ id: "biz_1" }];
 
     await expect(canOpenBusinessConsole()).resolves.toBe(true);
+  });
+});
+
+describe("readConsoleBusinesses", () => {
+  it("returns an empty list when the business read fails so routes fail closed", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    state.failRead = true;
+
+    await expect(readConsoleBusinesses()).resolves.toEqual([]);
+    expect(error).toHaveBeenCalledOnce();
+    error.mockRestore();
   });
 });

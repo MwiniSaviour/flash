@@ -45,6 +45,11 @@ export interface BusinessRow {
   neighbourhood: string;
   about: string;
   status: string;
+  settlement_bank: string | null;
+  settlement_account: string | null;
+  settlement_type: string | null;
+  transfer_recipient_code: string | null;
+  settlement_verified: boolean | null;
   created_at: string;
   decided_at: string | null;
 }

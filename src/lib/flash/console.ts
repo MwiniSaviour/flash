@@ -51,6 +51,11 @@ export const CONSOLE_LABEL: Record<ConsoleKind, string> = {
   events: "Events console",
 };
 
+const CONSOLE_KINDS: ConsoleKind[] = ["restaurant", "events"];
+export const CONSOLE_APPLY_HREF = "/business/apply";
+export const CONSOLE_HUB_HREF = "/dashboard";
+export const CONSOLE_PRODUCTS_HREF = "/dashboard/products";
+
 /** A business that has a console at all. Drivers do not. */
 export function isConsoleBusiness(
   business: Business,
@@ -58,8 +63,60 @@ export function isConsoleBusiness(
   return business.kind === "restaurant" || business.kind === "events";
 }
 
+/** Every kitchen or events business; drivers are never console businesses. */
+export function consoleBusinesses(
+  businesses: Business[],
+): Array<Business & { kind: ConsoleKind }> {
+  return businesses.filter(isConsoleBusiness);
+}
+
 /** The URL of one console section. */
 export function consoleHref(kind: ConsoleKind, businessId: string, section = ""): string {
   const base = `/dashboard/${kind}/${businessId}`;
   return section ? `${base}/${section}` : base;
+}
+
+/**
+ * Where an account belongs after signing in or opening the dashboard.
+ *
+ * Zero console businesses apply, one opens its console directly, and two or
+ * more keep the hub with its switcher. Pending and declined businesses still
+ * count; drivers do not.
+ */
+export function consoleEntryHref(businesses: Business[]): string {
+  const consoles = consoleBusinesses(businesses);
+  if (consoles.length === 0) return CONSOLE_APPLY_HREF;
+  if (consoles.length === 1) return consoleHref(consoles[0].kind, consoles[0].id);
+  return CONSOLE_HUB_HREF;
+}
+
+/** Where the products page sends an account under the same count policy. */
+export function productsEntryHref(businesses: Business[]): string {
+  const consoles = consoleBusinesses(businesses);
+  if (consoles.length === 0) return CONSOLE_APPLY_HREF;
+  if (consoles.length === 1) return consoleHref(consoles[0].kind, consoles[0].id);
+  return CONSOLE_PRODUCTS_HREF;
+}
+
+/** The distinct product kinds an account owns, in canonical console order. */
+export function ownedConsoleKinds(businesses: Business[]): ConsoleKind[] {
+  const consoles = consoleBusinesses(businesses);
+  return CONSOLE_KINDS.filter((kind) => consoles.some((business) => business.kind === kind));
+}
+
+/** The notifications page's way back once an account has at least one console. */
+export function consoleBackTarget(
+  businesses: Business[],
+): { href: string; label: string } {
+  const consoles = consoleBusinesses(businesses);
+  if (consoles.length === 1) {
+    return {
+      href: consoleHref(consoles[0].kind, consoles[0].id),
+      label: "Back to your console",
+    };
+  }
+  if (consoles.length > 1) {
+    return { href: CONSOLE_HUB_HREF, label: "Back to business hub" };
+  }
+  return { href: CONSOLE_APPLY_HREF, label: "Apply to run a business" };
 }

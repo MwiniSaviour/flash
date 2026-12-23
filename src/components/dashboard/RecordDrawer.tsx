@@ -6,6 +6,7 @@ import { Icon } from "@/components/flash/Icon";
 import { PhotoUpload } from "@/components/flash/PhotoUpload";
 import { Sheet } from "@/components/flash/Sheet";
 import { useToast } from "@/components/flash/ToastProvider";
+import { sellerFormImage } from "@/lib/media/seller-images";
 import { deliveryUrl } from "@/lib/media/url";
 import { cn } from "@/lib/utils";
 
@@ -19,8 +20,7 @@ export type DrawerField =
       type: "image";
       name: string;
       label: string;
-      sources: { src: string; alt: string }[];
-      uploadKind: "dish" | "poster";
+      uploadKind: "cover" | "dish" | "poster";
     };
 
 export type DrawerValues = Record<string, string | number>;
@@ -32,17 +32,19 @@ const INPUT =
  * The edit/create drawer.
  *
  * One form shape for every product a console manages: text, amounts, tags,
- * scheduled dates and an image that can be picked from the catalogue or
- * uploaded. The owning table supplies the fields and the save action; the
- * drawer owns only the form state and the busy/error states.
+ * scheduled dates and a photo the seller uploads. The owning table supplies
+ * the fields and the save action; the drawer owns only the form state and the
+ * busy/error states.
  */
 export function RecordDrawer({
+  userId = "",
   title,
   fields,
   initial,
   onSave,
   onClose,
 }: {
+  userId?: string;
   title: string;
   fields: DrawerField[];
   initial: DrawerValues;
@@ -52,6 +54,11 @@ export function RecordDrawer({
   const [values, setValues] = useState<DrawerValues>(initial);
   const [busy, setBusy] = useState(false);
   const notify = useToast();
+  const missingPhoto = fields.some(
+    (field) =>
+      field.type === "image" &&
+      !sellerFormImage(String(values[field.name] ?? ""), userId),
+  );
 
   const set = (name: string, value: string | number) =>
     setValues((current) => ({ ...current, [name]: value }));
@@ -76,7 +83,7 @@ export function RecordDrawer({
           <button
             type="button"
             onClick={() => void save()}
-            disabled={busy}
+            disabled={busy || missingPhoto}
             className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[12px] bg-brand-solid text-[14px] font-bold text-white transition hover:bg-brand-solid-hover disabled:opacity-60"
           >
             <Icon name="check" size={15} />
@@ -95,43 +102,33 @@ export function RecordDrawer({
       <div className="space-y-3.5">
         {fields.map((field) => {
           if (field.type === "image") {
-            const src = String(values[field.name] ?? "");
+            const src = sellerFormImage(String(values[field.name] ?? ""), userId);
 
             return (
               <div key={field.name}>
                 <span className="mb-1.5 block text-[12px] font-semibold text-muted">
-                  {field.label}
+                  {field.label} <span className="text-brand-ink">(required)</span>
                 </span>
-                <div className="grid grid-cols-4 gap-2">
-                  {field.sources.map((source) => (
-                    <button
-                      key={source.src}
-                      type="button"
-                      onClick={() => set(field.name, source.src)}
-                      aria-label={source.alt}
-                      aria-pressed={src === source.src}
-                      className={cn(
-                        "relative h-16 overflow-hidden rounded-[10px] ring-2 transition",
-                        src === source.src ? "ring-brand" : "ring-transparent hover:ring-line-strong",
-                      )}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={deliveryUrl(source.src, 128)}
-                        alt={source.alt}
-                        className="h-full w-full object-cover"
-                      />
-                    </button>
-                  ))}
-                </div>
-                <div className="mt-3 border-t border-line/80 pt-3">
-                  <PhotoUpload
-                    kind={field.uploadKind}
-                    label="Or upload your own photo"
-                    value={src}
-                    onChange={(url) => set(field.name, url)}
-                  />
-                </div>
+                {src ? (
+                  <div className="mb-3 h-32 overflow-hidden rounded-[12px] border border-line bg-media">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={deliveryUrl(src, 480)}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                ) : (
+                  <p className="mb-3 rounded-[10px] bg-paper px-3 py-2 text-[12.5px] text-muted">
+                    Upload a photo to save this product.
+                  </p>
+                )}
+                <PhotoUpload
+                  kind={field.uploadKind}
+                  label={src ? "Replace photo" : "Upload a photo"}
+                  value={src}
+                  onChange={(url) => set(field.name, url)}
+                />
               </div>
             );
           }
