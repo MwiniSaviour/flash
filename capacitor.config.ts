@@ -9,7 +9,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
  * app.
  */
 const config: CapacitorConfig = {
-  appId: "com.scalmart.scaldive",
+  appId: "com.scalmint.scaldive",
   appName: "ScalDive",
   webDir: "out",
   android: {

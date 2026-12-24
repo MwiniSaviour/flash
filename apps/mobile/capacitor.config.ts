@@ -10,7 +10,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
  * VITE_API_URL.
  */
 const config: CapacitorConfig = {
-  appId: "com.scalmart.scaldive",
+  appId: "com.scalmint.scaldive",
   appName: "ScalDive",
   webDir: "dist",
   backgroundColor: "#F6F3EF",

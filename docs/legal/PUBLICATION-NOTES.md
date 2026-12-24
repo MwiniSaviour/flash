@@ -23,7 +23,7 @@ documents are relied upon:
 
 ## Google Play requirements
 
-- Package name is `com.scalmart.scaldive`.
+- Package name is `com.scalmint.scaldive`.
 - Privacy policy URL: `/privacy`.
 - Data deletion URL: `/data-deletion` (also linked from Privacy Policy and Help).
 - Data safety summary: `/data-safety`.
@@ -34,14 +34,14 @@ documents are relied upon:
   `~/.scaldive/keystore.env`. Both must be backed up: without them, future
   uploads cannot be signed with the same key. Neither is committed.
 - Release bundle delivered to
-  `~/storage/downloads/scaldive-1.0.1-com.scalmart.scaldive.aab` (and matching
-  `scaldive-1.0.1-com.scalmart.scaldive.apk`), signed with the upload key,
-  package `com.scalmart.scaldive`, version 1.0.1 (code 2). The AAB shell loads
+  `~/storage/downloads/scaldive-1.0.1-com.scalmint.scaldive.aab` (and matching
+  `scaldive-1.0.1-com.scalmint.scaldive.apk`), signed with the upload key,
+  package `com.scalmint.scaldive`, version 1.0.1 (code 2). The AAB shell loads
   the deployed site from `https://scaldive.scalmint.com`, so publish the site
   with these legal routes before submitting the bundle.
 - Release builds require `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION`
   only while the app is in use; `ACCESS_BACKGROUND_LOCATION` is not requested.
-  The launch activity is `com.scalmart.scaldive.MainActivity`, and the app label
+  The launch activity is `com.scalmint.scaldive.MainActivity`, and the app label
   is ScalDive.
 - Play Console data safety declaration should use the categories listed at
   `/data-safety`: identity, contact details, location, transaction data and

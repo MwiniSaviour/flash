@@ -6,10 +6,10 @@ def releaseKeyAlias = System.getenv("SCALDIVE_KEY_ALIAS")
 def releaseKeyPassword = System.getenv("SCALDIVE_KEY_PASSWORD") ?: releaseKeystorePassword
 
 android {
-    namespace = "com.scalmart.scaldive"
+    namespace = "com.scalmint.scaldive"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.scalmart.scaldive"
+        applicationId "com.scalmint.scaldive"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 2

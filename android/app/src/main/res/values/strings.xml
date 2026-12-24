@@ -2,6 +2,6 @@
 <resources>
     <string name="app_name">ScalDive</string>
     <string name="title_activity_main">ScalDive</string>
-    <string name="package_name">com.scalmart.scaldive</string>
-    <string name="custom_url_scheme">com.scalmart.scaldive</string>
+    <string name="package_name">com.scalmint.scaldive</string>
+    <string name="custom_url_scheme">com.scalmint.scaldive</string>
 </resources>
