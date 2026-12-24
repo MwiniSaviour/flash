@@ -13,11 +13,11 @@ const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage((payload) => {
   const data = payload.data || {};
-  self.registration.showNotification(payload.notification?.title || "Flash", {
+  self.registration.showNotification(payload.notification?.title || "ScalDive", {
     body: payload.notification?.body || "",
     icon: "/icon.svg",
     badge: "/icon.svg",
-    tag: `flash-${data.kind || "notification"}`,
+    tag: `scaldive-${data.kind || "notification"}`,
     data: { url: data.url || "/profile/notifications" },
   });
 });

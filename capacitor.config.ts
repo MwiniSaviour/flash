@@ -3,10 +3,10 @@ import type { CapacitorConfig } from "@capacitor/cli";
 /**
  * ScalDive — Capacitor configuration.
  *
- * The web deployment keeps its Next.js server; the mobile build is a static
- * export of the demo-mode app (see scripts/build-mobile.mjs), so the native
- * shell only ever needs a folder of files. The shape of this file follows the
- * ScalMart (./project/ecommerce) reference app.
+ * The web deployment keeps its Next.js server; the native shell loads the
+ * deployed app through `server.url`, so `out/` only holds its entry document.
+ * The shape of this file follows the ScalMart (./project/ecommerce) reference
+ * app.
  */
 const config: CapacitorConfig = {
   appId: "com.scalmart.scaldive",
@@ -14,8 +14,7 @@ const config: CapacitorConfig = {
   webDir: "out",
   android: {
     allowMixedContent: false,
-    // Remove once the app is stable on-device.
-    webContentsDebuggingEnabled: true,
+    webContentsDebuggingEnabled: false,
   },
   server: {
     // Capacitor's default WebViewClient hands every navigation to a host that

@@ -6,9 +6,9 @@ self.addEventListener("push", (event) => {
     data = {};
   }
   event.waitUntil(
-    self.registration.showNotification(data.title || "Flash", {
+    self.registration.showNotification(data.title || "ScalDive", {
       body: data.body || "",
-      tag: `flash-${data.kind || "notification"}`,
+      tag: `scaldive-${data.kind || "notification"}`,
       data: { url: data.url || "/profile/notifications" },
       icon: "/icon.svg",
       badge: "/icon.svg",

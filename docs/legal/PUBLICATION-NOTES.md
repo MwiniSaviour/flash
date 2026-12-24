@@ -34,10 +34,15 @@ documents are relied upon:
   `~/.scaldive/keystore.env`. Both must be backed up: without them, future
   uploads cannot be signed with the same key. Neither is committed.
 - Release bundle delivered to
-  `~/storage/downloads/scaldive-1.0-com.scalmart.scaldive.aab`, signed with the
-  upload key, package `com.scalmart.scaldive`, version 1.0 (code 1). The AAB
-  shell loads the deployed site from `https://scaldive.scalmint.com`, so publish
-  the site with these legal routes before submitting the bundle.
+  `~/storage/downloads/scaldive-1.0.1-com.scalmart.scaldive.aab` (and matching
+  `scaldive-1.0.1-com.scalmart.scaldive.apk`), signed with the upload key,
+  package `com.scalmart.scaldive`, version 1.0.1 (code 2). The AAB shell loads
+  the deployed site from `https://scaldive.scalmint.com`, so publish the site
+  with these legal routes before submitting the bundle.
+- Release builds require `ACCESS_FINE_LOCATION` and `ACCESS_COARSE_LOCATION`
+  only while the app is in use; `ACCESS_BACKGROUND_LOCATION` is not requested.
+  The launch activity is `com.scalmart.scaldive.MainActivity`, and the app label
+  is ScalDive.
 - Play Console data safety declaration should use the categories listed at
   `/data-safety`: identity, contact details, location, transaction data and
   user content; all encrypted in transit; shared only with service providers

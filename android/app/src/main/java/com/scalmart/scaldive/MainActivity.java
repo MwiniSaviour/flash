@@ -1,4 +1,4 @@
-package com.scalmint.flash;
+package com.scalmart.scaldive;
 
 import com.getcapacitor.BridgeActivity;
 

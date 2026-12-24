@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Flash</string>
-    <string name="title_activity_main">Flash</string>
-    <string name="package_name">com.scalmint.flash</string>
-    <string name="custom_url_scheme">com.scalmint.flash</string>
+    <string name="app_name">ScalDive</string>
+    <string name="title_activity_main">ScalDive</string>
+    <string name="package_name">com.scalmart.scaldive</string>
+    <string name="custom_url_scheme">com.scalmart.scaldive</string>
 </resources>

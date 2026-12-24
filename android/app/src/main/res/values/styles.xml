@@ -13,7 +13,7 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
-        <item name="android:windowBackground">@color/flash_window_bg</item>
+        <item name="android:windowBackground">@color/scaldive_window_bg</item>
     </style>
 
 
@@ -21,10 +21,10 @@
         <!-- brand background on both the 12+ system splash and the pre-12
              windowBackground drawable; without windowSplashScreenBackground the
              SplashScreen compat library NPEs on launch -->
-        <item name="android:windowSplashScreenBackground">@color/flash_window_bg</item>
-        <item name="windowSplashScreenBackground">@color/flash_window_bg</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">@color/flash_window_bg</item>
-        <item name="windowSplashScreenIconBackgroundColor">@color/flash_window_bg</item>
+        <item name="android:windowSplashScreenBackground">@color/scaldive_window_bg</item>
+        <item name="windowSplashScreenBackground">@color/scaldive_window_bg</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/scaldive_window_bg</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/scaldive_window_bg</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
         <item name="android:background">@drawable/splash</item>
     </style>
