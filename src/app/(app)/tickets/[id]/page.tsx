@@ -9,9 +9,11 @@ import { SignInPrompt } from "@/components/flash/SignInPrompt";
 import { dayMonth, distance, timeRange } from "@/lib/flash/format";
 import { publicReads } from "@/lib/flash/public-reads";
 import { getEventById, listTickets } from "@/lib/flash/repository";
+import { noIndex } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Your pass",
+  robots: noIndex,
 };
 
 /**
@@ -103,7 +105,7 @@ export default async function TicketPassPage({
               <div>
                 <p className="text-[13.5px] font-semibold text-ink">{event.venue}</p>
                 <p className="mt-0.5 text-[12.5px] text-muted">
-                  {event.neighbourhood}, {event.city} · {distance(event.distanceKm)}
+                  {[event.neighbourhood, event.city].filter(Boolean).join(", ")} · {distance(event.distanceKm)}
                 </p>
               </div>
             </div>

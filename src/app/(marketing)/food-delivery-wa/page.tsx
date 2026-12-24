@@ -71,6 +71,7 @@ export default function FoodDeliveryWaPage() {
                 "Food delivery from local kitchens in Wa, Ghana, with menus, delivery fees and order tracking in the ScalDive app.",
               path,
               serviceType: "Food delivery",
+              area: "Wa",
             }),
             faqNode(faqs),
           ],

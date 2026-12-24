@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
 import { EventsBrowser } from "@/components/events/EventsBrowser";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -10,16 +9,17 @@ import { pageSeo } from "@/lib/seo";
 import { breadcrumbNode, collectionNode } from "@/lib/structured-data";
 
 export const metadata: Metadata = pageSeo({
-  title: "Event Tickets in Wa — Concerts, Shows & Things to Do",
+  title: "Event Tickets in Ghana — Concerts, Shows & Things to Do",
   description:
-    "Find event tickets in Wa with ScalDive. Browse concerts, comedy, festivals and community events, compare ticket tiers and keep your pass in the app.",
+    "Find event tickets in Ghana with ScalDive. Browse concerts, comedy, festivals and community events, compare ticket tiers and keep your pass in the app.",
   path: "/events",
   keywords: [
-    "event tickets Wa",
-    "concerts Wa",
-    "things to do in Wa",
+    "event tickets Ghana",
+    "concerts Ghana",
+    "things to do Ghana",
     "buy tickets Ghana",
-    "events Ghana",
+    "events Accra",
+    "events Wa",
   ],
 });
 
@@ -28,7 +28,7 @@ export default async function EventsPage() {
   const events = filterByCity(
     await publicReads.upcomingEvents(),
     city,
-    (event) => event.city ?? event.neighbourhood,
+    (event) => event.city || event.neighbourhood,
   );
 
   return (
@@ -38,9 +38,9 @@ export default async function EventsPage() {
           "@context": "https://schema.org",
           "@graph": [
             collectionNode({
-              name: "Event tickets in Wa",
+              name: "Event tickets across Ghana",
               description:
-                "Upcoming events, concerts, festivals and things to do in Wa on ScalDive.",
+                "Upcoming events, concerts, festivals and things to do across Ghana on ScalDive.",
               path: "/events",
               items: events.map((event) => ({
                 name: event.title,
@@ -55,30 +55,6 @@ export default async function EventsPage() {
         }}
       />
       <EventsBrowser events={events} city={city} />
-      <section className="mx-auto max-w-[680px] px-5 pb-8 pt-2">
-        <h2 className="text-[18px] font-bold leading-tight tracking-[-0.02em] text-ink">
-          Event tickets in Wa
-        </h2>
-        <p className="mt-2 text-[13px] leading-relaxed text-muted">
-          ScalDive is built in Wa and Wa leads the roadmap. Browse what is on, open an event to
-          see the venue, date, start time and ticket tiers, and keep the pass in My Tickets with a
-          scannable code for the gate.
-        </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Link
-            href="/event-tickets-wa"
-            className="inline-flex h-9 items-center rounded-full border border-line bg-surface px-3.5 text-[12px] font-semibold text-brand-ink"
-          >
-            Event tickets in Wa
-          </Link>
-          <Link
-            href="/things-to-do-in-wa"
-            className="inline-flex h-9 items-center rounded-full border border-line bg-surface px-3.5 text-[12px] font-semibold text-brand-ink"
-          >
-            Things to do in Wa
-          </Link>
-        </div>
-      </section>
     </>
   );
 }

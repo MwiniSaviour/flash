@@ -47,7 +47,7 @@ export function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
         {restaurant.name}
       </span>
       <span className="mt-1 block truncate text-[12.5px] text-muted">
-        {restaurant.cuisine} · {restaurant.neighbourhood}
+        {restaurant.cuisine} · {[restaurant.neighbourhood, restaurant.city].filter(Boolean).join(", ")}
       </span>
 
       <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
@@ -129,6 +129,8 @@ export function RestaurantListCard({ restaurant }: { restaurant: Restaurant }) {
           <Rating value={restaurant.rating} count={restaurant.ratingCount} />
           <span className="h-[3px] w-[3px] rounded-full bg-muted-soft" />
           <span>{restaurant.cuisine}</span>
+          <span className="h-[3px] w-[3px] rounded-full bg-muted-soft" />
+          <span>{[restaurant.neighbourhood, restaurant.city].filter(Boolean).join(", ")}</span>
           <span className="h-[3px] w-[3px] rounded-full bg-muted-soft" />
           <span>{restaurant.etaMinutes} min</span>
         </span>

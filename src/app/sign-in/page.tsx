@@ -7,7 +7,11 @@ import Link from "next/link";
 
 import { noIndex } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Sign in", robots: noIndex };
+export const metadata: Metadata = {
+  title: "Sign in",
+  alternates: { canonical: "/sign-in" },
+  robots: noIndex,
+};
 
 export default async function SignInPage({
   searchParams,

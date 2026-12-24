@@ -41,6 +41,7 @@ const restaurantFields: DrawerField[] = [
   { type: "text", name: "tagline", label: "Short line" },
   { type: "text", name: "cuisine", label: "Cuisine" },
   { type: "text", name: "neighbourhood", label: "Area" },
+  { type: "text", name: "city", label: "City" },
   { type: "number", name: "delivery_fee", label: "Delivery fee (GHC)" },
   { type: "number", name: "eta_minutes", label: "Delivery time (min)" },
   { type: "number", name: "distance_km", label: "Distance (km)" },
@@ -57,7 +58,7 @@ function eventInitial(event: Event | undefined, userId: string): DrawerValues {
     description: event?.description ?? "",
     venue: event?.venue ?? "",
     neighbourhood: event?.neighbourhood ?? "",
-    city: event?.city ?? "Wa",
+    city: event?.city ?? "",
     event_date: event?.date ?? "",
     start_time: event?.startTime ?? "",
     end_time: event?.endTime ?? "",
@@ -78,7 +79,8 @@ function restaurantInitial(restaurant: Restaurant | undefined, userId: string): 
     name: restaurant?.name ?? "",
     tagline: restaurant?.tagline ?? "",
     cuisine: restaurant?.cuisine ?? "",
-    neighbourhood: restaurant?.neighbourhood ?? "Wa",
+    neighbourhood: restaurant?.neighbourhood ?? "",
+    city: restaurant?.city ?? "",
     delivery_fee: restaurant?.deliveryFee ?? 0,
     eta_minutes: restaurant?.etaMinutes ?? 0,
     distance_km: restaurant?.distanceKm ?? 0,
@@ -147,13 +149,16 @@ export function SellerProducts({
           }))
         : restaurants.map((restaurant) => ({
             id: restaurant.id,
-            search: `${restaurant.name} ${restaurant.cuisine} ${restaurant.neighbourhood}`,
-            filterValue: restaurant.neighbourhood,
-            export: [restaurant.name, restaurant.cuisine, restaurant.neighbourhood, restaurant.deliveryFee],
+            search: `${restaurant.name} ${restaurant.cuisine} ${restaurant.neighbourhood} ${restaurant.city}`,
+            filterValue: restaurant.city,
+            export: [restaurant.name, restaurant.cuisine, restaurant.neighbourhood, restaurant.city, restaurant.deliveryFee],
             cells: [
               <span key="name" className="block text-[14px] font-semibold text-ink">{restaurant.name}</span>,
               <span key="cuisine" className="text-[12.5px] text-muted">{restaurant.cuisine}</span>,
-              <span key="area" className="text-[12.5px] text-muted">{restaurant.neighbourhood}</span>,
+              <span key="area" className="text-[12.5px] text-muted">
+                {restaurant.neighbourhood}
+                {restaurant.city ? `, ${restaurant.city}` : ""}
+              </span>,
               <span key="fee" className="text-[12.5px] text-ink">{cedis(restaurant.deliveryFee)}</span>,
             ],
             actions: (

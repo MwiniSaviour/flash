@@ -25,8 +25,8 @@ export default async function SearchPage({
   // An explicit query searches the whole country. With no query the screen
   // obeys the customer's area like the other storefronts.
   const city = q?.trim() ? null : await currentCity();
-  const nearbyEvents = filterByCity(events, city, (event) => event.city ?? event.neighbourhood);
-  const nearbyRestaurants = filterByCity(restaurants, city, (restaurant) => restaurant.neighbourhood);
+  const nearbyEvents = filterByCity(events, city, (event) => event.city || event.neighbourhood);
+  const nearbyRestaurants = filterByCity(restaurants, city, (restaurant) => restaurant.city || restaurant.neighbourhood);
 
   return (
     <SearchScreen

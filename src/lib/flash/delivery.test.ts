@@ -102,6 +102,7 @@ const restaurant: RestaurantRow = {
   tagline: "Local plates",
   cuisine: "Ghanaian",
   neighbourhood: "Airport Residential",
+  city: "Accra",
   rating: 4.6,
   rating_count: 42,
   delivery_fee: 15,

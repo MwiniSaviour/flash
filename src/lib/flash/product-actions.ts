@@ -11,8 +11,8 @@ import {
 } from "@/lib/media/seller-images";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { canOpenBusinessConsole } from "./console-access";
 import { assertSellerOwns } from "./ownership";
+import { getApprovedBusiness } from "./repository";
 
 /**
  * Seller-owned product writes.
@@ -47,7 +47,7 @@ function eventPatch(values: ProductValues) {
     description: String(values.description ?? ""),
     venue: String(values.venue ?? ""),
     neighbourhood: String(values.neighbourhood ?? ""),
-    city: String(values.city ?? "Wa"),
+    city: String(values.city ?? "").trim(),
     event_date: String(values.event_date ?? ""),
     start_time: String(values.start_time ?? ""),
     end_time: String(values.end_time ?? ""),
@@ -68,6 +68,7 @@ function restaurantPatch(values: ProductValues) {
     tagline: String(values.tagline ?? ""),
     cuisine: String(values.cuisine ?? ""),
     neighbourhood: String(values.neighbourhood ?? ""),
+    city: String(values.city ?? "").trim(),
     delivery_fee: Number(values.delivery_fee ?? 0),
     eta_minutes: Number(values.eta_minutes ?? 0),
     distance_km: Number(values.distance_km ?? 0),
@@ -86,6 +87,9 @@ export async function saveProduct(
 
   const userId = await currentUserId();
   if (!userId) return { ok: false, error: "Sign in to manage products." };
+
+  const city = String(values.city ?? "").trim();
+  if (!city) return { ok: false, error: "Tell customers which city this is in." };
 
   const role = await currentRole();
   const table = TABLE[kind];
@@ -135,14 +139,19 @@ export async function saveProduct(
     const { error } = await client.from(table).update(patch).eq("id", id);
     if (error) return { ok: false, error: error.message };
   } else {
-    if (!(await canOpenBusinessConsole())) {
-      return { ok: false, error: "You need a business before adding products." };
+    const business = await getApprovedBusiness(kind === "event" ? "events" : "restaurant");
+    if (!business) {
+      return {
+        ok: false,
+        error: "Your application is not approved yet, so you cannot publish yet.",
+      };
     }
 
     const checked = requireOwnedSellerImage(chosen, userId);
     if (!checked.ok) return checked;
     const next = {
       ...values,
+      city,
       image_src: checked.src,
       image_alt: sellerImageAlt(String(values.image_alt ?? ""), context),
     };
@@ -162,6 +171,7 @@ export async function saveProduct(
         discount_percent: 0,
         created_at: now,
         owner_user_id: userId,
+        business_id: business.id,
       };
       const { data, error } = await client.from("events").insert(base).select("id").single();
       if (error) return { ok: false, error: error.message };
@@ -179,6 +189,7 @@ export async function saveProduct(
         discount_percent: 0,
         created_at: now,
         owner_user_id: userId,
+        business_id: business.id,
       };
       const { data, error } = await client.from("restaurants").insert(base).select("id").single();
       if (error) return { ok: false, error: error.message };
@@ -187,6 +198,7 @@ export async function saveProduct(
     revalidatePath("/events");
     revalidatePath("/food");
     revalidatePath("/search");
+    revalidatePath("/sitemap.xml");
     revalidatePath("/dashboard/products");
     return { ok: true, id: createdId };
   }
@@ -194,6 +206,7 @@ export async function saveProduct(
   revalidatePath("/events");
   revalidatePath("/food");
   revalidatePath("/search");
+  revalidatePath("/sitemap.xml");
   revalidatePath("/dashboard/products");
   return { ok: true, id };
 }
@@ -241,6 +254,7 @@ export async function unlistEvent({
   revalidatePath("/events");
   revalidatePath("/food");
   revalidatePath("/search");
+  revalidatePath("/sitemap.xml");
   revalidatePath("/dashboard/products");
   return { ok: true, id };
 }

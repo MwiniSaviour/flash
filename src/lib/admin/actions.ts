@@ -29,6 +29,10 @@ export async function decideApplication(
 
   revalidatePath("/admin");
   revalidatePath("/admin/approvals");
+  revalidatePath("/events");
+  revalidatePath("/food");
+  revalidatePath("/search");
+  revalidatePath("/sitemap.xml");
   return { ok: true };
 }
 

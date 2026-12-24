@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
 import { SignInPrompt } from "@/components/flash/SignInPrompt";
 import { RideScreen } from "@/components/ride/RideScreen";
@@ -9,14 +8,15 @@ import { pageSeo } from "@/lib/seo";
 import { breadcrumbNode, serviceNode } from "@/lib/structured-data";
 
 export const metadata: Metadata = pageSeo({
-  title: "Book a Ride in Wa — Taxi, Keke & Trotro Fares",
+  title: "Book a Ride in Ghana — Taxi, Keke & Trotro Fares",
   description:
-    "Book a ride in Wa with ScalDive. See the fare before you confirm, choose a taxi, keke, trotro or private car, and keep saved places in one app.",
+    "Book a ride in Ghana with ScalDive. See the fare before you confirm, choose a taxi, keke, trotro or private car, and keep saved places in one app.",
   path: "/ride",
   keywords: [
-    "book a ride Wa",
-    "taxi Wa",
-    "keke Wa",
+    "book a ride Ghana",
+    "taxi Ghana",
+    "keke Ghana",
+    "trotro Ghana",
     "ride hailing Ghana",
     "private hire Ghana",
   ],
@@ -40,7 +40,7 @@ export default async function RidePage() {
             serviceNode({
               name: "ScalDive rides",
               description:
-                "Book a taxi, keke, trotro or private ride in Wa with upfront fares on ScalDive.",
+                "Book a taxi, keke, trotro or private ride in Ghana with upfront fares on ScalDive.",
               path: "/ride",
               serviceType: "Ride-hailing",
             }),
@@ -59,36 +59,6 @@ export default async function RidePage() {
           body="Your rider needs your contact and pickup details. Sign in to see fares and saved places."
         />
       )}
-      <section className="mx-auto max-w-[680px] px-5 pb-8 pt-2">
-        <h2 className="text-[18px] font-bold leading-tight tracking-[-0.02em] text-ink">
-          Book a ride in Wa
-        </h2>
-        <p className="mt-2 text-[13px] leading-relaxed text-muted">
-          ScalDive is built in Wa and Wa leads the roadmap. Enter your pickup and destination,
-          compare ride classes with seats, wait time and fare in Ghana cedis, and confirm before
-          you travel.
-        </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Link
-            href="/ride-hailing-wa"
-            className="inline-flex h-9 items-center rounded-full border border-line bg-surface px-3.5 text-[12px] font-semibold text-brand-ink"
-          >
-            Rides in Wa
-          </Link>
-          <Link
-            href="/wa"
-            className="inline-flex h-9 items-center rounded-full border border-line bg-surface px-3.5 text-[12px] font-semibold text-brand-ink"
-          >
-            ScalDive in Wa
-          </Link>
-          <Link
-            href="/parcel"
-            className="inline-flex h-9 items-center rounded-full border border-line bg-surface px-3.5 text-[12px] font-semibold text-brand-ink"
-          >
-            Send a parcel
-          </Link>
-        </div>
-      </section>
     </>
   );
 }

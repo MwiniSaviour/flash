@@ -13,7 +13,6 @@ const PRIVATE_PATHS = [
   "/parcels/",
   "/tickets/",
   "/track",
-  "/search",
 ];
 
 const AI_AND_SEARCH_CRAWLERS = [

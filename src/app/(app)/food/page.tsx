@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
 import { FoodBrowser } from "@/components/food/FoodBrowser";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -10,16 +9,18 @@ import { pageSeo } from "@/lib/seo";
 import { breadcrumbNode, collectionNode } from "@/lib/structured-data";
 
 export const metadata: Metadata = pageSeo({
-  title: "Food Delivery in Wa — Order From Local Kitchens",
+  title: "Food Delivery in Ghana — Order From Local Kitchens",
   description:
-    "Order food online in Wa with ScalDive. Browse local kitchens and menus, see the delivery fee before you confirm, and track your order to the door.",
+    "Order food online in Ghana with ScalDive. Browse local kitchens and menus, see the delivery fee before you confirm, and track your order to the door.",
   path: "/food",
   keywords: [
-    "food delivery Wa",
-    "order food online Wa",
-    "restaurants Wa",
+    "food delivery Ghana",
+    "order food online Ghana",
+    "restaurants Ghana",
     "local kitchens Ghana",
-    "takeaway Wa",
+    "takeaway Ghana",
+    "food delivery Accra",
+    "food delivery Wa",
   ],
 });
 
@@ -28,7 +29,7 @@ export default async function FoodPage() {
   const restaurants = filterByCity(
     await publicReads.restaurants(),
     city,
-    (restaurant) => restaurant.neighbourhood,
+    (restaurant) => restaurant.city || restaurant.neighbourhood,
   );
 
   return (
@@ -38,9 +39,9 @@ export default async function FoodPage() {
           "@context": "https://schema.org",
           "@graph": [
             collectionNode({
-              name: "Food delivery in Wa",
+              name: "Food delivery across Ghana",
               description:
-                "Local kitchens and menus for food delivery in Wa on ScalDive.",
+                "Local kitchens and menus for food delivery across Ghana on ScalDive.",
               path: "/food",
               items: restaurants.map((restaurant) => ({
                 name: restaurant.name,
@@ -55,30 +56,6 @@ export default async function FoodPage() {
         }}
       />
       <FoodBrowser restaurants={restaurants} city={city} />
-      <section className="mx-auto max-w-[680px] px-5 pb-8 pt-2">
-        <h2 className="text-[18px] font-bold leading-tight tracking-[-0.02em] text-ink">
-          Food delivery in Wa
-        </h2>
-        <p className="mt-2 text-[13px] leading-relaxed text-muted">
-          ScalDive is built in Wa and Wa leads the roadmap. Open a kitchen to see its cuisine,
-          neighbourhood, delivery fee, estimated time and full menu. Prices are in Ghana cedis
-          and the total is shown before you confirm.
-        </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Link
-            href="/food-delivery-wa"
-            className="inline-flex h-9 items-center rounded-full border border-line bg-surface px-3.5 text-[12px] font-semibold text-brand-ink"
-          >
-            Food delivery in Wa
-          </Link>
-          <Link
-            href="/for-business"
-            className="inline-flex h-9 items-center rounded-full border border-line bg-surface px-3.5 text-[12px] font-semibold text-brand-ink"
-          >
-            List your kitchen
-          </Link>
-        </div>
-      </section>
     </>
   );
 }

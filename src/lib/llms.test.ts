@@ -26,4 +26,14 @@ describe("LLM discovery text", () => {
     expect(text).toContain("- Terms of Use: https://scaldive.test/terms");
     expect(text).toContain("- Privacy Policy: https://scaldive.test/privacy");
   });
+
+  it("describes the real city-based coverage instead of claiming Accra is not served", () => {
+    const text = llmsText();
+    const full = llmsFullText();
+
+    expect(text).not.toContain("Accra is not served yet");
+    expect(text).toContain("city");
+    expect(full).not.toContain("only market ScalDive is launching");
+    expect(full).toContain("city");
+  });
 });

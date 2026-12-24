@@ -36,7 +36,7 @@ export function SearchScreen({
 
     return {
       matchedEvents: events.filter((event) =>
-        matches([event.title, event.venue, event.neighbourhood, ...event.categories]),
+        matches([event.title, event.venue, event.neighbourhood, event.city, ...event.categories]),
       ),
       matchedRestaurants: restaurants.filter((restaurant) =>
         matches([
@@ -44,6 +44,7 @@ export function SearchScreen({
           restaurant.tagline,
           restaurant.cuisine,
           restaurant.neighbourhood,
+          restaurant.city,
           ...restaurant.menu.map((item) => item.name),
         ]),
       ),

@@ -152,6 +152,7 @@ export function toRestaurant(row: RestaurantRecord): Restaurant {
     tagline: row.tagline,
     cuisine: row.cuisine as Restaurant["cuisine"],
     neighbourhood: row.neighbourhood,
+    city: row.city,
     rating: row.rating,
     ratingCount: row.rating_count,
     deliveryFee: row.delivery_fee,
@@ -317,30 +318,98 @@ const ORDER_STATUS: Record<string, BookingStatus> = {
 /* Live reads                                                                  */
 /* -------------------------------------------------------------------------- */
 
-async function liveEvents(client: AdminClient): Promise<Event[]> {
-  const { data, error } = await client
-    .from("events")
-    .select("*, event_tiers(*)")
-    .order("event_date", { ascending: true });
+/* -------------------------------------------------------------------------- */
+/* Public visibility                                                           */
+/* -------------------------------------------------------------------------- */
 
-  if (error) throw error;
+export type VisibilityBusiness = {
+  id: string;
+  user_id: string;
+  kind: string;
+  status: string;
+};
 
-  return ((data ?? []) as EventWithTiersRow[]).map((row) =>
-    toEvent({ ...row, tiers: row.event_tiers ?? [] }),
+export type VisibilityListing = {
+  business_id?: string | null;
+  owner_user_id?: string | null;
+  seller_user_id?: string | null;
+};
+
+export type VisibilityKind = "restaurant" | "events";
+
+/**
+ * Only approved businesses publish.
+ *
+ * New rows carry a business_id, which must point at an approved business of
+ * the matching kind. Legacy seeded/demo rows have no business_id; they stay
+ * public when unowned or when their owner has an approved business of the
+ * matching kind. A seller's pending or declined row is never public.
+ */
+export function isPublicListing(
+  listing: VisibilityListing,
+  businesses: readonly VisibilityBusiness[],
+  kind: VisibilityKind,
+): boolean {
+  const businessId = listing.business_id?.trim();
+  if (businessId) {
+    return businesses.some(
+      (business) =>
+        business.id === businessId &&
+        business.kind === kind &&
+        business.status === "approved",
+    );
+  }
+
+  const owner = listing.seller_user_id?.trim() || listing.owner_user_id?.trim();
+  if (!owner) return true;
+
+  return businesses.some(
+    (business) =>
+      business.user_id === owner &&
+      business.kind === kind &&
+      business.status === "approved",
   );
 }
 
-async function liveRestaurants(client: AdminClient): Promise<Restaurant[]> {
+async function publicBusinesses(client: AdminClient): Promise<VisibilityBusiness[]> {
   const { data, error } = await client
-    .from("restaurants")
-    .select("*, menu_items(*, menu_item_sizes(*), menu_item_toppings(*))")
-    .order("name", { ascending: true });
+    .from("businesses")
+    .select("id, user_id, kind, status");
+
+  if (error) throw error;
+  return (data ?? []) as VisibilityBusiness[];
+}
+
+async function liveEvents(client: AdminClient): Promise<Event[]> {
+  const [{ data, error }, businesses] = await Promise.all([
+    client
+      .from("events")
+      .select("*, event_tiers(*)")
+      .order("event_date", { ascending: true }),
+    publicBusinesses(client),
+  ]);
 
   if (error) throw error;
 
-  return ((data ?? []) as RestaurantWithMenuRow[]).map((row) =>
-    toRestaurant(toRestaurantRecord(row)),
-  );
+  return ((data ?? []) as EventWithTiersRow[])
+    .filter((row) => isPublicListing(row, businesses, "events"))
+    .map((row) => toEvent({ ...row, tiers: row.event_tiers ?? [] }));
+}
+
+async function liveRestaurants(client: AdminClient): Promise<Restaurant[]> {
+  const [{ data, error }, businesses] = await Promise.all([
+    client
+      .from("restaurants")
+      .select("*, menu_items(*, menu_item_sizes(*), menu_item_toppings(*))")
+      .order("name", { ascending: true }),
+    publicBusinesses(client),
+  ]);
+
+  if (error) throw error;
+
+  return ((data ?? []) as RestaurantWithMenuRow[])
+    .filter((row) => isPublicListing(row, businesses, "restaurant"))
+    .map((row) => toRestaurant(toRestaurantRecord(row)));
 }
 
 /** The row shape the restaurant mapper reads, with the nested menus flattened. */
@@ -630,47 +699,59 @@ export async function listEvents(): Promise<Event[]> {
 
 export async function getEventBySlug(slug: string): Promise<Event | undefined> {
   const client = requireClient();
-  const { data, error } = await client
-    .from("events")
-    .select("*, event_tiers(*)")
-    .eq("slug", slug)
-    .maybeSingle();
+  const [{ data, error }, businesses] = await Promise.all([
+    client
+      .from("events")
+      .select("*, event_tiers(*)")
+      .eq("slug", slug)
+      .maybeSingle(),
+    publicBusinesses(client),
+  ]);
 
   if (error) throw error;
   if (!data) return undefined;
 
   const row = data as EventWithTiersRow;
+  if (!isPublicListing(row, businesses, "events")) return undefined;
   return toEvent({ ...row, tiers: row.event_tiers ?? [] });
 }
 
 export async function getEventById(id: string): Promise<Event | undefined> {
   const client = requireClient();
-  const { data, error } = await client
-    .from("events")
-    .select("*, event_tiers(*)")
-    .eq("id", id)
-    .maybeSingle();
+  const [{ data, error }, businesses] = await Promise.all([
+    client
+      .from("events")
+      .select("*, event_tiers(*)")
+      .eq("id", id)
+      .maybeSingle(),
+    publicBusinesses(client),
+  ]);
 
   if (error) throw error;
   if (!data) return undefined;
 
   const row = data as EventWithTiersRow;
+  if (!isPublicListing(row, businesses, "events")) return undefined;
   return toEvent({ ...row, tiers: row.event_tiers ?? [] });
 }
 
 /** The event the Events screen leads with. */
 export async function getFeaturedEvent(): Promise<Event | undefined> {
   const client = requireClient();
-  const { data, error } = await client
-    .from("events")
-    .select("*, event_tiers(*)")
-    .eq("featured", true)
-    .order("event_date", { ascending: true })
-    .limit(1);
+  const [{ data, error }, businesses] = await Promise.all([
+    client
+      .from("events")
+      .select("*, event_tiers(*)")
+      .eq("featured", true)
+      .order("event_date", { ascending: true }),
+    publicBusinesses(client),
+  ]);
 
   if (error) throw error;
 
-  const row = (data ?? [])[0] as EventWithTiersRow | undefined;
+  const row = ((data ?? []) as EventWithTiersRow[]).find((entry) =>
+    isPublicListing(entry, businesses, "events"),
+  );
   if (!row) return undefined;
   return toEvent({ ...row, tiers: row.event_tiers ?? [] });
 }
@@ -678,34 +759,40 @@ export async function getFeaturedEvent(): Promise<Event | undefined> {
 /** Soonest first, featured events included. */
 export async function getUpcomingEvents(): Promise<Event[]> {
   const client = requireClient();
-  const { data, error } = await client
-    .from("events")
-    .select("*, event_tiers(*)")
-    .gte("event_date", new Date().toISOString().slice(0, 10))
-    .order("event_date", { ascending: true });
+  const [{ data, error }, businesses] = await Promise.all([
+    client
+      .from("events")
+      .select("*, event_tiers(*)")
+      .gte("event_date", new Date().toISOString().slice(0, 10))
+      .order("event_date", { ascending: true }),
+    publicBusinesses(client),
+  ]);
 
   if (error) throw error;
 
-  return ((data ?? []) as EventWithTiersRow[]).map((row) =>
-    toEvent({ ...row, tiers: row.event_tiers ?? [] }),
-  );
+  return ((data ?? []) as EventWithTiersRow[])
+    .filter((row) => isPublicListing(row, businesses, "events"))
+    .map((row) => toEvent({ ...row, tiers: row.event_tiers ?? [] }));
 }
 
 /** Trending events, most-booked first. */
 export async function getTrendingEvents(limit = 4): Promise<Event[]> {
   const client = requireClient();
-  const { data, error } = await client
-    .from("events")
-    .select("*, event_tiers(*)")
-    .eq("trending", true)
-    .order("going", { ascending: false })
-    .limit(limit);
+  const [{ data, error }, businesses] = await Promise.all([
+    client
+      .from("events")
+      .select("*, event_tiers(*)")
+      .eq("trending", true)
+      .order("going", { ascending: false }),
+    publicBusinesses(client),
+  ]);
 
   if (error) throw error;
 
-  return ((data ?? []) as EventWithTiersRow[]).map((row) =>
-    toEvent({ ...row, tiers: row.event_tiers ?? [] }),
-  );
+  return ((data ?? []) as EventWithTiersRow[])
+    .filter((row) => isPublicListing(row, businesses, "events"))
+    .slice(0, limit)
+    .map((row) => toEvent({ ...row, tiers: row.event_tiers ?? [] }));
 }
 
 export async function listRestaurants(): Promise<Restaurant[]> {
@@ -734,16 +821,21 @@ export async function listActivePromoBanners(now: Date = new Date()): Promise<Pr
 
 export async function getRestaurantBySlug(slug: string): Promise<Restaurant | undefined> {
   const client = requireClient();
-  const { data, error } = await client
-    .from("restaurants")
-    .select("*, menu_items(*, menu_item_sizes(*), menu_item_toppings(*))")
-    .eq("slug", slug)
-    .maybeSingle();
+  const [{ data, error }, businesses] = await Promise.all([
+    client
+      .from("restaurants")
+      .select("*, menu_items(*, menu_item_sizes(*), menu_item_toppings(*))")
+      .eq("slug", slug)
+      .maybeSingle(),
+    publicBusinesses(client),
+  ]);
 
   if (error) throw error;
   if (!data) return undefined;
 
-  return toRestaurant(toRestaurantRecord(data as RestaurantWithMenuRow));
+  const row = data as RestaurantWithMenuRow;
+  if (!isPublicListing(row, businesses, "restaurant")) return undefined;
+  return toRestaurant(toRestaurantRecord(row));
 }
 
 /** Restaurants ordered by how much ScalDive is moving them this week. */
@@ -955,6 +1047,7 @@ function toBusiness(row: BusinessRow): Business {
     email: row.email,
     phone: row.phone,
     neighbourhood: row.neighbourhood,
+    city: row.city,
     about: row.about,
     status: row.status as Business["status"],
     settlement: settlementSummaryFromRow(row),

@@ -71,6 +71,7 @@ export default function ParcelDeliveryWaPage() {
                 "Parcel delivery in Wa, Ghana for documents, electronics, clothes and groceries.",
               path,
               serviceType: "Parcel delivery",
+              area: "Wa",
             }),
             faqNode(faqs),
           ],

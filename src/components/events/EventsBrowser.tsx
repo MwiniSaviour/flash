@@ -32,7 +32,7 @@ export function EventsBrowser({ events, city }: { events: Event[]; city?: string
       const inFilter = active === "All" || event.categories.includes(active as never);
       const inQuery =
         term.length === 0 ||
-        [event.title, event.venue, event.neighbourhood, ...event.categories]
+        [event.title, event.venue, event.neighbourhood, event.city, ...event.categories]
           .join(" ")
           .toLowerCase()
           .includes(term);

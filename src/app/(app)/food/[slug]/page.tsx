@@ -14,13 +14,17 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const restaurant = await publicReads.restaurant(slug);
+  const city = restaurant?.city || "Ghana";
+  const place = restaurant
+    ? [restaurant.neighbourhood, restaurant.city].filter(Boolean).join(", ") || city
+    : "";
 
   return pageSeo({
     title: restaurant
-      ? `${restaurant.name} — ${restaurant.cuisine} in ${restaurant.neighbourhood}`
+      ? `${restaurant.name} — ${restaurant.cuisine} in ${place}`
       : "Kitchen",
     description: restaurant
-      ? `${restaurant.tagline} Order ${restaurant.cuisine} from ${restaurant.name} in ${restaurant.neighbourhood} on ScalDive.`
+      ? `${restaurant.tagline} Order ${restaurant.cuisine} from ${restaurant.name} in ${place} on ScalDive.`
       : "Order food on ScalDive.",
     path: `/food/${slug}`,
     image: restaurant?.image.src,
@@ -29,7 +33,9 @@ export async function generateMetadata({
       ? [
           restaurant.name,
           `${restaurant.name} menu`,
+          `${restaurant.cuisine} ${city}`,
           `${restaurant.cuisine} ${restaurant.neighbourhood}`,
+          `food delivery ${city}`,
           `food delivery ${restaurant.neighbourhood}`,
           "food delivery Ghana",
           "ScalDive",

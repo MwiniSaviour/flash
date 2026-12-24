@@ -72,6 +72,7 @@ export default function RideHailingWaPage() {
                 "Ride booking in Wa, Ghana with upfront fares, ride classes and saved places.",
               path,
               serviceType: "Ride-hailing",
+              area: "Wa",
             }),
             faqNode(faqs),
           ],

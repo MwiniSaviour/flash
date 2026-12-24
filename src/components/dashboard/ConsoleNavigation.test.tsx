@@ -52,6 +52,7 @@ function business(id: string, kind: Business["kind"], name = id): Business {
     email: "",
     phone: "",
     neighbourhood: "",
+    city: "",
     about: "",
     status: "approved",
     createdAt: "2026-12-23T00:00:00.000Z",

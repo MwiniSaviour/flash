@@ -212,6 +212,7 @@ export interface Business {
   email: string;
   phone: string;
   neighbourhood: string;
+  city: string;
   about: string;
   status: BusinessStatus;
   settlement: SettlementSummary;
@@ -226,6 +227,7 @@ export interface Restaurant {
   tagline: string;
   cuisine: Cuisine;
   neighbourhood: string;
+  city: string;
   rating: number;
   ratingCount: number;
   /** Whole cedis — the base charge, before the distance is added. */

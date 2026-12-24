@@ -140,6 +140,7 @@ function restaurantRow(
     tagline: "Home cooking",
     cuisine: "ghanaian",
     neighbourhood: "Osu",
+    city: "Accra",
     rating: 4.8,
     rating_count: 120,
     delivery_fee: 8,

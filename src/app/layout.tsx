@@ -37,7 +37,7 @@ if (process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION) {
 export const metadata: Metadata = {
   metadataBase: new URL(getEnv().siteUrl),
   title: {
-    default: "ScalDive — Event Tickets, Food Delivery, Rides & Parcels in Wa, Ghana",
+    default: "ScalDive — Event Tickets, Food Delivery, Rides & Parcels in Ghana",
     template: "%s | ScalDive",
   },
   description: SITE_DESCRIPTION,
@@ -69,13 +69,13 @@ export const metadata: Metadata = {
     siteName: SITE_NAME,
     url: "/",
     locale: "en_GH",
-    title: "ScalDive — Event Tickets, Food Delivery, Rides & Parcels in Wa, Ghana",
+    title: "ScalDive — Event Tickets, Food Delivery, Rides & Parcels in Ghana",
     description: SITE_DESCRIPTION,
     images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: OG_IMAGE_ALT }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "ScalDive — Event Tickets, Food Delivery, Rides & Parcels in Wa, Ghana",
+    title: "ScalDive — Event Tickets, Food Delivery, Rides & Parcels in Ghana",
     description: SITE_DESCRIPTION,
     images: [{ url: OG_IMAGE, alt: OG_IMAGE_ALT }],
   },

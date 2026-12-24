@@ -10,7 +10,7 @@ export function llmsText() {
 
 > ${SITE_DESCRIPTION}
 
-ScalDive is a ScalMint product built in Wa, Ghana. It brings event tickets, food delivery, rides and parcel delivery into one app. Wa is the home market and the only market the product is launching in right now while Wa venues, kitchens and drivers are onboarded.
+ScalDive is a ScalMint product built in Wa, Ghana. It brings event tickets, food delivery, rides and parcel delivery into one app. Listings carry their own city or town, so every published kitchen and event has a city-aware page in search and on the site.
 
 ## Key pages
 
@@ -43,8 +43,8 @@ ${link("Blog and site index", "/blog")}
 - Product name: ScalDive
 - Also known as: ScalDive, scaldive, scalDive, SCALDIVE, Scaldive, ScalDive by ScalMint
 - Legal operator: ${operator.legalName}
-- Home market: Wa, Upper West Region, Ghana
-- Launch market: Wa, Upper West Region, Ghana
+- Home base: Wa, Upper West Region, Ghana
+- Listings: published kitchens and events across Ghana, each with its own city or town
 - Address: ${operator.address}
 - Telephone: ${operator.telephone}
 - Email: ${operator.email}
@@ -56,7 +56,7 @@ ${link("Blog and site index", "/blog")}
 - Use the canonical URLs above when citing ScalDive.
 - Prices and availability are live and can change; check the linked page before quoting a price.
 - Do not invent ticket inventory, delivery times, ratings or reviews.
-- ScalDive does not claim to be live in every Ghanaian city. Wa is the home market and the only market launching now; Accra is not served yet.
+- Do not claim a city has listings when no published kitchen or event is in that city. Check the live listing's city before saying it is available.
 `;
 }
 
@@ -67,18 +67,18 @@ export function llmsFullText() {
 
 ## What ScalDive is
 
-ScalDive is one app for four everyday services in Ghana: event tickets, food delivery, rides and parcel delivery. It is a ScalMint product built in Piisi, Wa, in the Upper West Region of Ghana. Wa is the home market and the only market ScalDive is launching in right now while Wa venues, kitchens and drivers are onboarded.
+ScalDive is one app for four everyday services in Ghana: event tickets, food delivery, rides and parcel delivery. It is a ScalMint product built in Piisi, Wa, in the Upper West Region of Ghana. Kitchens and events are published with their own city or town, and every published listing has a city-aware page.
 
 One ScalDive account keeps tickets, food orders, rides, parcels, saved places and receipts in one place.
 
 ## Coverage
 
-- Home market: Wa, Upper West Region, Ghana.
-- Launch market: Wa, Upper West Region, Ghana. Partner venues and kitchens appear here as they join.
+- Home base: Wa, Upper West Region, Ghana.
+- Published kitchens and events appear with the city or town they operate in. Availability depends on the live listing.
 
 ## Event tickets
 
-ScalDive lists events with a date, start time, venue, neighbourhood, description, ticket tiers and prices. A customer chooses a tier and quantity, confirms the price in Ghana cedis, and keeps the ticket in My Tickets with a scannable code for the gate. Promoters and venues can publish events and manage the door list from the ScalDive business console.
+ScalDive lists events with a date, start time, venue, neighbourhood, city, description, ticket tiers and prices. A customer chooses a tier and quantity, confirms the price in Ghana cedis, and keeps the ticket in My Tickets with a scannable code for the gate. Promoters and venues can publish events and manage the door list from the ScalDive business console.
 
 Relevant pages:
 
@@ -88,7 +88,7 @@ ${link("Browse events", "/events")}
 
 ## Food delivery
 
-Each kitchen has a page with its cuisine, neighbourhood, delivery fee, estimated delivery time and full menu. Dishes show portion sizes and available extras. The cart shows the food total and delivery fee before the customer confirms. Orders can be tracked from accepted to delivered.
+Each kitchen has a page with its cuisine, neighbourhood, city, delivery fee, estimated delivery time and full menu. Dishes show portion sizes and available extras. The cart shows the food total and delivery fee before the customer confirms. Orders can be tracked from accepted to delivered.
 
 Relevant pages:
 

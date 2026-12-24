@@ -43,6 +43,7 @@ export interface BusinessRow {
   email: string;
   phone: string;
   neighbourhood: string;
+  city: string;
   about: string;
   status: string;
   settlement_bank: string | null;
@@ -119,6 +120,7 @@ export interface RestaurantRow {
   tagline: string;
   cuisine: string;
   neighbourhood: string;
+  city: string;
   rating: number;
   rating_count: number;
   delivery_fee: number;

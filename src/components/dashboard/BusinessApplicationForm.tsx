@@ -34,6 +34,7 @@ export function BusinessApplicationForm() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [neighbourhood, setNeighbourhood] = useState("");
+  const [city, setCity] = useState("");
   const [about, setAbout] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [declared, setDeclared] = useState(false);
@@ -58,6 +59,7 @@ export function BusinessApplicationForm() {
         name,
         phone,
         neighbourhood,
+        city,
         about,
         acceptedTerms: agreed,
         declaration: declared,
@@ -192,7 +194,18 @@ export function BusinessApplicationForm() {
           <input
             value={neighbourhood}
             onChange={(event) => setNeighbourhood(event.target.value)}
-            placeholder="Wa, Upper West"
+            placeholder="Osu"
+            className="h-12 w-full rounded-[12px] border border-line bg-surface px-3.5 text-[14px] text-ink placeholder:text-muted focus:border-brand/50 focus:outline-none"
+          />
+        </label>
+
+        <label className="mt-3 block">
+          <span className="mb-1.5 block text-[12px] font-semibold text-muted">City</span>
+          <input
+            data-field="city"
+            value={city}
+            onChange={(event) => setCity(event.target.value)}
+            placeholder="Accra"
             className="h-12 w-full rounded-[12px] border border-line bg-surface px-3.5 text-[14px] text-ink placeholder:text-muted focus:border-brand/50 focus:outline-none"
           />
         </label>
@@ -246,7 +259,7 @@ export function BusinessApplicationForm() {
           <span>
             <span className="font-bold text-ink">Declaration of intent.</span> I declare that the
             information I have provided is true and complete, and that I intend to operate this
-            business lawfully in Wa in accordance with ScalDive&apos;s Terms of Service.
+            business lawfully in Ghana in accordance with ScalDive&apos;s Terms of Service.
           </span>
         </label>
 

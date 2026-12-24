@@ -101,7 +101,7 @@ export function RestaurantDetail({ restaurant }: { restaurant: Restaurant }) {
           </span>,
           <span key="place" className="flex items-center gap-1.5">
             <Fact icon="map-pin" />
-            {restaurant.neighbourhood} · {distance(restaurant.distanceKm)}
+            {[restaurant.neighbourhood, restaurant.city].filter(Boolean).join(", ")} · {distance(restaurant.distanceKm)}
           </span>,
         ]}
       />

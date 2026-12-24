@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
 import { SignInPrompt } from "@/components/flash/SignInPrompt";
 import { ParcelScreen } from "@/components/parcel/ParcelScreen";
@@ -9,15 +8,17 @@ import { pageSeo } from "@/lib/seo";
 import { breadcrumbNode, serviceNode } from "@/lib/structured-data";
 
 export const metadata: Metadata = pageSeo({
-  title: "Send a Parcel in Wa — Documents, Electronics & Groceries",
+  title: "Send a Parcel in Ghana — Documents, Electronics & Groceries",
   description:
-    "Send a parcel in Wa with ScalDive. Book a courier for documents, electronics, clothes or groceries, see the fare before you confirm and track the delivery.",
+    "Send a parcel in Ghana with ScalDive. Book a courier for documents, electronics, clothes or groceries, see the fare before you confirm and track the delivery.",
   path: "/parcel",
   keywords: [
-    "parcel delivery Wa",
-    "courier Wa",
+    "parcel delivery Ghana",
+    "courier Ghana",
     "send a parcel Ghana",
-    "delivery service Wa",
+    "delivery service Ghana",
+    "parcel delivery Accra",
+    "parcel delivery Wa",
   ],
 });
 
@@ -33,7 +34,7 @@ export default async function ParcelPage() {
             serviceNode({
               name: "ScalDive parcel delivery",
               description:
-                "Send documents, electronics, clothes, groceries and small packages across Wa with ScalDive.",
+                "Send documents, electronics, clothes, groceries and small packages across Ghana with ScalDive.",
               path: "/parcel",
               serviceType: "Parcel delivery",
             }),
@@ -52,36 +53,6 @@ export default async function ParcelPage() {
           body="Sign in to save a courier booking and track it all the way to the recipient."
         />
       )}
-      <section className="mx-auto max-w-[680px] px-5 pb-8 pt-2">
-        <h2 className="text-[18px] font-bold leading-tight tracking-[-0.02em] text-ink">
-          Send a parcel in Wa
-        </h2>
-        <p className="mt-2 text-[13px] leading-relaxed text-muted">
-          ScalDive is built in Wa and Wa leads the roadmap. Choose the parcel type, describe what
-          is inside, set the pickup and drop-off, see the fare in Ghana cedis and track the
-          delivery to the recipient.
-        </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Link
-            href="/parcel-delivery-wa"
-            className="inline-flex h-9 items-center rounded-full border border-line bg-surface px-3.5 text-[12px] font-semibold text-brand-ink"
-          >
-            Parcel delivery in Wa
-          </Link>
-          <Link
-            href="/wa"
-            className="inline-flex h-9 items-center rounded-full border border-line bg-surface px-3.5 text-[12px] font-semibold text-brand-ink"
-          >
-            ScalDive in Wa
-          </Link>
-          <Link
-            href="/ride"
-            className="inline-flex h-9 items-center rounded-full border border-line bg-surface px-3.5 text-[12px] font-semibold text-brand-ink"
-          >
-            Book a ride
-          </Link>
-        </div>
-      </section>
     </>
   );
 }

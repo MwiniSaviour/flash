@@ -14,13 +14,17 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const event = await publicReads.event(slug);
+  const city = event ? event.city || event.neighbourhood || "Ghana" : "";
+  const place = event
+    ? [event.neighbourhood, city].filter(Boolean).join(", ") || city
+    : "";
 
   return pageSeo({
     title: event
-      ? `${event.title} — ${event.venue}, ${event.city} Tickets`
+      ? `${event.title} — ${event.venue}, ${city} Tickets`
       : "Event Tickets",
     description: event
-      ? `${event.description} Get tickets for ${event.title} at ${event.venue}, ${event.neighbourhood}, ${event.city} on ScalDive.`
+      ? `${event.description} Get tickets for ${event.title} at ${event.venue}, ${place} on ScalDive.`
       : "Tickets on ScalDive.",
     path: `/events/${slug}`,
     image: event?.image.src,
@@ -30,9 +34,9 @@ export async function generateMetadata({
       ? [
           event.title,
           `${event.title} tickets`,
-          `${event.title} ${event.city}`,
+          `${event.title} ${city}`,
           `${event.venue} events`,
-          `${event.city} events`,
+          `${city} events`,
           "event tickets Ghana",
           "ScalDive",
         ]

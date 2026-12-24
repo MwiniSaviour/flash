@@ -1,4 +1,4 @@
-import type { Event, Restaurant } from "@/lib/flash/types";
+import type { Event, MenuItem, Restaurant } from "@/lib/flash/types";
 import { operator } from "@/lib/legal/entity";
 import {
   BRAND_NAME_VARIANTS,
@@ -16,7 +16,16 @@ const REGION_BY_CITY: Record<string, string> = {
 };
 
 function regionFor(city: string) {
-  return REGION_BY_CITY[city] ?? "Ghana";
+  return REGION_BY_CITY[city.trim()] || undefined;
+}
+
+function postalAddress(city: string, region: string | undefined) {
+  return {
+    "@type": "PostalAddress",
+    addressLocality: city,
+    ...(region ? { addressRegion: region } : {}),
+    addressCountry: "GH",
+  };
 }
 
 export function organizationNode(): SchemaNode {
@@ -43,7 +52,9 @@ export function organizationNode(): SchemaNode {
     },
     areaServed: [
       { "@type": "City", name: "Wa" },
+      { "@type": "City", name: "Accra" },
       { "@type": "AdministrativeArea", name: "Upper West Region" },
+      { "@type": "AdministrativeArea", name: "Greater Accra Region" },
       { "@type": "Country", name: "Ghana" },
     ],
     contactPoint: {
@@ -165,6 +176,14 @@ export function webPageNode({
 }
 
 export function eventNode(event: Event): SchemaNode {
+  const city = event.city || event.neighbourhood;
+  const region = regionFor(city);
+  const today = new Date().toISOString().slice(0, 10);
+  const past = event.date < today;
+  const soldOut =
+    event.tiers.length > 0 &&
+    event.tiers.every((tier) => tier.salesClosed || tier.available <= 0);
+
   return {
     "@type": "Event",
     "@id": `${absoluteUrl(`/events/${event.slug}`)}#event`,
@@ -179,27 +198,30 @@ export function eventNode(event: Event): SchemaNode {
     location: {
       "@type": "Place",
       name: event.venue,
-      address: {
-        "@type": "PostalAddress",
-        addressLocality: event.neighbourhood,
-        addressRegion: regionFor(event.city),
-        addressCountry: "GH",
-      },
+      address: postalAddress(city, region),
     },
-    offers: {
-      "@type": "Offer",
-      url: absoluteUrl(`/events/${event.slug}`),
-      priceCurrency: "GHS",
-      lowPrice: event.priceFrom,
-      availability: "https://schema.org/InStock",
-      seller: { "@id": `${absoluteUrl("/")}#organization` },
-    },
+    ...(past
+      ? {}
+      : {
+          offers: {
+            "@type": "Offer",
+            url: absoluteUrl(`/events/${event.slug}`),
+            priceCurrency: "GHS",
+            lowPrice: event.priceFrom,
+            availability: soldOut
+              ? "https://schema.org/SoldOut"
+              : "https://schema.org/InStock",
+            seller: { "@id": `${absoluteUrl("/")}#organization` },
+          },
+        }),
     organizer: { "@id": `${absoluteUrl("/")}#organization` },
     inLanguage: "en-GH",
   };
 }
 
 export function restaurantNode(restaurant: Restaurant): SchemaNode {
+  const city = restaurant.city || restaurant.neighbourhood;
+
   return {
     "@type": "Restaurant",
     "@id": `${absoluteUrl(`/food/${restaurant.slug}`)}#restaurant`,
@@ -209,11 +231,30 @@ export function restaurantNode(restaurant: Restaurant): SchemaNode {
     image: absoluteUrl(restaurant.image.src),
     servesCuisine: [restaurant.cuisine],
     hasMenu: absoluteUrl(`/food/${restaurant.slug}`),
-    address: {
-      "@type": "PostalAddress",
-      addressLocality: restaurant.neighbourhood,
-      addressRegion: "Upper West",
-      addressCountry: "GH",
+    address: postalAddress(city, regionFor(city)),
+    inLanguage: "en-GH",
+  };
+}
+
+export function menuItemNode(restaurant: Restaurant, item: MenuItem): SchemaNode {
+  const path = `/food/${restaurant.slug}/dish/${item.id}`;
+
+  return {
+    "@type": "MenuItem",
+    "@id": `${absoluteUrl(path)}#menuitem`,
+    name: item.name,
+    description: item.description,
+    url: absoluteUrl(path),
+    image: absoluteUrl(item.image.src),
+    offers: {
+      "@type": "Offer",
+      url: absoluteUrl(path),
+      price: item.price,
+      priceCurrency: "GHS",
+      availability: "https://schema.org/InStock",
+    },
+    isPartOf: {
+      "@id": `${absoluteUrl(`/food/${restaurant.slug}`)}#restaurant`,
     },
     inLanguage: "en-GH",
   };
@@ -224,11 +265,13 @@ export function serviceNode({
   description,
   path,
   serviceType,
+  area = "Ghana",
 }: {
   name: string;
   description: string;
   path: string;
   serviceType: string;
+  area?: "Ghana" | "Wa";
 }): SchemaNode {
   return {
     "@type": "Service",
@@ -238,11 +281,14 @@ export function serviceNode({
     serviceType,
     url: absoluteUrl(path),
     provider: { "@id": `${absoluteUrl("/")}#organization` },
-    areaServed: [
-      { "@type": "City", name: "Wa" },
-      { "@type": "AdministrativeArea", name: "Upper West Region" },
-      { "@type": "Country", name: "Ghana" },
-    ],
+    areaServed:
+      area === "Wa"
+        ? [
+            { "@type": "City", name: "Wa" },
+            { "@type": "AdministrativeArea", name: "Upper West Region" },
+            { "@type": "Country", name: "Ghana" },
+          ]
+        : [{ "@type": "Country", name: "Ghana" }],
     availableChannel: {
       "@type": "ServiceChannel",
       serviceUrl: absoluteUrl(path),

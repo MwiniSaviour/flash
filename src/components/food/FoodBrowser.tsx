@@ -40,7 +40,7 @@ export function FoodBrowser({
       const inFilter = active === "All" || restaurant.cuisine === active;
       const inQuery =
         term.length === 0 ||
-        [restaurant.name, restaurant.tagline, restaurant.cuisine, restaurant.neighbourhood]
+        [restaurant.name, restaurant.tagline, restaurant.cuisine, restaurant.neighbourhood, restaurant.city]
           .join(" ")
           .toLowerCase()
           .includes(term);

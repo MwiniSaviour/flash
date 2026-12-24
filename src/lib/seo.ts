@@ -5,17 +5,17 @@ import { getEnv } from "@/lib/env";
 /**
  * Shared search and social metadata.
  *
- * ScalDive is a Wa-first product: the town is the home market and the entity
- * the site is built to be found for.
+ * ScalDive lists real kitchens and events across Ghana. The site-level copy is
+ * country-wide; city-specific landing pages keep their own local wording.
  */
 export const SITE_NAME = "ScalDive";
 export const SITE_LEGAL_NAME = "ScalMint";
 export const SITE_TAGLINE = "Tickets, food, rides and parcels in one app";
 export const SITE_DESCRIPTION =
-  "ScalDive brings event tickets, food delivery, rides and parcel delivery to Wa, Ghana.";
+  "ScalDive brings event tickets, food delivery, rides and parcel delivery across Ghana.";
 export const OG_IMAGE = "/og-image.png";
 export const OG_IMAGE_ALT =
-  "ScalDive — event tickets, food delivery, rides and parcels in Wa, Ghana";
+  "ScalDive — event tickets, food delivery, rides and parcels in Ghana";
 
 export const BRAND_NAME_VARIANTS = [
   "ScalDive",
@@ -33,20 +33,31 @@ export const SITE_KEYWORDS = [
   "ScalMint Wa",
   "ScalDive Wa",
   "ScalDive Ghana",
+  "event tickets Ghana",
   "event tickets Wa",
   "event tickets Wa Ghana",
+  "event tickets Accra",
   "buy tickets Wa",
   "concerts Wa",
+  "concerts Ghana",
   "things to do in Wa",
+  "things to do in Ghana",
+  "food delivery Ghana",
   "food delivery Wa",
+  "food delivery Accra",
   "order food online Wa",
   "restaurants Wa",
+  "restaurants Accra",
+  "ride hailing Ghana",
   "ride hailing Wa",
   "book a taxi Wa",
+  "taxi Ghana",
   "keke Wa",
   "trotro Wa",
+  "parcel delivery Ghana",
   "parcel delivery Wa",
   "courier Wa",
+  "courier Ghana",
   "send a parcel Wa",
   "tickets food rides parcels Ghana",
 ];

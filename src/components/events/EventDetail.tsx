@@ -90,7 +90,7 @@ export function EventDetail({ event }: { event: Event }) {
       <div className="px-5 pt-5">
         <p className="text-[12.5px] font-medium text-muted">{event.venue}</p>
         <p className="mt-0.5 text-[12.5px] text-muted">
-          {event.neighbourhood}, {event.city} · {event.distanceKm} km away
+          {[event.neighbourhood, event.city].filter(Boolean).join(", ")} · {event.distanceKm} km away
         </p>
 
         <section className="mt-5">

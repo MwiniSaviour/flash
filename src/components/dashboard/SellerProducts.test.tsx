@@ -171,4 +171,39 @@ describe("SellerProducts", () => {
     const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
   });
+
+  it("asks for a city when adding an event instead of defaulting to Wa", () => {
+    render(
+      <ToastProvider>
+        <SellerProducts
+          userId="user-1"
+          events={[]}
+          restaurants={[]}
+          kinds={["events"]}
+        />
+      </ToastProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Add event" }));
+
+    const city = screen.getByLabelText("City") as HTMLInputElement;
+    expect(city.value).toBe("");
+  });
+
+  it("asks for a city when adding a kitchen", () => {
+    render(
+      <ToastProvider>
+        <SellerProducts
+          userId="user-1"
+          events={[]}
+          restaurants={[]}
+          kinds={["restaurant"]}
+        />
+      </ToastProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Add kitchen" }));
+
+    expect(screen.getByLabelText("City")).toBeTruthy();
+  });
 });

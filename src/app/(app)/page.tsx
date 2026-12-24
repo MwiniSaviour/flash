@@ -21,7 +21,7 @@ import { collectionNode, webPageNode } from "@/lib/structured-data";
 
 export const metadata: Metadata = {
   ...pageSeo({
-    title: "ScalDive — Event Tickets, Food Delivery, Rides & Parcels in Wa, Ghana",
+    title: "ScalDive — Event Tickets, Food Delivery, Rides & Parcels in Ghana",
     absoluteTitle: true,
     description: SITE_DESCRIPTION,
     path: "/",
@@ -49,10 +49,10 @@ export default async function HomePage() {
 
   const inCity = <T,>(items: T[], placeOf: (item: T) => string | null) =>
     filterByCity(items, city, placeOf);
-  const cityEvents = inCity(upcoming, (event) => event.city ?? event.neighbourhood);
-  const cityTrendingEvents = inCity(trendingEvents, (event) => event.city ?? event.neighbourhood);
-  const cityRestaurants = inCity(restaurants, (restaurant) => restaurant.neighbourhood);
-  const cityTrendingFood = inCity(await publicReads.trendingRestaurants(2), (restaurant) => restaurant.neighbourhood);
+  const cityEvents = inCity(upcoming, (event) => event.city || event.neighbourhood);
+  const cityTrendingEvents = inCity(trendingEvents, (event) => event.city || event.neighbourhood);
+  const cityRestaurants = inCity(restaurants, (restaurant) => restaurant.city || restaurant.neighbourhood);
+  const cityTrendingFood = inCity(await publicReads.trendingRestaurants(2), (restaurant) => restaurant.city || restaurant.neighbourhood);
   const featured = cityEvents.find((event) => event.featured) ?? cityEvents[0];
   const moreEvents = cityEvents.filter((event) => event.id !== featured?.id).slice(0, 4);
 
@@ -141,26 +141,27 @@ export default async function HomePage() {
           "@context": "https://schema.org",
           "@graph": [
             webPageNode({
-              name: "ScalDive — tickets, food, rides and parcels in Wa, Ghana",
+              name: "ScalDive — tickets, food, rides and parcels in Ghana",
               description: SITE_DESCRIPTION,
               path: "/",
             }),
             collectionNode({
-              name: "ScalDive services in Wa",
-              description: "Event tickets, food delivery, rides and parcel delivery in Wa, Ghana.",
+              name: "ScalDive services in Ghana",
+              description: "Event tickets, food delivery, rides and parcel delivery across Ghana.",
               path: "/",
               items: [
-                { name: "Event tickets in Wa", path: "/event-tickets-wa" },
-                { name: "Food delivery in Wa", path: "/food-delivery-wa" },
-                { name: "Rides in Wa", path: "/ride-hailing-wa" },
-                { name: "Parcel delivery in Wa", path: "/parcel-delivery-wa" },
+                { name: "Event tickets", path: "/events" },
+                { name: "Food delivery", path: "/food" },
+                { name: "Rides", path: "/ride" },
+                { name: "Parcel delivery", path: "/parcel" },
+                { name: "ScalDive in Wa", path: "/wa" },
               ],
             }),
           ],
         }}
       />
       <h1 className="sr-only">
-        ScalDive — event tickets, food delivery, rides and parcels in Wa, Ghana
+        ScalDive — event tickets, food delivery, rides and parcels in Ghana
       </h1>
 
       {user ? (

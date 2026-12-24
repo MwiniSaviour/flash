@@ -79,6 +79,7 @@ const writes: [string, () => Promise<unknown>][] = [
         name: "Kitchen",
         phone: "",
         neighbourhood: "",
+        city: "Accra",
         about: "",
         acceptedTerms: true,
         declaration: true,
@@ -108,7 +109,8 @@ const writes: [string, () => Promise<unknown>][] = [
         businessId: "biz-1",
         title: "Show",
         venue: "Venue",
-        neighbourhood: "",
+        neighbourhood: "Osu",
+        city: "Accra",
         date: "2026-12-01",
         startTime: "19:00",
         endTime: "22:00",
@@ -157,7 +159,8 @@ const writes: [string, () => Promise<unknown>][] = [
         eventId: "evt-1",
         title: "Show",
         venue: "Venue",
-        neighbourhood: "",
+        neighbourhood: "Osu",
+        city: "Accra",
         date: "2026-12-01",
         startTime: "19:00",
         endTime: "22:00",
@@ -240,7 +243,8 @@ const application = {
   kind: "restaurant" as const,
   name: "Ama's Kitchen",
   phone: "024 000 0000",
-  neighbourhood: "Wa",
+  neighbourhood: "Osu",
+  city: "Accra",
   about: "Home cooking",
   acceptedTerms: true,
   declaration: true,
@@ -294,8 +298,14 @@ describe("applyForBusiness", () => {
     const kitchen = inserted.find((row) => row.table === "restaurants")?.payload;
     expect(kitchen?.owner_user_id).toBe("user-1");
     expect(kitchen?.seller_user_id).toBe("user-1");
+    expect(kitchen?.neighbourhood).toBe("Osu");
+    expect(kitchen?.city).toBe("Accra");
     expect(kitchen?.image_src).toBe("");
     expect(kitchen?.image_alt).toBe("");
+
+    const business = inserted.find((row) => row.table === "businesses")?.payload;
+    expect(business?.neighbourhood).toBe("Osu");
+    expect(business?.city).toBe("Accra");
 
     const mirroredProfile = inserted.find((row) => row.table === "profiles")?.payload;
     expect(mirroredProfile?.role).toBe("business");
@@ -313,6 +323,16 @@ describe("applyForBusiness", () => {
       data: { id: expect.stringMatching(/^biz_/), status: "pending" },
     });
     expect(state.roleGrants).toEqual(["user-1"]);
+  });
+
+  it("requires a city before writing an application", async () => {
+    const { client, inserted } = fakeApplyClient();
+    state.client = client;
+
+    const result = await actions.applyForBusiness({ ...application, city: "  " });
+
+    expect(result).toEqual({ ok: false, error: "Tell customers which city this is in." });
+    expect(inserted).toEqual([]);
   });
 
   it("stops before writing a business when the seller row cannot be saved", async () => {
@@ -500,12 +520,32 @@ describe("seller image rules on catalog writes", () => {
     expect(result).toEqual({ ok: false, error: "Upload a photo before saving." });
   });
 
+  it("requires a city when publishing an event", async () => {
+    const result = await actions.publishEvent({
+      businessId: "biz-1",
+      title: "Show",
+      venue: "Venue",
+      neighbourhood: "Osu",
+      city: "",
+      date: "2026-12-01",
+      startTime: "19:00",
+      endTime: "22:00",
+      tierName: "General Admission",
+      price: 10,
+      capacity: 100,
+      imageSrc: POSTER,
+    });
+
+    expect(result).toEqual({ ok: false, error: "Tell customers which city this is in." });
+  });
+
   it("requires an owned upload when publishing an event", async () => {
     const result = await actions.publishEvent({
       businessId: "biz-1",
       title: "Show",
       venue: "Venue",
-      neighbourhood: "",
+      neighbourhood: "Osu",
+      city: "Accra",
       date: "2026-12-01",
       startTime: "19:00",
       endTime: "22:00",
@@ -586,13 +626,73 @@ describe("seller image rules on catalog writes", () => {
       eventId: "evt-1",
       title: "Show",
       venue: "Venue",
-      neighbourhood: "",
+      neighbourhood: "Osu",
+      city: "Accra",
       date: "2026-12-01",
       startTime: "19:00",
       endTime: "22:00",
     });
 
     expect(result).toEqual({ ok: false, error: "Upload a photo before saving." });
+    expect(updates).toEqual([]);
+  });
+
+  it("saves the city when updating an event", async () => {
+    const { client, updates } = fakeEditClient({
+      id: "evt-1",
+      image_src: POSTER,
+      image_alt: "Poster",
+      seller_user_id: "user-1",
+      owner_user_id: "user-1",
+      business_id: "biz-1",
+      slug: "jazz-night",
+    });
+    state.client = client;
+
+    const result = await actions.updateEvent({
+      businessId: "biz-1",
+      eventId: "evt-1",
+      title: "Show",
+      venue: "Venue",
+      neighbourhood: "Osu",
+      city: "Accra",
+      date: "2026-12-01",
+      startTime: "19:00",
+      endTime: "22:00",
+    });
+
+    expect(result).toEqual({ ok: true, data: { id: "evt-1" } });
+    expect(updates.find((u) => u.table === "events")?.payload).toMatchObject({
+      neighbourhood: "Osu",
+      city: "Accra",
+    });
+  });
+
+  it("requires a city when updating an event", async () => {
+    const { client, updates } = fakeEditClient({
+      id: "evt-1",
+      image_src: POSTER,
+      image_alt: "Poster",
+      seller_user_id: "user-1",
+      owner_user_id: "user-1",
+      business_id: "biz-1",
+      slug: "jazz-night",
+    });
+    state.client = client;
+
+    const result = await actions.updateEvent({
+      businessId: "biz-1",
+      eventId: "evt-1",
+      title: "Show",
+      venue: "Venue",
+      neighbourhood: "Osu",
+      city: "",
+      date: "2026-12-01",
+      startTime: "19:00",
+      endTime: "22:00",
+    });
+
+    expect(result).toEqual({ ok: false, error: "Tell customers which city this is in." });
     expect(updates).toEqual([]);
   });
 });

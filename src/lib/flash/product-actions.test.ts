@@ -5,6 +5,9 @@ const state = vi.hoisted(() => ({
   userId: "user-1" as string | null,
   owner: "user-1",
   existingImageSrc: "" as string,
+  approvedBusiness: true,
+  tables: [] as string[],
+  inserts: [] as { table: string; payload: Record<string, unknown> }[],
   updates: [] as { patch: Record<string, unknown>; id: string }[],
 }));
 
@@ -21,9 +24,13 @@ vi.mock("@/lib/auth/server", () => ({
   currentUserId: async () => state.userId,
 }));
 vi.mock("./console-access", () => ({ canOpenBusinessConsole: async () => true }));
+vi.mock("./repository", () => ({
+  getApprovedBusiness: async (kind: string) =>
+    state.approvedBusiness ? { id: "biz-1", kind, status: "approved" } : undefined,
+}));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: () => ({
+    from: (table: string) => ({
       select: () => ({
         eq: () => ({
           maybeSingle: async () => ({
@@ -36,6 +43,15 @@ vi.mock("@/lib/supabase/admin", () => ({
           }),
         }),
       }),
+      insert: (payload: Record<string, unknown>) => {
+        state.tables.push(table);
+        state.inserts.push({ table, payload });
+        return {
+          select: () => ({
+            single: async () => ({ data: { id: "new-id" }, error: null }),
+          }),
+        };
+      },
       update: (patch: Record<string, unknown>) => ({
         eq: async (_column: string, id: string) => {
           state.updates.push({ patch, id });
@@ -53,6 +69,9 @@ beforeEach(() => {
   state.userId = "user-1";
   state.owner = "user-1";
   state.existingImageSrc = "" as string;
+  state.approvedBusiness = true;
+  state.tables = [];
+  state.inserts = [];
   state.updates = [];
 });
 
@@ -64,6 +83,7 @@ const values = {
   id: "evt-1",
   title: "Test event",
   venue: "Wa",
+  city: "Accra",
   event_date: "2026-12-31",
   start_time: "19:00",
   end_time: "22:00",
@@ -131,6 +151,63 @@ describe("saveProduct", () => {
     const result = await saveProduct("event", { ...values, image_src: "" });
 
     expect(result).toEqual({ ok: false, error: "Upload a photo before saving." });
+  });
+
+  it("requires a real city when saving a product", async () => {
+    const result = await saveProduct("event", { ...values, city: "" });
+
+    expect(result).toEqual({ ok: false, error: "Tell customers which city this is in." });
+    expect(state.updates).toEqual([]);
+  });
+
+  it("requires an approved business before a seller can publish a new product", async () => {
+    state.approvedBusiness = false;
+
+    const result = await saveProduct("event", { ...values, id: "" });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Your application is not approved yet, so you cannot publish yet.",
+    });
+    expect(state.inserts).toEqual([]);
+  });
+
+  it("creates an event with its city and approved business", async () => {
+    const result = await saveProduct("event", { ...values, id: "" });
+
+    expect(result).toEqual({ ok: true, id: "new-id" });
+    expect(state.tables).toEqual(["events"]);
+    expect(state.inserts).toHaveLength(1);
+    expect(state.inserts[0].payload).toMatchObject({
+      title: "Test event",
+      city: "Accra",
+      business_id: "biz-1",
+      owner_user_id: "user-1",
+    });
+  });
+
+  it("creates a kitchen with its city and approved business", async () => {
+    const result = await saveProduct("restaurant", {
+      name: "Test kitchen",
+      tagline: "Home cooking",
+      cuisine: "Ghanaian",
+      neighbourhood: "Osu",
+      city: "Accra",
+      delivery_fee: 10,
+      eta_minutes: 30,
+      distance_km: 1,
+      image_src: POSTER,
+    });
+
+    expect(result).toEqual({ ok: true, id: "new-id" });
+    expect(state.tables).toEqual(["restaurants"]);
+    expect(state.inserts[0].payload).toMatchObject({
+      name: "Test kitchen",
+      neighbourhood: "Osu",
+      city: "Accra",
+      business_id: "biz-1",
+      owner_user_id: "user-1",
+    });
   });
 });
 

@@ -63,7 +63,7 @@ function tablesIn(sql) {
   }
 
   // A later migration may add a column to a table an earlier one created.
-  const added = /alter table public\.(\w+)\s+add column (\w+)\s+/g;
+  const added = /alter table public\.(\w+)\s+add column (?:if not exists )?(\w+)\s+/g;
 
   for (const match of sql.matchAll(added)) {
     const [, table, column] = match;

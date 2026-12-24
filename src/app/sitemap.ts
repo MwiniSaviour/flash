@@ -11,8 +11,8 @@ export const revalidate = 3600;
  * Account and console routes stay out because they carry private data.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const base = getEnv().siteUrl;
-  const now = new Date();
+  const base = getEnv().siteUrl.replace(/\/+$/, "");
+  const today = new Date().toISOString().slice(0, 10);
 
   const [events, restaurants] = await Promise.all([
     listEvents().catch(() => []),
@@ -53,21 +53,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const staticRoutes: MetadataRoute.Sitemap = publicPaths.map((item) => ({
     url: `${base}${item.path}`,
-    lastModified: now,
     changeFrequency: item.changeFrequency,
     priority: item.priority,
   }));
 
-  const eventRoutes: MetadataRoute.Sitemap = events.map((event) => ({
-    url: `${base}/events/${event.slug}`,
-    lastModified: now,
-    changeFrequency: "weekly",
-    priority: 0.65,
-  }));
+  const eventRoutes: MetadataRoute.Sitemap = events
+    .filter((event) => event.date >= today)
+    .map((event) => ({
+      url: `${base}/events/${event.slug}`,
+      changeFrequency: "weekly",
+      priority: 0.65,
+    }));
 
   const foodRoutes: MetadataRoute.Sitemap = restaurants.map((restaurant) => ({
     url: `${base}/food/${restaurant.slug}`,
-    lastModified: now,
     changeFrequency: "weekly",
     priority: 0.65,
   }));

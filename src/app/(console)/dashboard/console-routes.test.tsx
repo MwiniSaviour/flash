@@ -112,6 +112,7 @@ function business(
     email: "",
     phone: "",
     neighbourhood: "",
+    city: "",
     about: "",
     status,
     createdAt: "2026-12-23T00:00:00.000Z",

@@ -71,6 +71,7 @@ export default function EventTicketsWaPage() {
                 "Event ticket discovery and booking for Wa, Ghana, with tickets stored in the ScalDive app.",
               path,
               serviceType: "Event ticketing",
+              area: "Wa",
             }),
             faqNode(faqs),
           ],

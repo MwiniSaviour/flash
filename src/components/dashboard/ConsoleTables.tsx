@@ -452,6 +452,7 @@ const EVENT_FIELDS: DrawerField[] = [
   { type: "text", name: "title", label: "Event name" },
   { type: "text", name: "venue", label: "Venue" },
   { type: "text", name: "neighbourhood", label: "Neighbourhood" },
+  { type: "text", name: "city", label: "City" },
   { type: "date", name: "date", label: "Date" },
   { type: "text", name: "startTime", label: "Starts (HH:MM)" },
   { type: "text", name: "endTime", label: "Ends (HH:MM)" },
@@ -493,9 +494,9 @@ export function EventsTable({
 
     return {
       id: event.id,
-      search: `${event.title} ${event.venue} ${event.neighbourhood} ${status}`,
+      search: `${event.title} ${event.venue} ${event.neighbourhood} ${event.city} ${status}`,
       filterValue: status,
-      export: [event.title, event.date, event.venue, event.capacity, status],
+      export: [event.title, event.date, event.venue, event.neighbourhood, event.city, event.capacity, status],
       details: (
         <DetailGrid
           items={[
@@ -504,6 +505,7 @@ export function EventsTable({
             { label: "Time", value: `${event.startTime} – ${event.endTime}` },
             { label: "Venue", value: event.venue },
             { label: "Area", value: event.neighbourhood },
+            { label: "City", value: event.city },
             { label: "Going", value: event.going },
             { label: "Capacity", value: event.capacity },
             { label: "Status", value: status },
@@ -568,6 +570,7 @@ export function EventsTable({
             title: "",
             venue: "",
             neighbourhood: "",
+            city: "",
             date: "",
             startTime: "18:00",
             endTime: "22:00",
@@ -587,6 +590,7 @@ export function EventsTable({
               title: String(values.title),
               venue: String(values.venue),
               neighbourhood: String(values.neighbourhood),
+              city: String(values.city),
               date: String(values.date),
               startTime: String(values.startTime),
               endTime: String(values.endTime),
@@ -614,6 +618,7 @@ export function EventsTable({
             title: editing.title,
             venue: editing.venue,
             neighbourhood: editing.neighbourhood,
+            city: editing.city,
             date: editing.date,
             startTime: editing.startTime,
             endTime: editing.endTime,
@@ -628,6 +633,7 @@ export function EventsTable({
               title: String(values.title),
               venue: String(values.venue),
               neighbourhood: String(values.neighbourhood),
+              city: String(values.city),
               date: String(values.date),
               startTime: String(values.startTime),
               endTime: String(values.endTime),

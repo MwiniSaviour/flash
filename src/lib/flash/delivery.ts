@@ -157,7 +157,7 @@ export function orderToDelivery(order: OrderWithLinesRow): Delivery {
     status,
     statusLabel: ORDER_LABEL[order.status] ?? "Pending delivery",
     from: restaurant?.name ?? "The kitchen",
-    fromPlace: restaurant?.neighbourhood ?? "Wa",
+    fromPlace: restaurant?.neighbourhood || restaurant?.city || "",
     to: street,
     toPlace: area,
     progress: live ? (ORDER_PROGRESS[order.status] ?? 0) : 0,

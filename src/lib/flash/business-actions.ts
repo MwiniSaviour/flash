@@ -46,6 +46,7 @@ export type BusinessInput = {
   name: string;
   phone: string;
   neighbourhood: string;
+  city: string;
   about: string;
   acceptedTerms: boolean;
   declaration: boolean;
@@ -78,6 +79,8 @@ export async function applyForBusiness(
 
   const name = input.name.trim();
   if (!name) return { ok: false, error: "Tell us the name of the business." };
+  const city = input.city.trim();
+  if (!city) return { ok: false, error: "Tell customers which city this is in." };
   if (!input.acceptedTerms) {
     return { ok: false, error: "Agree to the Terms of Service and Privacy Policy to continue." };
   }
@@ -140,6 +143,7 @@ export async function applyForBusiness(
     email,
     phone: input.phone.trim(),
     neighbourhood: input.neighbourhood.trim(),
+    city,
     about: input.about.trim(),
     status: "pending",
   });
@@ -154,6 +158,7 @@ export async function applyForBusiness(
       tagline: "",
       cuisine: "Ghanaian",
       neighbourhood: input.neighbourhood.trim(),
+      city,
       rating: 0,
       rating_count: 0,
       delivery_fee: 0,
@@ -467,6 +472,7 @@ export async function publishEvent(input: {
   title: string;
   venue: string;
   neighbourhood: string;
+  city: string;
   date: string;
   startTime: string;
   endTime: string;
@@ -479,6 +485,8 @@ export async function publishEvent(input: {
   const title = input.title.trim();
   if (!title) return { ok: false, error: "Give the event a name." };
   if (!input.venue.trim()) return { ok: false, error: "Where is it happening?" };
+  const city = input.city.trim();
+  if (!city) return { ok: false, error: "Tell customers which city this is in." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) {
     return { ok: false, error: "Pick the date." };
   }
@@ -512,7 +520,7 @@ export async function publishEvent(input: {
     description: input.title.trim(),
     venue: input.venue.trim(),
     neighbourhood: input.neighbourhood.trim(),
-    city: "Wa",
+    city,
     distance_km: 0,
     seller_user_id: gate.userId,
     event_date: input.date,
@@ -554,6 +562,7 @@ export async function publishEvent(input: {
 
   revalidateConsole("events", gate.business.id);
   revalidatePath("/events");
+  revalidatePath("/sitemap.xml");
 
   return { ok: true, data: { id: eventId, slug } };
 }
@@ -1047,6 +1056,7 @@ export async function updateEvent(input: {
   title: string;
   venue: string;
   neighbourhood: string;
+  city: string;
   date: string;
   startTime: string;
   endTime: string;
@@ -1056,6 +1066,8 @@ export async function updateEvent(input: {
   const title = input.title.trim();
   if (!title) return { ok: false, error: "Give the event a name." };
   if (!input.venue.trim()) return { ok: false, error: "Where is it happening?" };
+  const city = input.city.trim();
+  if (!city) return { ok: false, error: "Tell customers which city this is in." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return { ok: false, error: "Pick the date." };
 
   const gate = await requireApproved("events", input.businessId);
@@ -1099,6 +1111,7 @@ export async function updateEvent(input: {
             title,
             venue: input.venue.trim(),
             neighbourhood: input.neighbourhood.trim(),
+            city,
             event_date: input.date,
             start_time: input.startTime,
             end_time: input.endTime,
@@ -1115,6 +1128,7 @@ export async function updateEvent(input: {
 
   revalidateConsole("events", gate.business.id);
   revalidatePath(`/events/${event.slug}`);
+  revalidatePath("/sitemap.xml");
   return { ok: true, data: { id: event.id } };
 }
 
@@ -1157,6 +1171,7 @@ export async function closeEvent(input: {
   if (error) return { ok: false, error: "We could not close that event. Try again." };
 
   revalidateConsole("events", gate.business.id);
+  revalidatePath("/sitemap.xml");
   return { ok: true, data: { id: event.id } };
 }
 
