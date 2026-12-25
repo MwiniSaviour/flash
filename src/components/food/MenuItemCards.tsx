@@ -39,10 +39,11 @@ export function MenuItemCard({
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={deliveryUrl(item.image.src, 480)}
-          srcSet={deliverySrcSet(item.image.src)}
+            srcSet={deliverySrcSet(item.image.src)}
             alt={item.image.alt}
             className="h-full w-full object-cover"
             loading="lazy"
+            decoding="async"
             draggable={false}
           />
 

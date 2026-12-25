@@ -12,6 +12,7 @@ import type { FlashUser } from "@/lib/flash/types";
 import { useLiveTracking } from "@/lib/flash/use-live-tracking";
 import { cedis } from "@/lib/flash/format";
 import { useLiveRefresh } from "@/lib/use-live-refresh";
+import { deliverySrcSet, deliveryUrl } from "@/lib/media/url";
 
 /**
  * Track — what is on its way to you.
@@ -110,10 +111,13 @@ export function TrackingScreen({
                 <span className="relative block h-[52px] w-[52px] shrink-0 overflow-hidden rounded-[12px] bg-media">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={delivery.image.src}
+                    src={deliveryUrl(delivery.image.src, 480)}
+                    srcSet={deliverySrcSet(delivery.image.src)}
+                    sizes="72px"
                     alt={delivery.image.alt}
                     className="h-full w-full object-cover"
                     loading="lazy"
+                    decoding="async"
                   />
                 </span>
                 <span className="min-w-0 flex-1">

@@ -23,9 +23,11 @@ export function EventListCard({ event }: { event: Event }) {
         <img
           src={deliveryUrl(event.image.src, 800)}
           srcSet={deliverySrcSet(event.image.src)}
+          sizes="88px"
           alt={event.image.alt}
           className="h-full w-full object-cover"
           loading="lazy"
+          decoding="async"
           draggable={false}
         />
         <DateBadge {...badge} size="sm" tone="glass" className="absolute left-1 top-1" />

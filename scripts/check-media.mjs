@@ -20,8 +20,28 @@ const { deliverySrcSet, deliveryUrl, isOwnedCloudinaryUrl, publicIdFromUrl } =
   await import("../src/lib/media/url.ts");
 const seller = await import("../src/lib/media/seller-images.ts");
 
-// A local catalogue photo is left alone.
-assert.equal(deliveryUrl("/assets/images/dish-fried-rice.jpg"), "/assets/images/dish-fried-rice.jpg");
+// A local catalogue photo resolves to its pre-generated WebP variant set.
+assert.equal(
+  deliveryUrl("/assets/images/dish-fried-rice.jpg"),
+  "/assets/images/dish-fried-rice-800.webp",
+);
+assert.equal(
+  deliveryUrl("/assets/images/dish-fried-rice.jpg", 480),
+  "/assets/images/dish-fried-rice-480.webp",
+);
+assert.equal(
+  deliveryUrl("/assets/images/dish-fried-rice.jpg", 1600),
+  "/assets/images/dish-fried-rice-1200.webp",
+);
+assert.match(
+  deliverySrcSet("/assets/images/dish-fried-rice.jpg"),
+  /dish-fried-rice-480\.webp 480w.*dish-fried-rice-800\.webp 800w.*dish-fried-rice-1200\.webp 1200w/,
+);
+assert.equal(
+  deliveryUrl("/assets/images/seller-placeholder.svg", 800),
+  "/assets/images/seller-placeholder.svg",
+);
+assert.equal(deliverySrcSet("/assets/images/seller-placeholder.svg"), "");
 
 // Magic bytes, not the declared MIME type, decide what a file is.
 const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]);
@@ -76,4 +96,4 @@ assert.equal(seller.sellerFormImage(stored, "user_1"), stored);
 assert.equal(seller.sellerFormImage(stored, "user_2"), "");
 assert.equal(seller.sellerFormImage(foreignStored, "user_1"), "");
 
-console.log("media checks: 27 passed");
+console.log("media checks: 32 passed");

@@ -20,8 +20,9 @@ commercial release; the legal notes at the bottom are load-bearing.
 | Seller photo placeholder (`images/seller-placeholder.svg`) | 1 | Drawn for this project | **Owned by this project.** |
 | Empty-state illustration (`images/no-data-found.png`) | 1 | Supplied for this project's interface pass | **Unverified — prototype only.** See §7. |
 | Onboarding illustrations (`images/onboarding-*`) | 3 | Supplied for this project's onboarding pass, optimised to WebP | **Unverified — prototype only.** See §9. |
+| Responsive WebP variants (`images/*-480.webp`, `*-800.webp`, `*-1200.webp`) | 86 | Derived from the catalogue raster originals for delivery | **Same provenance and licence as the source photograph.** See §10. |
 
-Total files under `public/`: **42**.
+Total files under `public/`: **129**.
 
 ---
 
@@ -197,3 +198,25 @@ about 1.2 MB, and cover a 390 × 844 phone screen at 2× density.
   member of staff, rider or customer.
 - The three `onboarding-*` illustrations have no verified licence. Treat them as
   prototype-only artwork and clear or replace them before a public launch.
+
+---
+
+## 10. Responsive WebP variants
+
+The catalogue photographs carry pre-generated WebP siblings so cards and
+heroes do not ship the full-size JPEG/PNG master over the wire:
+
+- 37 raster originals produce 86 derived files.
+- Every raster has a `-480.webp` variant.
+- Non-avatar photographs also have `-800.webp` and `-1200.webp` variants.
+- Avatars ship only `-480.webp` (displayed at 24–72 px).
+- Onboarding illustrations ship `-480.webp` and `-800.webp`; the 720 px WebP
+  master is already well below the 1200 px display size.
+- SVGs (`customer-support.svg`, `seller-placeholder.svg`) are left as SVGs.
+
+`src/lib/media/url.ts` resolves local `/assets/images/*` paths to these files:
+`deliveryUrl(src, width)` picks the smallest variant at or above the requested
+width (480 / 800 / 1200), and `deliverySrcSet(src)` emits the responsive
+candidates. The originals remain in the repository as the source assets and are
+not referenced by delivery helpers. Variants inherit the provenance and licence
+status of their source photograph exactly.

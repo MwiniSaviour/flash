@@ -35,10 +35,12 @@ export function KitchenBanner({
       <div className="relative h-[220px] w-full overflow-hidden bg-media">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={deliveryUrl(image.src, 1600)}
+          src={deliveryUrl(image.src, 1200)}
           srcSet={deliverySrcSet(image.src)}
+          sizes="(min-width: 1024px) 680px, 100vw"
           alt={image.alt}
           className="h-full w-full object-cover"
+          decoding="async"
         />
         <span className="absolute inset-0 bg-gradient-to-t from-black/82 via-black/42 to-black/32" />
 

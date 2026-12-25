@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { PulseMeter, PulseStrip } from "@/components/flash/FlashLogo";
 import { Icon, type IconName } from "@/components/flash/Icon";
 import type { ImageAsset } from "@/lib/flash/types";
+import { deliverySrcSet, deliveryUrl } from "@/lib/media/url";
 
 export interface HeroSlide {
   id: string;
@@ -33,7 +34,7 @@ export function HeroCarousel({
   slides: HeroSlide[];
   interval?: number;
 }) {
-  const [index, setIndex] = useState(0);
+  const [, setIndex] = useState(0);
   const scroller = useRef<HTMLDivElement>(null);
 
   const goTo = useCallback(
@@ -115,7 +116,7 @@ export function HeroCarousel({
         aria-label="Trending in Wa"
         tabIndex={-1}
       >
-        {slides.map((slide) => (
+        {slides.map((slide, index) => (
           <article
             key={slide.id}
             className="relative h-[224px] w-full shrink-0 snap-center"
@@ -124,9 +125,13 @@ export function HeroCarousel({
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={slide.image.src}
+              src={deliveryUrl(slide.image.src, 1200)}
+              srcSet={deliverySrcSet(slide.image.src)}
+              sizes="(min-width: 1024px) 680px, 100vw"
               alt={slide.image.alt}
               className="absolute inset-0 h-full w-full object-cover"
+              loading={index === 0 ? "eager" : "lazy"}
+              decoding="async"
               draggable={false}
             />
             <span className="absolute inset-0 bg-gradient-to-t from-black/92 via-black/40 to-black/30" />

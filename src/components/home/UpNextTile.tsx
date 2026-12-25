@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { useBooking, type BookingKind } from "@/lib/booking";
 import type { ImageAsset } from "@/lib/flash/types";
+import { deliverySrcSet, deliveryUrl } from "@/lib/media/url";
 
 /**
  * One tile in the home "Up Next" rail.
@@ -38,10 +39,13 @@ export function UpNextTile({
       <span className="relative block aspect-square w-full overflow-hidden rounded-[14px] bg-media">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={artwork.src}
+          src={deliveryUrl(artwork.src, 480)}
+          srcSet={deliverySrcSet(artwork.src)}
+          sizes="160px"
           alt={artwork.alt}
           className="absolute inset-0 h-full w-full object-cover"
           loading="lazy"
+          decoding="async"
           draggable={false}
         />
       </span>

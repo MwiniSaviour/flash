@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import {
   getActiveOrder,
   getCurrentUser,
@@ -8,7 +10,6 @@ import {
   getRestaurantBySlug,
   getRideQuote,
   getTrendingEvents,
-  getTrendingRestaurants,
   getUpcomingEvents,
   listActivePromoBanners,
   listDeliveries,
@@ -31,19 +32,45 @@ async function safe<T>(read: () => Promise<T>, fallback: T): Promise<T> {
   }
 }
 
+const readEvents = cache(() => safe(() => listEvents(), []));
+const readUpcoming = cache(() => safe(() => getUpcomingEvents(), []));
+const readTrendingEvents = cache(() => safe(() => getTrendingEvents(100), []));
+const readRestaurants = cache(() => safe(() => listRestaurants(), []));
+const readPromoBanners = cache(() => safe(() => listActivePromoBanners(), []));
+const readQuote = cache(() => safe(() => getRideQuote(), demoRideQuote));
+const readUser = cache(() => safe(() => getCurrentUser(), null));
+const readSavedPlaces = cache(() => safe(() => getSavedPlaces(), []));
+const readDeliveries = cache(() => safe(() => listDeliveries(), []));
+const readPastDeliveries = cache(() => safe(() => listPastDeliveries(), []));
+const readActiveOrder = cache(() => safe(() => getActiveOrder(), undefined));
+const readEvent = cache((slug: string) => safe(() => getEventBySlug(slug), undefined));
+const readRestaurant = cache((slug: string) =>
+  safe(() => getRestaurantBySlug(slug), undefined),
+);
+
+/**
+ * Every read is request-scoped through React's cache: the layout, the page and
+ * the rails render in one request and should share one query per catalogue
+ * instead of hitting Postgres three times for the same trending rows.
+ */
 export const publicReads = {
-  events: () => safe(() => listEvents(), []),
-  upcomingEvents: () => safe(() => getUpcomingEvents(), []),
-  trendingEvents: (limit: number) => safe(() => getTrendingEvents(limit), []),
-  restaurants: () => safe(() => listRestaurants(), []),
-  promoBanners: () => safe(() => listActivePromoBanners(), []),
-  trendingRestaurants: (limit: number) => safe(() => getTrendingRestaurants(limit), []),
-  rideQuote: () => safe(() => getRideQuote(), demoRideQuote),
-  currentUser: () => safe(() => getCurrentUser(), null),
-  savedPlaces: () => safe(() => getSavedPlaces(), []),
-  deliveries: () => safe(() => listDeliveries(), []),
-  pastDeliveries: () => safe(() => listPastDeliveries(), []),
-  activeOrder: () => safe(() => getActiveOrder(), undefined),
-  event: (slug: string) => safe(() => getEventBySlug(slug), undefined),
-  restaurant: (slug: string) => safe(() => getRestaurantBySlug(slug), undefined),
+  events: readEvents,
+  upcomingEvents: readUpcoming,
+  trendingEvents: async (limit: number) => (await readTrendingEvents()).slice(0, limit),
+  restaurants: readRestaurants,
+  promoBanners: readPromoBanners,
+  trendingRestaurants: async (limit: number) => {
+    const restaurants = await readRestaurants();
+    return [...restaurants]
+      .sort((a, b) => b.ratingCount * b.rating - a.ratingCount * a.rating)
+      .slice(0, limit);
+  },
+  rideQuote: readQuote,
+  currentUser: readUser,
+  savedPlaces: readSavedPlaces,
+  deliveries: readDeliveries,
+  pastDeliveries: readPastDeliveries,
+  activeOrder: readActiveOrder,
+  event: readEvent,
+  restaurant: readRestaurant,
 };

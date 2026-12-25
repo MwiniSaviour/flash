@@ -9,6 +9,7 @@ import { updateCover } from "@/lib/flash/actions";
 import type { Restaurant } from "@/lib/flash/types";
 import { sellerDisplayImage, sellerFormImage } from "@/lib/media/seller-images";
 import { cn } from "@/lib/utils";
+import { deliverySrcSet, deliveryUrl } from "@/lib/media/url";
 
 /**
  * The cover picker.
@@ -62,7 +63,15 @@ export function CoverPicker({
       <div className="overflow-hidden rounded-[16px] border border-line/90 bg-surface">
         <div className="relative aspect-[16/9] w-full overflow-hidden bg-media">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={preview.src} alt={preview.alt} className="h-full w-full object-cover" />
+          <img
+            src={deliveryUrl(preview.src, 1200)}
+            srcSet={deliverySrcSet(preview.src)}
+            sizes="(min-width: 1024px) 680px, 100vw"
+            alt={preview.alt}
+            className="h-full w-full object-cover"
+            loading="lazy"
+            decoding="async"
+          />
           <span className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent" />
           <p className="absolute inset-x-0 bottom-0 px-4 pb-3 text-[15px] font-bold tracking-[-0.015em] text-white">
             {kitchen.name}

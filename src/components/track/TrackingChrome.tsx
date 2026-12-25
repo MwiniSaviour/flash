@@ -6,6 +6,7 @@ import { Avatar, StatusBadge, type StatusTone } from "@/components/flash/ui";
 import type { Delivery, DeliveryStage } from "@/lib/flash/data/tracking";
 import { hasLiveProgress } from "@/lib/flash/delivery";
 import type { FlashUser } from "@/lib/flash/types";
+import { deliverySrcSet, deliveryUrl } from "@/lib/media/url";
 
 /**
  * The greeting header the ride and track screens share.
@@ -107,10 +108,13 @@ export function DeliveryCard({ delivery }: { delivery: Delivery }) {
           <span className="relative block h-[52px] w-[52px] shrink-0 overflow-hidden rounded-[12px] bg-media">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={delivery.image.src}
+              src={deliveryUrl(delivery.image.src, 480)}
+              srcSet={deliverySrcSet(delivery.image.src)}
+              sizes="72px"
               alt={delivery.image.alt}
               className="h-full w-full object-cover"
               loading="lazy"
+              decoding="async"
             />
           </span>
         )}

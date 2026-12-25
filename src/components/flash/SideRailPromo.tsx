@@ -11,6 +11,7 @@ import {
   type PromoBannerCategory,
 } from "@/lib/flash/promo-banners";
 import { cn } from "@/lib/utils";
+import { deliverySrcSet, deliveryUrl } from "@/lib/media/url";
 
 const AUTO_ADVANCE_MS = 6000;
 
@@ -149,7 +150,9 @@ export function SideRailPromo({ banners }: { banners: PromoBanner[] }) {
           <span className="mb-3 block aspect-[16/9] overflow-hidden rounded-control bg-media">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={banner.image.src}
+              src={deliveryUrl(banner.image.src, 800)}
+              srcSet={deliverySrcSet(banner.image.src)}
+              sizes="280px"
               alt={banner.image.alt}
               loading="lazy"
               decoding="async"

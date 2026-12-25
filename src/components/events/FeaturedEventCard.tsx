@@ -4,6 +4,7 @@ import { Icon } from "@/components/flash/Icon";
 import { DateBadge, Tag } from "@/components/flash/ui";
 import { dateBadge, distance, timeRange , priceLabel } from "@/lib/flash/format";
 import type { Event } from "@/lib/flash/types";
+import { deliverySrcSet, deliveryUrl } from "@/lib/media/url";
 
 /**
  * The event card, in the two shapes the reference design uses:
@@ -37,10 +38,13 @@ export function FeaturedEventCard({
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={event.image.src}
+        src={deliveryUrl(event.image.src, 1200)}
+        srcSet={deliverySrcSet(event.image.src)}
+        sizes="(min-width: 1024px) 680px, 100vw"
         alt={event.image.alt}
         className="absolute inset-0 h-full w-full object-cover"
         loading={priority ? "eager" : "lazy"}
+        decoding="async"
         draggable={false}
       />
       <span className="absolute inset-0 bg-gradient-to-t from-black/94 via-black/55 to-black/30" />

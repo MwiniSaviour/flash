@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 import { Icon, type IconName } from "./Icon";
+import { deliveryUrl } from "@/lib/media/url";
 
 /** Section heading + trailing "See all" link, as used on Home and Events. */
 export function SectionHeading({
@@ -332,12 +333,13 @@ export function Avatar({
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={src}
+      src={deliveryUrl(src, size * 2)}
       alt={alt}
       width={size}
       height={size}
       className={cn("shrink-0 rounded-full object-cover", className)}
       loading="lazy"
+      decoding="async"
     />
   );
 }

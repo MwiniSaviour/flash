@@ -15,6 +15,7 @@ import {
 } from "@/lib/flash/console";
 import { readConsoleBusinesses } from "@/lib/flash/console-access";
 import { listMyEvents, listMyKitchens } from "@/lib/flash/repository";
+import { deliverySrcSet, deliveryUrl } from "@/lib/media/url";
 
 export const metadata: Metadata = {
   title: "Your business",
@@ -115,9 +116,13 @@ export default async function DashboardPage() {
                         {venue ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
-                            src={venue.image.src}
+                            src={deliveryUrl(venue.image.src, 480)}
+                            srcSet={deliverySrcSet(venue.image.src)}
+                            sizes="72px"
                             alt={venue.image.alt}
                             className="h-full w-full object-cover"
+                            loading="lazy"
+                            decoding="async"
                           />
                         ) : (
                           <span className="grid h-full w-full place-items-center text-icon-idle">
