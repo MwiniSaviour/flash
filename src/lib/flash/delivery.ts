@@ -12,6 +12,7 @@ import { adaptDispatchStatus } from "@/lib/dispatch/status";
 import { sellerDisplayImage } from "@/lib/media/seller-images";
 
 import { clock, dayMonth } from "./format";
+import { rideClassImage } from "./ride-class-images";
 import type {
   Delivery,
   DeliveryStage,
@@ -25,12 +26,6 @@ import type {
   ParcelWithCourierRow,
   RideWithRiderRow,
 } from "./rows";
-
-/** Cards that are not a photo of the thing itself borrow the ride photograph. */
-const RIDE_CARD_IMAGE = {
-  src: "/assets/images/ride-driver-pov.jpg",
-  alt: "A driver's hands on the steering wheel at dusk",
-};
 
 const PARCEL_CARD_IMAGE = {
   src: "/assets/images/ride-bike-sunset.jpg",
@@ -166,9 +161,7 @@ export function orderToDelivery(order: OrderWithLinesRow): Delivery {
     price: order.subtotal + order.delivery_fee,
     riderAssigned: hasRider,
     rider: riderOf(order.drivers),
-    image: restaurant
-      ? sellerDisplayImage(restaurant.image_src, restaurant.image_alt, "restaurant")
-      : RIDE_CARD_IMAGE,
+    image: sellerDisplayImage(restaurant?.image_src, restaurant?.image_alt, "restaurant"),
     steps: buildSteps(ORDER_STEPS, ORDER_STEP[order.status] ?? 0),
     receipt: {
       lines: lines.map((line) => ({
@@ -211,7 +204,7 @@ export function rideToDelivery(ride: RideWithRiderRow): Delivery {
     durationMinutes: live ? ride.duration_minutes : undefined,
     riderAssigned: hasRider,
     rider: riderOf(ride.drivers),
-    image: RIDE_CARD_IMAGE,
+    image: rideClassImage(ride.ride_classes?.id ?? ride.ride_class),
     steps: buildSteps(RIDE_STEPS, view.step),
   };
 }
@@ -265,9 +258,7 @@ export function orderToPastDelivery(order: OrderWithLinesRow): PastDelivery {
       : `Delivered in ${order.eta_minutes} min`,
     when: dayMonth(order.placed_at),
     price: order.subtotal + order.delivery_fee,
-    image: restaurant
-      ? sellerDisplayImage(restaurant.image_src, restaurant.image_alt, "restaurant")
-      : RIDE_CARD_IMAGE,
+    image: sellerDisplayImage(restaurant?.image_src, restaurant?.image_alt, "restaurant"),
     href: `/orders/${order.id}`,
   };
 }
@@ -284,7 +275,7 @@ export function rideToPastDelivery(ride: RideWithRiderRow): PastDelivery {
     }`,
     when: dayMonth(ride.requested_at),
     price: ride.price,
-    image: PARCEL_CARD_IMAGE,
+    image: rideClassImage(ride.ride_classes?.id ?? ride.ride_class),
     href: `/rides/${ride.id}`,
   };
 }

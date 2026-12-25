@@ -31,6 +31,7 @@ import {
   quoteParcel,
   type ParcelSize,
 } from "./data/parcels";
+import { MAX_PASSENGERS } from "./data/rides";
 import { assertSellerOwns } from "./ownership";
 import { ensureProfile } from "./profile";
 import { activeDiscountPercent, deliveryQuote, discountOn, rideFareCedis } from "./pricing";
@@ -126,7 +127,7 @@ function clampQuantity(quantity: number): number {
 
 /** The party size a ride can carry. */
 function clampPassengers(passengers: number): number {
-  return Math.min(6, Math.max(1, Math.floor(passengers) || 1));
+  return Math.min(MAX_PASSENGERS, Math.max(1, Math.floor(passengers) || 1));
 }
 
 /* -------------------------------------------------------------------------- */

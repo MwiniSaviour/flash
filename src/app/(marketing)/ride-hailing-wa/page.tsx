@@ -14,9 +14,9 @@ import {
 const path = "/ride-hailing-wa";
 
 export const metadata: Metadata = pageSeo({
-  title: "Book a Ride in Wa, Ghana — Taxi, Keke & Trotro Fares",
+  title: "Book a Ride in Wa, Ghana — Keke, Taxi, Minibus & Bus Fares",
   description:
-    "Book a ride in Wa, Ghana with ScalDive. See the fare before you confirm, choose a taxi, keke or trotro, and keep your trips and saved places in one app.",
+    "Book a ride in Wa, Ghana with ScalDive. See the fare before you confirm, choose a keke, taxi, minibus or bus, and keep your trips and saved places in one app.",
   path,
   keywords: [
     "ride hailing Wa",
@@ -24,7 +24,8 @@ export const metadata: Metadata = pageSeo({
     "taxi Wa",
     "taxi Wa Ghana",
     "keke Wa",
-    "trotro Wa",
+    "minibus Wa",
+    "bus Wa",
     "Wa transport",
     "ride booking Ghana",
   ],
@@ -39,7 +40,7 @@ const faqs = [
   {
     question: "Which ride classes are available?",
     answer:
-      "ScalDive lists bike, standard car, comfort and larger vehicle classes with seats, wait time and price for each option. The classes shown depend on what drivers are available in your area.",
+      "ScalDive lists Keke, Taxi, Minibus and Bus classes with seats, wait time and price for each option. The classes shown depend on what drivers are available in your area.",
   },
   {
     question: "Can I save places I travel to often?",
@@ -58,7 +59,7 @@ export default function RideHailingWaPage() {
             webPageNode({
               name: "Book a Ride in Wa, Ghana",
               description:
-                "Book a taxi, keke or trotro ride in Wa, Ghana with ScalDive.",
+                "Book a keke, taxi, minibus or bus ride in Wa, Ghana with ScalDive.",
               path,
             }),
             breadcrumbNode([
@@ -87,7 +88,7 @@ export default function RideHailingWaPage() {
             heading: "Know the fare before you go",
             paragraphs: [
               "ScalDive shows the pickup, destination, estimated distance and duration before you confirm. Each ride class lists its seats, expected wait and price in Ghana cedis, so you can choose the right vehicle instead of negotiating at the roadside.",
-              "From a quick keke or bike run to a comfort car for the family, the ride screen compares the options side by side.",
+              "From a quick keke around town to a taxi between towns, a minibus for the group or a coach bus for the long haul, the ride screen compares the options side by side.",
             ],
             links: [
               { href: "/ride", label: "Open Ride" },
@@ -107,14 +108,14 @@ export default function RideHailingWaPage() {
           {
             heading: "Built for Wa's roads",
             paragraphs: [
-              "Wa has its own routes, its own busy hours and a mix of taxis, kekes, motorbikes and trotros. ScalDive starts from Wa so the service fits how people actually move here, with local driver partners and local support.",
+              "Wa has its own routes, its own busy hours and a mix of taxis, kekes, minibuses and buses. ScalDive starts from Wa so the service fits how people actually move here, with local driver partners and local support.",
               "ScalDive is a ScalMint product based in Piisi, Wa. Driver onboarding is starting in Wa with local partners.",
             ],
           },
           {
             heading: "Drive with ScalDive",
             paragraphs: [
-              "If you drive a taxi, keke, motorbike or trotro in Wa, apply to join as a driver partner. Approved drivers get trip requests through the ScalDive driver tool.",
+              "If you drive a keke, taxi, minibus or bus in Wa, apply to join as a driver partner. Approved drivers get trip requests through the ScalDive driver tool.",
             ],
             links: [
               { href: "/for-business", label: "Drive with ScalDive" },

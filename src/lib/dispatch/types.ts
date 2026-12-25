@@ -105,10 +105,15 @@ export type DispatchJobDTO = {
 };
 
 /** ScalDive's ride products map onto the engine's three classes. */
+const ENGINE_RIDE_CLASS: Record<string, DispatchRideClass> = {
+  "flash-bike": "economy",
+  "flash-go": "comfort",
+  "flash-xl": "suv",
+  "flash-comfort": "suv",
+};
+
 export function engineRideClass(flashClass: string): DispatchRideClass {
-  if (flashClass === "flash-comfort") return "comfort";
-  if (flashClass === "flash-xl") return "suv";
-  return "economy";
+  return ENGINE_RIDE_CLASS[flashClass] ?? "economy";
 }
 
 /** The states in which a job no longer needs polling. */

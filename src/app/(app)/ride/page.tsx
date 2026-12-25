@@ -8,17 +8,17 @@ import { pageSeo } from "@/lib/seo";
 import { breadcrumbNode, serviceNode } from "@/lib/structured-data";
 
 export const metadata: Metadata = pageSeo({
-  title: "Book a Ride in Ghana — Taxi, Keke & Trotro Fares",
+  title: "Book a Ride in Ghana — Keke, Taxi, Minibus & Bus Fares",
   description:
-    "Book a ride in Ghana with ScalDive. See the fare before you confirm, choose a taxi, keke, trotro or private car, and keep saved places in one app.",
+    "Book a ride in Ghana with ScalDive. See the fare before you confirm, choose a keke, taxi, minibus or bus, and keep saved places in one app.",
   path: "/ride",
   keywords: [
     "book a ride Ghana",
     "taxi Ghana",
     "keke Ghana",
-    "trotro Ghana",
+    "minibus Ghana",
+    "bus Ghana",
     "ride hailing Ghana",
-    "private hire Ghana",
   ],
 });
 
@@ -40,7 +40,7 @@ export default async function RidePage() {
             serviceNode({
               name: "ScalDive rides",
               description:
-                "Book a taxi, keke, trotro or private ride in Ghana with upfront fares on ScalDive.",
+                "Book a keke, taxi, minibus or bus in Ghana with upfront fares on ScalDive.",
               path: "/ride",
               serviceType: "Ride-hailing",
             }),

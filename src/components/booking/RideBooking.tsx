@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 
 import { SignInGate } from "@/components/auth/SignInGate";
-import { Icon, type IconName } from "@/components/flash/Icon";
+import { Icon } from "@/components/flash/Icon";
 import { PaymentMethods, PaymentNote, type PaymentMethodId } from "@/components/flash/PaymentMethods";
 import { useToast } from "@/components/flash/ToastProvider";
 import { LocationFields } from "@/components/flash/LocationFields";
@@ -15,20 +15,19 @@ import { Stepper } from "@/components/flash/Stepper";
 import { Field, SectionHeading, StatusBadge } from "@/components/flash/ui";
 import { requestRide } from "@/lib/flash/actions";
 import { payWithIntent } from "@/lib/payments/inline";
-import { MAX_PASSENGERS } from "@/lib/flash/data/rides";
+import {
+  DEFAULT_RIDE_CLASS_ID,
+  MAX_PASSENGERS,
+  cheapestRideForParty,
+  defaultRideClass,
+} from "@/lib/flash/data/rides";
 import { cedis, distance } from "@/lib/flash/format";
 import { estimateMinutes, haversineKm, type GeoPoint } from "@/lib/flash/geo";
 import { rideFareCedis, type TransportRates } from "@/lib/flash/pricing";
+import { rideClassImage } from "@/lib/flash/ride-class-images";
 
 import type { RideClass, RideQuote, SavedPlace } from "@/lib/flash/types";
 import { cn } from "@/lib/utils";
-
-const classIcons: Record<string, IconName> = {
-  "flash-bike": "bike",
-  "flash-go": "car",
-  "flash-comfort": "car",
-  "flash-xl": "van",
-};
 
 /**
  * Book a ride.
@@ -51,7 +50,9 @@ export function RideBooking({
   initialDropoff?: string;
   onClose: () => void;
 }) {
-  const [selected, setSelected] = useState<RideClass>(quote.classes[1] ?? quote.classes[0]);
+  const [selected, setSelected] = useState<RideClass>(
+    () => defaultRideClass(quote.classes) ?? quote.classes[0],
+  );
   const [passengers, setPassengers] = useState(1);
   const [pickup, setPickup] = useState("");
   const [dropoff, setDropoff] = useState(initialDropoff ?? "");
@@ -84,16 +85,14 @@ export function RideBooking({
    * takes everyone — the fare follows the ride, not the head count.
    */
   function setPartySize(next: number) {
-    setPassengers(next);
+    const size = Math.min(maxPassengers, Math.max(1, Math.floor(next) || 1));
+    setPassengers(size);
 
-    setSelected((current) => {
-      if (current.seats >= next) return current;
-
-      const fits = quote.classes.filter((item) => item.seats >= next);
-      if (fits.length === 0) return current;
-
-      return fits.reduce((cheapest, item) => (fareFor(item) < fareFor(cheapest) ? item : cheapest));
-    });
+    setSelected(
+      (current) =>
+        (current.seats >= size ? current : cheapestRideForParty(quote.classes, size, fareFor)) ??
+        current,
+    );
   }
 
   function request() {
@@ -308,14 +307,16 @@ export function RideBooking({
             min={1}
             max={maxPassengers}
             unit="passenger"
+            editable
+            inputLabel="Number of passengers"
           />
           <p className="text-[13px] text-muted">
             {passengers === 1 ? "1 passenger" : `${passengers} passengers`}
           </p>
         </div>
-
         <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
-          The fare is for the whole trip, so we book the ride that takes everyone along.
+          Type the number or use − and +. The fare is for the whole trip, so we book the
+          cheapest ride that fits everyone.
         </p>
       </section>
 
@@ -333,6 +334,7 @@ export function RideBooking({
           {quote.classes.map((item) => {
             const isSelected = item.id === selected.id;
             const fits = item.seats >= passengers;
+            const image = rideClassImage(item.id);
 
             return (
               <li key={item.id}>
@@ -350,24 +352,29 @@ export function RideBooking({
                         : "border-line/90 bg-surface hover:border-line-strong",
                   )}
                 >
-                  <span
-                    className={cn(
-                      "grid h-11 w-11 shrink-0 place-items-center rounded-[12px]",
-                      isSelected && fits
-                        ? "bg-brand-solid text-white"
-                        : "bg-surface-2 text-icon-idle",
-                    )}
-                    aria-hidden="true"
-                  >
-                    <Icon name={classIcons[item.id] ?? "car"} size={21} />
+                  <span className="h-12 w-16 shrink-0 overflow-hidden rounded-[10px] bg-surface-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={image.src}
+                      alt={image.alt}
+                      width={64}
+                      height={48}
+                      loading="lazy"
+                      className="h-full w-full object-cover"
+                    />
                   </span>
 
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-2">
+                    <span className="flex flex-wrap items-center gap-1.5">
                       <span className="text-[14.5px] font-semibold text-ink">{item.name}</span>
                       <StatusBadge tone="neutral" icon="user">
                         Up to {item.seats}
                       </StatusBadge>
+                      {item.id === DEFAULT_RIDE_CLASS_ID ? (
+                        <StatusBadge tone="brand" icon="check">
+                          Default
+                        </StatusBadge>
+                      ) : null}
                     </span>
                     <span className="mt-0.5 block truncate text-[12.5px] text-muted">
                       {fits ? item.description : `Not enough seats for ${passengers}`}

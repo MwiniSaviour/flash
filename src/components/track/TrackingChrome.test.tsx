@@ -35,8 +35,8 @@ function delivery(overrides: Partial<Delivery> = {}): Delivery {
       plate: "",
     },
     image: {
-      src: "/assets/images/ride-driver-pov.jpg",
-      alt: "A driver's hands on the steering wheel at dusk",
+      src: "/assets/images/ride-taxi.jpg",
+      alt: "A blue and white taxi waiting at a junction",
     },
     steps: [],
     ...overrides,

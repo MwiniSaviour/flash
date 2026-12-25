@@ -13,7 +13,7 @@ commercial release; the legal notes at the bottom are load-bearing.
 | Brand mark | 1 (inline SVG + `src/app/icon.svg` + `public/icon.svg` + `public/og-image.png`) | Drawn for this project | **Owned by this project.** |
 | Event photography (`images/event-*`) | 9 | Carried over from the reference app's research pass; 4 newly sourced from Unsplash | **Unverified (carried over) / Unsplash licence (new).** See §2. |
 | Food & restaurant photography (`images/dish-*`, `images/restaurant-*`) | 10 | Unsplash | **Unsplash licence — free to use, attribution appreciated.** |
-| Ride photography (`images/ride-*`) | 3 | Unsplash | **Unsplash licence.** |
+| Ride photography (`images/ride-*`) | 5 | 4 supplied for the ride-class pass; 1 Unsplash (parcel card) | **Supplied — prototype only (4) / Unsplash licence (1).** See §4. |
 | Portrait photography (`images/avatar-*`) | 11 | Open portrait libraries, carried over from the reference app | **Unverified — prototype only.** |
 | Line icons | — | Lucide (npm), rendered inline as SVG | **ISC licence.** Owned by the project in use. |
 | Support avatar (`images/customer-support.svg`) | 1 | Drawn for this project | **Owned by this project.** |
@@ -21,7 +21,7 @@ commercial release; the legal notes at the bottom are load-bearing.
 | Empty-state illustration (`images/no-data-found.png`) | 1 | Supplied for this project's interface pass | **Unverified — prototype only.** See §7. |
 | Onboarding illustrations (`images/onboarding-*`) | 3 | Supplied for this project's onboarding pass, optimised to WebP | **Unverified — prototype only.** See §9. |
 
-Total files under `public/`: **42**.
+Total files under `public/`: **45** (including the two service workers).
 
 ---
 
@@ -103,11 +103,21 @@ describes the plate rather than the menu item.
 
 ## 4. Ride photography (`images/ride-*`)
 
-| File | Subject | Unsplash photo id |
+Four supplied photos show the classes Ghana actually runs: the keke, taxi,
+minibus and bus. Each was cropped to 3:2 and optimised to a 960 × 640 JPEG for
+the booking cards.
+
+| File | Subject | Origin / licence |
 |---|---|---|
-| `ride-driver-pov.jpg` | A driver's hands on the steering wheel at dusk | `photo-1449965408869-eaa3f722e40d` |
-| `ride-bike-sunset.jpg` | A motorcyclist riding at sunset on an open road | `photo-1558981806-ec527fa84c39` |
-| `ride-xl-coach.jpg` | A coach bus with its lights on at dusk | `photo-1544620347-c4fd4a3d5957` |
+| `ride-keke.jpg` | A yellow keke carrying passengers around a roundabout | Supplied for the ride-class pass — **prototype only; verify rights before public launch.** |
+| `ride-taxi.jpg` | A blue and white taxi waiting at a junction | Supplied for the ride-class pass — **prototype only; verify rights before public launch.** |
+| `ride-minibus.jpg` | A white minibus loading passengers beside a roadside market | Supplied for the ride-class pass — **prototype only; verify rights before public launch.** |
+| `ride-bus.jpg` | A red coach bus parked under a clear sky | Supplied for the ride-class pass — **prototype only; verify rights before public launch.** |
+| `ride-bike-sunset.jpg` | A motorcyclist riding at sunset on an open road | Unsplash `photo-1558981806-ec527fa84c39` — **Unsplash licence; used for parcel cards.** |
+
+`ride-driver-pov.jpg` and `ride-xl-coach.jpg` were removed once the ride cards
+switched to the class photos and the order fallback moved to the neutral kitchen
+placeholder.
 
 ---
 

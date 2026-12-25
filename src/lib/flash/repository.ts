@@ -39,6 +39,7 @@ import {
 } from "./delivery";
 import { ensureProfile } from "./profile";
 import { discountLabel } from "./pricing";
+import { rideClassImage } from "./ride-class-images";
 import {
   isPromoBannerLive,
   sortPromoBanners,
@@ -622,7 +623,7 @@ async function liveBookings(client: AdminClient, userId: string): Promise<Bookin
     when: ride.scheduled_for ?? ride.requested_at,
     price: ride.price,
     reference: ride.reference,
-    image: { src: "/assets/images/ride-driver-pov.jpg", alt: "A driver's hands on the steering wheel at dusk" },
+    image: rideClassImage(ride.ride_classes?.id ?? ride.ride_class),
     details: [
       ride.drivers ? `${ride.drivers.vehicle} ${ride.drivers.plate}` : "",
       `${ride.distance_km} km · ${ride.duration_minutes} min`,

@@ -1236,7 +1236,7 @@ values ('drv-ama', 'Ama Boateng', 4.88, '/assets/images/avatar-fatima-ba-nyagse.
 on conflict (id) do update set id = excluded.id, name = excluded.name, rating = excluded.rating, photo_src = excluded.photo_src, photo_alt = excluded.photo_alt, plate = excluded.plate, vehicle = excluded.vehicle, completed_rides = excluded.completed_rides;
 
 insert into public.drivers (id, name, rating, photo_src, photo_alt, plate, vehicle, completed_rides)
-values ('drv-yaw', 'Yaw Osei', 4.79, '/assets/images/avatar-solomon-geyidonyah.jpg', 'Portrait of Yaw Osei, the rider assigned to your booking', 'GN-7732-K', 'Honda PCX • Black', 1408)
+values ('drv-yaw', 'Yaw Osei', 4.79, '/assets/images/avatar-solomon-geyidonyah.jpg', 'Portrait of Yaw Osei, the rider assigned to your booking', 'GN-7732-K', 'Bajaj Keke • Yellow', 1408)
 on conflict (id) do update set id = excluded.id, name = excluded.name, rating = excluded.rating, photo_src = excluded.photo_src, photo_alt = excluded.photo_alt, plate = excluded.plate, vehicle = excluded.vehicle, completed_rides = excluded.completed_rides;
 
 insert into public.drivers (id, name, rating, photo_src, photo_alt, plate, vehicle, completed_rides)
@@ -1248,19 +1248,19 @@ values ('drv-nii-lartey', 'Nii Lartey', 4.9, '/assets/images/avatar-nana-yaa.jpg
 on conflict (id) do update set id = excluded.id, name = excluded.name, rating = excluded.rating, photo_src = excluded.photo_src, photo_alt = excluded.photo_alt, plate = excluded.plate, vehicle = excluded.vehicle, completed_rides = excluded.completed_rides;
 
 insert into public.ride_classes (id, name, description, seats, eta_minutes, price, perk, position)
-values ('flash-bike', 'Keke', 'Also called pragya — the tricycle that carries goods', 1, 6, 8, 'Short hops, no traffic', 1)
+values ('flash-bike', 'Keke', 'The three-wheeler for short trips around town', 6, 6, 8, 'Neighbourhood', 1)
 on conflict (id) do update set id = excluded.id, name = excluded.name, description = excluded.description, seats = excluded.seats, eta_minutes = excluded.eta_minutes, price = excluded.price, perk = excluded.perk, position = excluded.position;
 
 insert into public.ride_classes (id, name, description, seats, eta_minutes, price, perk, position)
-values ('flash-go', 'Taxi', 'The everyday hired car, up to four', 4, 12, 28, 'Official hire, door to door', 2)
+values ('flash-go', 'Taxi', 'Hired car for trips between towns', 4, 12, 28, 'Intercity', 2)
 on conflict (id) do update set id = excluded.id, name = excluded.name, description = excluded.description, seats = excluded.seats, eta_minutes = excluded.eta_minutes, price = excluded.price, perk = excluded.perk, position = excluded.position;
 
 insert into public.ride_classes (id, name, description, seats, eta_minutes, price, perk, position)
-values ('flash-xl', 'TroTro', 'The minibus that runs between neighbourhoods', 6, 16, 35, 'Room for the crew', 3)
+values ('flash-xl', 'Minibus', 'Minibus for groups and longer trips', 30, 16, 35, 'Groups & intercity', 3)
 on conflict (id) do update set id = excluded.id, name = excluded.name, description = excluded.description, seats = excluded.seats, eta_minutes = excluded.eta_minutes, price = excluded.price, perk = excluded.perk, position = excluded.position;
 
 insert into public.ride_classes (id, name, description, seats, eta_minutes, price, perk, position)
-values ('flash-comfort', 'Premium', 'Newer private car with air conditioning', 4, 14, 45, 'Air conditioning', 4)
+values ('flash-comfort', 'Bus', 'Coach bus for long-distance travel', 60, 20, 45, 'Long-distance', 4)
 on conflict (id) do update set id = excluded.id, name = excluded.name, description = excluded.description, seats = excluded.seats, eta_minutes = excluded.eta_minutes, price = excluded.price, perk = excluded.perk, position = excluded.position;
 
 insert into public.orders (id, user_id, restaurant_id, rider_id, number, fulfilment, status, subtotal, discount, delivery_fee, address, eta_minutes, reference, placed_at)

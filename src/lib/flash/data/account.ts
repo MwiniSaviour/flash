@@ -133,8 +133,8 @@ export const bookings: Booking[] = [
     price: 28,
     reference: "FLS-5501-2208",
     image: {
-      src: "/assets/images/ride-driver-pov.jpg",
-      alt: "A driver's hands on the steering wheel at dusk",
+      src: "/assets/images/ride-taxi.jpg",
+      alt: "A blue and white taxi waiting at a junction",
     },
     details: ["Toyota Corolla • GR-4821-X", "3.8 km • 14 min", "Kojo Mensah · 4.92"],
     href: "/bookings",
@@ -174,17 +174,17 @@ export const bookings: Booking[] = [
   {
     id: "bkg-ride-5488",
     kind: "ride",
-    title: "ScalDive Bike to East Legon",
+    title: "Keke to East Legon",
     subtitle: "Osu → East Legon",
     status: "cancelled",
     when: "2026-11-12T08:15:00.000Z",
     price: 12,
     reference: "FLS-5488-1042",
     image: {
-      src: "/assets/images/ride-bike-sunset.jpg",
-      alt: "A motorcyclist riding at sunset on an open road",
+      src: "/assets/images/ride-keke.jpg",
+      alt: "A yellow keke carrying passengers around a roundabout",
     },
-    details: ["Honda PCX • GN-7732-K", "Cancelled by you", "No charge"],
+    details: ["Bajaj Keke • GN-7732-K", "Cancelled by you", "No charge"],
     href: "/bookings",
   },
   {

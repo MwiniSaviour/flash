@@ -1,59 +1,77 @@
 /**
  * Demo ride fixtures.
  *
- * Invented classes, fares and drivers for the UI/UX pass. The classes borrow
- * the transport Accra actually moves on — the keke (pragya), the goods-carrying
- * tricycle for short hops, the trotro between neighbourhoods, a hired taxi and
- * the private premium ride — priced in whole cedis like every other surface in
- * ScalDive.
+ * The four classes are the vehicles Ghana actually moves on — the keke for
+ * short trips around town, a taxi between towns, a minibus for groups and a
+ * coach bus for long-distance travel — priced in whole cedis like every other
+ * surface in ScalDive. Fixture ids are stable so existing rides keep their
+ * class when the names change.
  */
 
-import type { Driver, RideClass, RideQuote } from "@/lib/flash/types";
+import type { Driver, RideClass, RideClassId, RideQuote } from "@/lib/flash/types";
 
 export const rideClasses: RideClass[] = [
   {
     id: "flash-bike",
     name: "Keke",
-    description: "Also called pragya — the tricycle that carries goods",
-    seats: 1,
+    description: "The three-wheeler for short trips around town",
+    seats: 6,
     etaMinutes: 6,
     price: 8,
-    perk: "Short hops, no traffic",
+    perk: "Neighbourhood",
   },
   {
     id: "flash-go",
     name: "Taxi",
-    description: "The everyday hired car, up to four",
+    description: "Hired car for trips between towns",
     seats: 4,
     etaMinutes: 12,
     price: 28,
-    perk: "Official hire, door to door",
+    perk: "Intercity",
   },
   {
     id: "flash-xl",
-    name: "TroTro",
-    description: "The minibus that runs between neighbourhoods",
-    seats: 6,
+    name: "Minibus",
+    description: "Minibus for groups and longer trips",
+    seats: 30,
     etaMinutes: 16,
     price: 35,
-    perk: "Room for the crew",
+    perk: "Groups & intercity",
   },
   {
     id: "flash-comfort",
-    name: "Premium",
-    description: "Newer private car with air conditioning",
-    seats: 4,
-    etaMinutes: 14,
+    name: "Bus",
+    description: "Coach bus for long-distance travel",
+    seats: 60,
+    etaMinutes: 20,
     price: 45,
-    perk: "Air conditioning",
+    perk: "Long-distance",
   },
 ];
 
-/**
- * The biggest party ScalDive can carry in one ride — the classes top out at six
- * seats, so the party size on the Ride screen stops there.
- */
-export const MAX_PASSENGERS = 6;
+/** The ride the booking sheet opens on. */
+export const DEFAULT_RIDE_CLASS_ID: RideClassId = "flash-bike";
+
+/** The biggest party ScalDive can carry in one ride — the Bus seats 60. */
+export const MAX_PASSENGERS = 60;
+
+export function defaultRideClass(classes: readonly RideClass[]): RideClass | undefined {
+  return classes.find((item) => item.id === DEFAULT_RIDE_CLASS_ID) ?? classes[0];
+}
+
+export function cheapestRideForParty(
+  classes: readonly RideClass[],
+  passengers: number,
+  fareFor: (rideClass: RideClass) => number,
+): RideClass | undefined {
+  return classes
+    .filter((item) => item.seats >= passengers)
+    .reduce<RideClass | undefined>(
+      (cheapest, item) =>
+        cheapest === undefined || fareFor(item) < fareFor(cheapest) ? item : cheapest,
+      undefined,
+    );
+}
 
 /** The quote the Ride screen opens with. */
 export const rideQuote: RideQuote = {
@@ -106,7 +124,7 @@ export const drivers: Driver[] = [
       alt: "Portrait of Yaw Osei, the rider assigned to your booking",
     },
     plate: "GN-7732-K",
-    vehicle: "Honda PCX • Black",
+    vehicle: "Bajaj Keke • Yellow",
     completedRides: 1408,
   },
 ];

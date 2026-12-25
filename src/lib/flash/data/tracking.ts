@@ -225,8 +225,8 @@ export const deliveries: Delivery[] = [
       plate: "GR-4821-X",
     },
     image: {
-      src: "/assets/images/ride-driver-pov.jpg",
-      alt: "A driver's hands on the steering wheel at dusk",
+      src: "/assets/images/ride-taxi.jpg",
+      alt: "A blue and white taxi waiting at a junction",
     },
     steps: [
       { label: "Ride requested", done: true, current: false },
@@ -267,8 +267,8 @@ export const pastDeliveries: PastDelivery[] = [
     when: "Thu 12 Nov",
     price: 28,
     image: {
-      src: "/assets/images/ride-bike-sunset.jpg",
-      alt: "A motorcyclist riding at sunset on an open road",
+      src: "/assets/images/ride-taxi.jpg",
+      alt: "A blue and white taxi waiting at a junction",
     },
     href: "/bookings",
   },

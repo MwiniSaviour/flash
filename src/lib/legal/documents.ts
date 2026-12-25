@@ -76,7 +76,7 @@ export const termsOfUse: LegalDocument = {
           items: [
             "Events — discovery of events and purchase or reservation of tickets, subject to the organiser's capacity, ticket tiers and conditions of admission.",
             "Food — selection of dishes from participating kitchens, with delivery, pick-up or dine-in fulfilment where offered, and distance-based delivery charges.",
-            "Ride — booking of keke, taxi, trotro or private ride classes, with quoted fares, passenger limits and scheduled or immediate dispatch.",
+            "Ride — booking of keke, taxi, minibus or bus ride classes, with quoted fares, passenger limits and scheduled or immediate dispatch.",
             "Parcels — booking of a courier to collect and deliver a parcel using the pickup, drop-off, recipient and contents details you supply.",
             "Track, Bookings and notifications — status information, receipts, proof of booking, saved places and alerts about your transactions.",
           ],

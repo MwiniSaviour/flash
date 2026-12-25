@@ -10,7 +10,13 @@ vi.mock("@/lib/env", () => ({
 
 import { SELLER_IMAGE_PLACEHOLDER_SRC } from "@/lib/media/seller-images";
 
-import { orderToDelivery, orderToPastDelivery, parcelToDelivery, rideToDelivery } from "./delivery";
+import {
+  orderToDelivery,
+  orderToPastDelivery,
+  parcelToDelivery,
+  rideToDelivery,
+  rideToPastDelivery,
+} from "./delivery";
 import type {
   DriverRow,
   OrderWithLinesRow,
@@ -213,6 +219,30 @@ describe("delivery mappers hide progress until a rider is assigned", () => {
     expect(mapped.statusLabel).toBe("Awaiting confirmation");
     expect(mapped.progress).toBe(0);
     expect(mapped.eta).toBe("");
+  });
+});
+
+describe("ride cards show the booked vehicle photo", () => {
+  it("uses the class photo on live and past ride cards", () => {
+    const keke = ride({
+      ride_class: "flash-bike",
+      ride_classes: { id: "flash-bike", name: "Keke" },
+    });
+
+    expect(rideToDelivery(keke).image).toMatchObject({
+      src: "/assets/images/ride-keke.jpg",
+      alt: expect.stringMatching(/yellow keke/i),
+    });
+    expect(rideToPastDelivery(keke).image).toMatchObject({
+      src: "/assets/images/ride-keke.jpg",
+    });
+  });
+
+  it("falls back to the taxi photo when the class row is missing", () => {
+    const unknown = ride({ ride_classes: null });
+
+    expect(rideToDelivery(unknown).image.src).toBe("/assets/images/ride-taxi.jpg");
+    expect(rideToPastDelivery(unknown).image.src).toBe("/assets/images/ride-taxi.jpg");
   });
 });
 

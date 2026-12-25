@@ -30,7 +30,7 @@ const faqs = [
   {
     question: "Who can join ScalDive as a business?",
     answer:
-      "Event promoters and venues, kitchens and food businesses, and drivers with a taxi, keke, motorbike or other vehicle can apply. Tell us what you run and where you operate.",
+      "Event promoters and venues, kitchens and food businesses, and drivers with a keke, taxi, minibus, bus, motorbike or other vehicle can apply. Tell us what you run and where you operate.",
   },
   {
     question: "What do I get after approval?",
@@ -95,7 +95,7 @@ export default function ForBusinessPage() {
           {
             heading: "Drivers and couriers",
             paragraphs: [
-              "If you ride a motorbike, drive a taxi or keke, or run a vehicle that can carry people or parcels, apply to take trip and delivery requests through ScalDive.",
+              "If you ride a motorbike, drive a keke, taxi, minibus or bus, or run a vehicle that can carry people or parcels, apply to take trip and delivery requests through ScalDive.",
             ],
             links: [
               { href: "/ride-hailing-wa", label: "Rides in Wa" },

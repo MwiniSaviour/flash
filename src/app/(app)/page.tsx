@@ -14,6 +14,7 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import { clock, relativeDay } from "@/lib/flash/format";
 import { filterByCity } from "@/lib/flash/location";
 import { currentCity } from "@/lib/flash/location-server";
+import { rideClassImage } from "@/lib/flash/ride-class-images";
 import type { ImageAsset } from "@/lib/flash/types";
 import { SITE_DESCRIPTION, pageSeo } from "@/lib/seo";
 import { publicReads } from "@/lib/flash/public-reads";
@@ -103,10 +104,7 @@ export default async function HomePage() {
     },
     {
       href: undefined,
-      artwork: {
-        src: "/assets/images/ride-bike-sunset.jpg",
-        alt: "A motorcyclist riding at sunset on an open road",
-      },
+      artwork: rideClassImage("flash-go"),
       title: "Taxi to Labadi",
       meta: "12 min away",
       sub: "Oxford Street → Labadi",
