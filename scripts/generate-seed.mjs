@@ -705,15 +705,26 @@ const parcelRows = deliveries
 // Statements
 // ---------------------------------------------------------------------------
 
-function insert(table, columns, rows, conflict, { preserveCloudinary = [] } = {}) {
+function insert(
+  table,
+  columns,
+  rows,
+  conflict,
+  { preserveCloudinary = [], preserveExisting = [] } = {},
+) {
   const protectedColumns = new Set(preserveCloudinary);
+  const existingColumns = new Set(preserveExisting);
   const existingImage = `${table}.image_src like 'https://res.cloudinary.com/%'`;
   const updates = columns
-    .map((column) =>
-      protectedColumns.has(column)
-        ? `${column} = case when ${existingImage} then ${table}.${column} else excluded.${column} end`
-        : `${column} = excluded.${column}`,
-    )
+    .map((column) => {
+      if (protectedColumns.has(column)) {
+        return `${column} = case when ${existingImage} then ${table}.${column} else excluded.${column} end`;
+      }
+      if (existingColumns.has(column)) {
+        return `${column} = coalesce(${table}.${column}, excluded.${column})`;
+      }
+      return `${column} = excluded.${column}`;
+    })
     .join(", ");
   return rows
     .map(
@@ -769,6 +780,7 @@ const statements = [
       row.status === "pending" ? "null" : t("2026-08-21T08:05:00.000Z"),
     ]),
     "id",
+    { preserveExisting: ["user_id"] },
   ),
   insert(
     "events",
@@ -786,7 +798,10 @@ const statements = [
       t(row.owner_user_id), t(row.seller_user_id), t(row.business_id), n(row.discount_percent),
     ]),
     "id",
-    { preserveCloudinary: ["image_src", "image_alt"] },
+    {
+      preserveCloudinary: ["image_src", "image_alt"],
+      preserveExisting: ["owner_user_id", "seller_user_id", "business_id"],
+    },
   ),
   insert(
     "event_tiers",
@@ -800,6 +815,7 @@ const statements = [
       d(row.discount_starts_at), d(row.discount_ends_at),
     ]),
     "id",
+    { preserveExisting: ["seller_user_id"] },
   ),
   insert(
     "tickets",
@@ -824,7 +840,10 @@ const statements = [
       t(row.seller_user_id), t(row.business_id), t(row.image_src), t(row.image_alt),
     ]),
     "id",
-    { preserveCloudinary: ["image_src", "image_alt"] },
+    {
+      preserveCloudinary: ["image_src", "image_alt"],
+      preserveExisting: ["owner_user_id", "seller_user_id", "business_id"],
+    },
   ),
   insert(
     "menu_items",
@@ -839,7 +858,10 @@ const statements = [
       arr(row.tags), n(row.discount_percent), d(row.discount_starts_at), d(row.discount_ends_at),
     ]),
     "id",
-    { preserveCloudinary: ["image_src", "image_alt"] },
+    {
+      preserveCloudinary: ["image_src", "image_alt"],
+      preserveExisting: ["seller_user_id"],
+    },
   ),
   insert(
     "menu_item_sizes",
