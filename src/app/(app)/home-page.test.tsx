@@ -246,7 +246,7 @@ describe("home discovery", () => {
     expect(screen.getAllByTestId("hero-slide")[0]?.dataset.badge).toBe("Past event");
   });
 
-  it("uses the real ride quote and ticket data in Up Next instead of hardcoded copy", async () => {
+  it("uses the real ride classes and ticket data without suggesting a default journey", async () => {
     state.city = "Wa";
     state.upcoming = [
       event("wa-show", "Wa", "2027-01-09", 2, { title: "Wa Live", trending: true }),
@@ -262,13 +262,13 @@ describe("home discovery", () => {
     render(await HomePage());
 
     const tiles = screen.getAllByTestId("up-next-tile");
-    const rideTile = tiles.find((node) => node.dataset.title?.startsWith("Taxi"));
+    const rideTile = tiles.find((node) => node.dataset.title?.startsWith("Book a"));
     const ticketTile = tiles.find((node) => node.dataset.title === "Your tickets");
 
-    expect(rideTile?.dataset.title).toBe("Taxi to Dropoff St");
+    expect(rideTile?.dataset.title).toBe("Book a taxi near you");
     expect(rideTile?.dataset.meta).toBe("12 min away · from GHC28");
-    expect(rideTile?.dataset.sub).toBe("Pickup Rd → Dropoff St");
-    expect(rideTile?.dataset.dropoff).toBe("Dropoff St");
+    expect(rideTile?.dataset.sub).toBe("Pick-up and drop-off near you");
+    expect(rideTile?.dataset.dropoff).toBeUndefined();
 
     expect(ticketTile?.dataset.meta).toBe("3 tickets upcoming");
     expect(ticketTile?.dataset.sub).toBe("Next: Wa Live");

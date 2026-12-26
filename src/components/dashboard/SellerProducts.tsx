@@ -6,8 +6,14 @@ import { useRouter } from "next/navigation";
 import { DataTable, TableButton, type TableRow } from "@/components/dashboard/DataTable";
 import { RecordDrawer, type DrawerField, type DrawerValues } from "@/components/dashboard/RecordDrawer";
 import type { ConsoleKind } from "@/lib/flash/console";
+import { EVENT_CATEGORIES } from "@/lib/flash/event-options";
 import { cedis, relativeDay } from "@/lib/flash/format";
-import { saveProduct, unlistEvent, type ProductKind } from "@/lib/flash/product-actions";
+import {
+  saveProduct,
+  unlistEvent,
+  type ProductKind,
+  type ProductValues,
+} from "@/lib/flash/product-actions";
 import type { Event, Restaurant } from "@/lib/flash/types";
 import { sellerFormImage } from "@/lib/media/seller-images";
 import { cn } from "@/lib/utils";
@@ -21,19 +27,19 @@ import { cn } from "@/lib/utils";
 
 const eventFields: DrawerField[] = [
   { type: "text", name: "title", label: "Event title" },
-  { type: "text", name: "subtitle", label: "Short line" },
-  { type: "textarea", name: "description", label: "Description" },
+  { type: "text", name: "subtitle", label: "Short description", optional: true },
+  { type: "textarea", name: "description", label: "Description", optional: true },
   { type: "text", name: "venue", label: "Venue" },
-  { type: "text", name: "neighbourhood", label: "Area" },
+  { type: "text", name: "neighbourhood", label: "Area", optional: true },
   { type: "text", name: "city", label: "City" },
   { type: "date", name: "event_date", label: "Date" },
-  { type: "text", name: "start_time", label: "Starts (HH:MM)" },
-  { type: "text", name: "end_time", label: "Ends (HH:MM)" },
+  { type: "time", name: "start_time", label: "Starts" },
+  { type: "time", name: "end_time", label: "Ends" },
   { type: "number", name: "price_from", label: "Price from (GHC)" },
   { type: "number", name: "capacity", label: "Capacity" },
-  { type: "tags", name: "categories", label: "Categories" },
+  { type: "multiselect", name: "categories", label: "Categories", options: EVENT_CATEGORIES },
   { type: "image", name: "image_src", label: "Cover image", uploadKind: "poster" },
-  { type: "text", name: "image_alt", label: "Image description" },
+  { type: "text", name: "image_alt", label: "Image description", optional: true },
 ];
 
 const restaurantFields: DrawerField[] = [
@@ -64,7 +70,7 @@ function eventInitial(event: Event | undefined, userId: string): DrawerValues {
     end_time: event?.endTime ?? "",
     price_from: event?.priceFrom ?? 0,
     capacity: event?.capacity ?? 0,
-    categories: event?.categories.join(", ") ?? "",
+    categories: event?.categories ?? [],
     image_src: photo,
     image_alt: photo ? (event?.image.alt ?? "") : "",
     trending: event?.trending ? 1 : 0,
@@ -87,6 +93,18 @@ function restaurantInitial(restaurant: Restaurant | undefined, userId: string): 
     image_src: photo,
     image_alt: photo ? (restaurant?.image.alt ?? "") : "",
   };
+}
+
+function productValues(values: DrawerValues): ProductValues {
+  const result: ProductValues = {};
+  for (const [key, value] of Object.entries(values)) {
+    if (typeof value === "string" || typeof value === "number") {
+      result[key] = value;
+    } else if (Array.isArray(value)) {
+      result[key] = value.join(", ");
+    }
+  }
+  return result;
 }
 
 const PRODUCT_TABS: Array<{ kind: ProductKind; owned: ConsoleKind; label: string }> = [
@@ -231,7 +249,7 @@ export function SellerProducts({
           fields={kind === "event" ? eventFields : restaurantFields}
           initial={editing}
           onSave={async (values) => {
-            const result = await saveProduct(kind, values);
+            const result = await saveProduct(kind, productValues(values));
             if (result.ok) router.refresh();
             return result;
           }}

@@ -45,11 +45,13 @@ export function BookingProvider({
   children,
   quote,
   savedPlaces,
+  rideSuggestions,
   rates,
 }: {
   children: ReactNode;
   quote: RideQuote;
   savedPlaces: SavedPlace[];
+  rideSuggestions: SavedPlace[];
   rates: TransportRates;
 }) {
   const [request, setRequest] = useState<BookingRequest | null>(null);
@@ -71,7 +73,7 @@ export function BookingProvider({
       {request?.kind === "ride" ? (
         <RideBooking
           quote={quote}
-          savedPlaces={savedPlaces}
+          suggestedDestinations={rideSuggestions}
           rates={rates}
           initialDropoff={request.dropoff}
           onClose={close}

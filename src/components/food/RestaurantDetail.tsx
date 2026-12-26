@@ -7,7 +7,7 @@ import { Icon } from "@/components/flash/Icon";
 import { StickyAction } from "@/components/flash/StickyAction";
 import { Rating, SectionHeading, Tag } from "@/components/flash/ui";
 import { Fact, KitchenBanner } from "@/components/food/KitchenBanner";
-import { MenuItemCard } from "@/components/food/MenuItemCards";
+import { MenuItemCard, MenuQuantityStepper } from "@/components/food/MenuItemCards";
 import { useCart } from "@/lib/cart";
 import { cedis, distance, minutes } from "@/lib/flash/format";
 import {
@@ -17,7 +17,6 @@ import {
   priceAfterDiscount,
 } from "@/lib/flash/pricing";
 import type { Restaurant } from "@/lib/flash/types";
-import { cn } from "@/lib/utils";
 import { deliverySrcSet, deliveryUrl } from "@/lib/media/url";
 
 /**
@@ -83,6 +82,27 @@ export function RestaurantDetail({ restaurant }: { restaurant: Restaurant }) {
       etaMinutes: restaurant.etaMinutes,
       neighbourhood: restaurant.neighbourhood,
     });
+  }
+
+  function lineFor(itemId: string) {
+    for (let index = cart.lines.length - 1; index >= 0; index -= 1) {
+      if (cart.lines[index].menuItemId === itemId) return cart.lines[index];
+    }
+    return undefined;
+  }
+
+  function increment(itemId: string) {
+    const line = lineFor(itemId);
+    if (line) {
+      cart.setQuantity(line.lineId, line.quantity + 1);
+      return;
+    }
+    add(itemId);
+  }
+
+  function decrement(itemId: string) {
+    const line = lineFor(itemId);
+    if (line) cart.setQuantity(line.lineId, line.quantity - 1);
   }
 
   return (
@@ -155,7 +175,7 @@ export function RestaurantDetail({ restaurant }: { restaurant: Restaurant }) {
         ) : showAll ? (
           <ul className="mt-3 divide-y divide-line/70 px-5">
             {menu.map((item) => {
-              const inCart = cartForThisKitchen.find((line) => line.menuItemId === item.id);
+              const quantity = quantityFor(item.id);
               const percent = activeDiscountPercent(item);
 
               return (
@@ -203,32 +223,27 @@ export function RestaurantDetail({ restaurant }: { restaurant: Restaurant }) {
                           {cedis(item.price)}
                         </span>
                       ) : null}
-                      {inCart ? (
-                        <span className="text-[11.5px] font-semibold text-brand-ink">
-                          {inCart.quantity} in bag
-                        </span>
-                      ) : null}
                     </span>
                   </span>
 
-                  <button
-                    type="button"
-                    onClick={() => add(item.id)}
-                    aria-label={`Add ${item.name} to your cart`}
-                    className={cn(
-                      "grid h-11 w-11 shrink-0 place-items-center rounded-full transition active:scale-95",
-                      quantityFor(item.id) > 0
-                        ? "bg-brand-solid text-white"
-                        : "border border-line bg-surface text-ink hover:border-line-strong",
-                    )}
-                  >
-                    <span className="flex items-center gap-1.5">
-                    <Icon name={quantityFor(item.id) > 0 ? "check" : "plus"} size={18} />
-                    {quantityFor(item.id) > 0 ? (
-                      <span className="text-[12px] font-bold">×{quantityFor(item.id)}</span>
-                    ) : null}
-                  </span>
-                  </button>
+                  {quantity > 0 ? (
+                    <MenuQuantityStepper
+                      itemName={item.name}
+                      quantity={quantity}
+                      onDecrement={() => decrement(item.id)}
+                      onIncrement={() => increment(item.id)}
+                      className="shrink-0"
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => add(item.id)}
+                      aria-label={`Add ${item.name} to your cart`}
+                      className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink transition hover:border-line-strong active:scale-95"
+                    >
+                      <Icon name="plus" size={18} />
+                    </button>
+                  )}
                 </li>
               );
             })}
@@ -241,7 +256,8 @@ export function RestaurantDetail({ restaurant }: { restaurant: Restaurant }) {
                 item={item}
                 href={`/food/${restaurant.slug}/dish/${item.id}`}
                 quantity={quantityFor(item.id)}
-                onAdd={() => add(item.id)}
+                onAdd={() => increment(item.id)}
+                onDecrement={() => decrement(item.id)}
               />
             ))}
           </div>

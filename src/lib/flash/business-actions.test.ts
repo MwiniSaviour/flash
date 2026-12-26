@@ -108,15 +108,15 @@ const writes: [string, () => Promise<unknown>][] = [
       actions.publishEvent({
         businessId: "biz-1",
         title: "Show",
+        subtitle: "A night of live music",
         venue: "Venue",
         neighbourhood: "Osu",
         city: "Accra",
         date: "2026-12-01",
         startTime: "19:00",
         endTime: "22:00",
-        tierName: "General Admission",
-        price: 10,
-        capacity: 100,
+        categories: ["Live Show"],
+        tiers: [{ type: "General Admission", price: 10, available: 100 }],
         imageSrc: POSTER,
       }),
   ],
@@ -530,9 +530,8 @@ describe("seller image rules on catalog writes", () => {
       date: "2026-12-01",
       startTime: "19:00",
       endTime: "22:00",
-      tierName: "General Admission",
-      price: 10,
-      capacity: 100,
+      categories: ["Live Show"],
+      tiers: [{ type: "General Admission", price: 10, available: 100 }],
       imageSrc: POSTER,
     });
 
@@ -549,9 +548,8 @@ describe("seller image rules on catalog writes", () => {
       date: "2026-12-01",
       startTime: "19:00",
       endTime: "22:00",
-      tierName: "General Admission",
-      price: 10,
-      capacity: 100,
+      categories: ["Live Show"],
+      tiers: [{ type: "General Admission", price: 10, available: 100 }],
       imageSrc: "/assets/images/event-jazz.jpg",
     });
 
@@ -696,6 +694,211 @@ describe("seller image rules on catalog writes", () => {
     expect(updates).toEqual([]);
   });
 });
+
+describe("event publishing rules", () => {
+  const eventInput = {
+    businessId: "biz-1",
+    title: "Jazz Night",
+    subtitle: "An evening of live jazz",
+    venue: "Alliance Française",
+    neighbourhood: "",
+    city: "Accra",
+    date: "2026-12-20",
+    startTime: "19:00",
+    endTime: "23:30",
+    categories: ["Music", "Food & Drink"],
+    tiers: [
+      { type: "General Admission", price: 50, available: 100 },
+      { type: "VIP / Premium", price: 120, available: 50 },
+    ],
+    imageSrc: POSTER,
+    imageAlt: "Jazz poster",
+  };
+
+  beforeEach(() => {
+    state.client = null;
+    state.writes = [];
+    state.gateCalls = [];
+  });
+
+  it("publishes the short description, selectable categories and multiple ticket tiers", async () => {
+    const { client, inserted } = fakeApplyClient();
+    state.client = client;
+
+    const result = await actions.publishEvent(eventInput);
+
+    expect(result).toMatchObject({ ok: true });
+    const event = inserted.find((row) => row.table === "events")?.payload;
+    expect(event).toMatchObject({
+      title: "Jazz Night",
+      subtitle: "An evening of live jazz",
+      description: "An evening of live jazz",
+      neighbourhood: "",
+      start_time: "19:00",
+      end_time: "23:30",
+      categories: ["Music", "Food & Drink"],
+      price_from: 50,
+      capacity: 150,
+    });
+
+    const tiers = inserted.find((row) => row.table === "event_tiers")?.payload as unknown as Array<
+      Record<string, unknown>
+    >;
+    expect(tiers).toHaveLength(2);
+    expect(tiers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "General Admission", price: 50, available: 100 }),
+        expect.objectContaining({ name: "VIP / Premium", price: 120, available: 50 }),
+      ]),
+    );
+  });
+
+  it("forces a Free entry ticket to zero even if a price was sent", async () => {
+    const { client, inserted } = fakeApplyClient();
+    state.client = client;
+
+    const result = await actions.publishEvent({
+      ...eventInput,
+      tiers: [
+        { type: "General Admission", price: 50, available: 100 },
+        { type: "Free entry", price: 99, available: 20 },
+      ],
+    });
+
+    expect(result).toMatchObject({ ok: true });
+    const tiers = inserted.find((row) => row.table === "event_tiers")?.payload as unknown as Array<
+      Record<string, unknown>
+    >;
+    expect(tiers[1]).toMatchObject({ name: "Free entry", price: 0, available: 20 });
+  });
+
+  it("requires a category, valid ticket types and an end after the start", async () => {
+    expect(
+      await actions.publishEvent({ ...eventInput, categories: [] }),
+    ).toEqual({ ok: false, error: "Choose at least one category." });
+
+    expect(
+      await actions.publishEvent({ ...eventInput, categories: ["Not a category"] }),
+    ).toEqual({ ok: false, error: "Choose a valid category." });
+
+    expect(await actions.publishEvent({ ...eventInput, tiers: [] })).toEqual({
+      ok: false,
+      error: "Add at least one ticket type.",
+    });
+
+    expect(
+      await actions.publishEvent({
+        ...eventInput,
+        tiers: [
+          { type: "General Admission", price: 50, available: 100 },
+          { type: "General Admission", price: 20, available: 20 },
+        ],
+      }),
+    ).toEqual({ ok: false, error: "Each ticket type can only be added once." });
+
+    expect(
+      await actions.publishEvent({ ...eventInput, startTime: "23:00", endTime: "22:00" }),
+    ).toEqual({ ok: false, error: "The end time must be after the start time." });
+
+    expect(state.writes).toEqual([]);
+  });
+
+  it("rolls back the event when its ticket tiers cannot be saved", async () => {
+    const { client, inserted, deleted } = fakePublishClient(new Error("tier insert failed"));
+    state.client = client;
+
+    const result = await actions.publishEvent(eventInput);
+
+    expect(result).toEqual({ ok: false, error: "We could not set that event's tickets." });
+    expect(inserted.map((row) => row.table)).toEqual(["events", "event_tiers"]);
+    expect(deleted).toEqual([
+      { table: "events", column: "id", value: expect.stringMatching(/^evt_/) },
+    ]);
+  });
+
+  it("saves the short description and categories when editing an event", async () => {
+    const { client, updates } = fakeEditClient({
+      id: "evt-1",
+      image_src: POSTER,
+      image_alt: "Poster",
+      seller_user_id: "user-1",
+      owner_user_id: "user-1",
+      business_id: "biz-1",
+      slug: "jazz-night",
+    });
+    state.client = client;
+
+    const result = await actions.updateEvent({
+      businessId: "biz-1",
+      eventId: "evt-1",
+      title: "Jazz Night",
+      subtitle: "An evening of live jazz",
+      venue: "Alliance Française",
+      neighbourhood: "",
+      city: "Accra",
+      date: "2026-12-20",
+      startTime: "19:00",
+      endTime: "23:30",
+      categories: ["Music", "Festival"],
+    });
+
+    expect(result).toEqual({ ok: true, data: { id: "evt-1" } });
+    expect(updates.find((row) => row.table === "events")?.payload).toMatchObject({
+      subtitle: "An evening of live jazz",
+      categories: ["Music", "Festival"],
+      neighbourhood: "",
+    });
+  });
+
+  it("rejects clearing every category when editing an event", async () => {
+    const { client, updates } = fakeEditClient({
+      id: "evt-1",
+      image_src: POSTER,
+      image_alt: "Poster",
+      seller_user_id: "user-1",
+      owner_user_id: "user-1",
+      business_id: "biz-1",
+      slug: "jazz-night",
+    });
+    state.client = client;
+
+    const result = await actions.updateEvent({
+      businessId: "biz-1",
+      eventId: "evt-1",
+      title: "Jazz Night",
+      venue: "Alliance Française",
+      neighbourhood: "",
+      city: "Accra",
+      date: "2026-12-20",
+      startTime: "19:00",
+      endTime: "23:30",
+      categories: [],
+    });
+
+    expect(result).toEqual({ ok: false, error: "Choose at least one category." });
+    expect(updates).toEqual([]);
+  });
+});
+
+function fakePublishClient(tierError: Error | null = null) {
+  const inserted: { table: string; payload: unknown }[] = [];
+  const deleted: { table: string; column: string; value: unknown }[] = [];
+  const client = {
+    from: (table: string) => ({
+      insert: async (payload: unknown) => {
+        inserted.push({ table, payload });
+        return { error: table === "event_tiers" && tierError ? tierError : null };
+      },
+      delete: () => ({
+        eq: async (column: string, value: unknown) => {
+          deleted.push({ table, column, value });
+          return { error: null };
+        },
+      }),
+    }),
+  };
+  return { client, inserted, deleted };
+}
 
 function fakeSettlementClient() {
   return {

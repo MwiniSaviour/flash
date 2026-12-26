@@ -39,10 +39,11 @@ const GUEST: FlashUser = {
  * well, so its provider must wrap every screen, signed in or not.
  */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const [account, quote, savedPlaces, settings, promos] = await Promise.all([
+  const [account, quote, savedPlaces, rideSuggestions, settings, promos] = await Promise.all([
     publicReads.currentUser(),
     publicReads.rideQuote(),
     publicReads.savedPlaces(),
+    publicReads.rideSuggestions(),
     Promise.resolve(displaySettings()),
     publicReads.promoBanners(),
   ]);
@@ -51,7 +52,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <CartProvider>
-      <BookingProvider quote={quote} savedPlaces={savedPlaces} rates={settings}>
+      <BookingProvider
+        quote={quote}
+        savedPlaces={savedPlaces}
+        rideSuggestions={rideSuggestions}
+        rates={settings}
+      >
         <div className="min-h-dvh">
           <div className="mx-auto flex w-full max-w-[1440px]">
             <SideRail promos={promos} />

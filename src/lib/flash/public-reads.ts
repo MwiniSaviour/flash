@@ -6,6 +6,7 @@ import {
   getActiveOrder,
   getCurrentUser,
   getEventBySlug,
+  getFrequentRideDestinations,
   getPastEvents,
   getSavedPlaces,
   getRestaurantBySlug,
@@ -44,6 +45,7 @@ const readQuote = cache(() => safe(() => getRideQuote(), demoRideQuote));
 const readTickets = cache(() => safe(() => listTickets(), []));
 const readUser = cache(() => safe(() => getCurrentUser(), null));
 const readSavedPlaces = cache(() => safe(() => getSavedPlaces(), []));
+const readRideSuggestions = cache(() => safe(() => getFrequentRideDestinations(), []));
 const readDeliveries = cache(() => safe(() => listDeliveries(), []));
 const readPastDeliveries = cache(() => safe(() => listPastDeliveries(), []));
 const readActiveOrder = cache(() => safe(() => getActiveOrder(), undefined));
@@ -74,6 +76,7 @@ export const publicReads = {
   tickets: readTickets,
   currentUser: readUser,
   savedPlaces: readSavedPlaces,
+  rideSuggestions: readRideSuggestions,
   deliveries: readDeliveries,
   pastDeliveries: readPastDeliveries,
   activeOrder: readActiveOrder,

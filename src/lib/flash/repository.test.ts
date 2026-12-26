@@ -44,6 +44,7 @@ const reads: [string, () => Promise<unknown>][] = [
   ["getTrendingRestaurants", () => repository.getTrendingRestaurants()],
   ["getRideQuote", () => repository.getRideQuote()],
   ["getSavedPlaces", () => repository.getSavedPlaces()],
+  ["getFrequentRideDestinations", () => repository.getFrequentRideDestinations()],
   ["listTickets", () => repository.listTickets()],
   ["listTicketRequests", () => repository.listTicketRequests()],
   ["listUserPayments", () => repository.listUserPayments()],

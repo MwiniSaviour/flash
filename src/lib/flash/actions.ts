@@ -826,7 +826,7 @@ export async function requestRide(input: {
       : 3.8;
   const durationMinutes = input.durationMinutes ?? Math.max(1, Math.round((distanceKm / 28) * 60 + 3));
   const settings = await platformSettings();
-  const fare = rideFareCedis(rideClass.id, distanceKm, settings);
+  const fare = rideFareCedis(rideClass.id, distanceKm, settings, passengers);
 
   const { error } = await client.from("rides").insert({
     id,
@@ -863,6 +863,7 @@ export async function requestRide(input: {
       pickup: dispatchPoint(input.pickup, "", input.pickupPoint),
       dropoff: dispatchPoint(input.dropoff, "", input.dropoffPoint),
       rideClass: engineRideClass(rideClass.id),
+      note: passengers > 1 ? `${passengers} passengers` : undefined,
       scheduledFor: scheduledFor ?? undefined,
       paymentMethod,
     },
@@ -878,7 +879,7 @@ export async function requestRide(input: {
     refType: "ride",
     refId: id,
     reference,
-    total: handoff?.fare ?? fare,
+    total: fare,
     email: { to: identity?.email ?? "" },
   });
 
@@ -894,6 +895,8 @@ export async function requestRide(input: {
   revalidatePath("/bookings");
   revalidatePath("/track");
   revalidatePath("/rides");
+  revalidatePath("/ride");
+  revalidatePath("/", "layout");
 
   return {
     ok: true,
@@ -901,7 +904,7 @@ export async function requestRide(input: {
       id,
       reference,
       number,
-      price: handoff?.fare ?? fare,
+      price: fare,
       etaMinutes: handoff?.etaMinutes ?? durationMinutes,
       demo: false,
       checkoutUrl: checkout?.checkoutUrl ?? null,

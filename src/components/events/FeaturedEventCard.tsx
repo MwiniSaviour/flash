@@ -72,7 +72,7 @@ export function FeaturedEventCard({
           <span className="mt-[5px] flex items-center gap-1 text-[12.5px] leading-snug text-white/85">
             <Icon name="map-pin" size={12} className="shrink-0 text-white/70" />
             <span className="truncate">
-              {event.venue}, {event.neighbourhood}
+              {[event.venue, event.neighbourhood].filter(Boolean).join(", ")}
             </span>
             {featured ? (
               <>

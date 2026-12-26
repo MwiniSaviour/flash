@@ -136,12 +136,12 @@ export default async function HomePage() {
     {
       href: undefined,
       artwork: rideClass ? rideClassImage(rideClass.id) : rideClassImage(null),
-      title: rideClass ? `${rideClass.name} to ${quote.dropoff}` : `Ride to ${quote.dropoff}`,
+      title: rideClass ? `Book a ${rideClass.name.toLowerCase()} near you` : "Book a ride near you",
       meta: rideClass
         ? `${rideClass.etaMinutes} min away · from ${cedis(rideClass.price)}`
-        : `${quote.durationMinutes} min`,
-      sub: `${quote.pickup} → ${quote.dropoff}`,
-      booking: { kind: "ride" as const, dropoff: quote.dropoff },
+        : "Choose a ride that fits",
+      sub: "Pick-up and drop-off near you",
+      booking: { kind: "ride" as const },
     },
     {
       href: topKitchen ? `/food/${topKitchen.slug}` : "/food",

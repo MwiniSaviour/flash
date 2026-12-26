@@ -3,23 +3,22 @@
 import { Icon } from "@/components/flash/Icon";
 import { Price } from "@/components/flash/ui";
 import { useBooking } from "@/lib/booking";
-import { distance } from "@/lib/flash/format";
 import type { RideQuote } from "@/lib/flash/types";
 
 /**
  * The ride brief on the home screen.
  *
- * A ride is a decision, not a browse, so this card states the two places, the
- * trip and the price in one line each — then hands the booking to the sheet,
- * which opens over the home screen rather than taking the customer away from
- * it.
+ * A ride is a decision, not a browse, so this card keeps the invitation short:
+ * choose a class and open the sheet, which starts with no suggested journey
+ * and asks for the pick-up and drop-off before quoting.
  */
 export function RideBriefCard({ quote }: { quote: RideQuote }) {
   const { open } = useBooking();
-
-  const cheapest = quote.classes.reduce((lowest, item) =>
-    item.price < lowest.price ? item : lowest,
+  const cheapest = quote.classes.reduce<RideQuote["classes"][number] | undefined>(
+    (lowest, item) => (!lowest || item.price < lowest.price ? item : lowest),
+    undefined,
   );
+  const classNames = quote.classes.map((item) => item.name).join(" · ");
 
   return (
     <section className="px-5">
@@ -34,27 +33,33 @@ export function RideBriefCard({ quote }: { quote: RideQuote }) {
         <div className="mt-3.5 space-y-2">
           <div className="flex items-center gap-2.5">
             <span className="h-2 w-2 shrink-0 rounded-full bg-brand" />
-            <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{quote.pickup}</span>
+            <span className="min-w-0 flex-1 truncate text-[13px] text-ink">
+              Pick-up and drop-off near you
+            </span>
           </div>
           <div className="flex items-center gap-2.5">
             <span className="h-2 w-2 shrink-0 rounded-full border-2 border-muted-soft" />
-            <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{quote.dropoff}</span>
+            <span className="min-w-0 flex-1 truncate text-[13px] text-muted">
+              {classNames || "Choose a ride that fits"}
+            </span>
           </div>
         </div>
 
         <div className="mt-3.5 flex items-center justify-between gap-3 border-t border-line/80 pt-3.5">
           <span className="flex items-center gap-2 text-[12.5px] text-muted">
             <Icon name="route" size={15} className="text-muted-soft" />
-            {distance(quote.distanceKm)} · {quote.durationMinutes} min
+            Fare shown before you confirm
           </span>
-          <span className="text-[12.5px] text-muted">
-            from <Price amount={cheapest.price} size="sm" className="inline" />
-          </span>
+          {cheapest ? (
+            <span className="text-[12.5px] text-muted">
+              from <Price amount={cheapest.price} size="sm" className="inline" />
+            </span>
+          ) : null}
         </div>
 
         <button
           type="button"
-          onClick={() => open({ kind: "ride", dropoff: quote.dropoff })}
+          onClick={() => open({ kind: "ride" })}
           className="mt-3.5 flex h-[46px] w-full items-center justify-center gap-2 rounded-[12px] bg-brand-solid text-[14px] font-bold text-white shadow-brand transition hover:bg-brand-solid-hover active:bg-brand-solid-pressed"
         >
           Book a ride

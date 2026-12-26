@@ -73,10 +73,13 @@ export function cheapestRideForParty(
     );
 }
 
-/** The quote the Ride screen opens with. */
+/**
+ * The quote the Ride screen opens with. There is no default journey: the
+ * distance is only a fallback estimate until the rider adds both points.
+ */
 export const rideQuote: RideQuote = {
-  pickup: "Oxford Street, Osu",
-  dropoff: "Labadi Beach, Accra",
+  pickup: "",
+  dropoff: "",
   distanceKm: 3.8,
   durationMinutes: 14,
   classes: rideClasses,

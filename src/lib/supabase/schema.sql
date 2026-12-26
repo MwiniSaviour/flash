@@ -1,7 +1,7 @@
 -- Flash schema.
 --
 -- GENERATED FILE — do not edit.
--- Source: supabase/migrations (22 migrations)
+-- Source: supabase/migrations (23 migrations)
 -- Refresh: npm run db:schema
 --
 -- supabase/migrations/20261116115441_init.sql
@@ -1563,3 +1563,23 @@ from public.restaurants as r
 where mi.restaurant_id = r.id
   and mi.seller_user_id is null
   and r.seller_user_id is not null;
+
+-- supabase/migrations/20261226150000_ride_fares_per_passenger.sql
+-- Ride fares are charged per passenger, and a ride must be able to carry the
+-- full party the 60-seat Bus offers. The old six-passenger limit was left over
+-- from before the Ghana ride classes.
+--
+-- Safe to run more than once: the constraint is replaced with the same name
+-- and definition.
+
+alter table public.rides
+  drop constraint if exists rides_passengers_allowed;
+
+alter table public.rides
+  add constraint rides_passengers_allowed check (passengers between 1 and 60);
+
+comment on column public.rides.passengers is
+  'How many are travelling. The ride fare is charged per passenger.';
+
+comment on column public.rides.price is
+  'The total fare for the booking: the per-passenger fare multiplied by passengers.';

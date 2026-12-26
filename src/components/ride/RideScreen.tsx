@@ -15,17 +15,17 @@ import type { FlashUser, SavedPlace } from "@/lib/flash/types";
  *
  * The booking itself happens in the sheet the "Book a ride" button opens, so
  * this page stays what it is good at: the ride that is already moving, with
- * its map, its driver and its plate, and the saved places a new ride can
- * start from.
+ * its map, its driver and its plate, and the destinations the rider has booked
+ * often enough to be suggested again.
  */
 export function RideScreen({
   activeRide,
   user,
-  savedPlaces,
+  suggestedDestinations,
 }: {
   activeRide: Delivery | undefined;
   user: FlashUser;
-  savedPlaces: SavedPlace[];
+  suggestedDestinations: SavedPlace[];
 }) {
   const { open } = useBooking();
   useLiveTracking(activeRide?.id, activeRide?.kind);
@@ -62,45 +62,41 @@ export function RideScreen({
         )}
       </section>
 
-      <section className="mt-7 px-5">
-        <SectionHeading title="Saved places" />
+      {suggestedDestinations.length > 0 ? (
+        <section className="mt-7 px-5">
+          <SectionHeading title="Frequent destinations" />
 
-        <p className="mt-2 text-[12.5px] text-muted">
-          Tap a place to book a ride there.
-        </p>
+          <p className="mt-2 text-[12.5px] text-muted">
+            Places you have booked more than three rides to. Tap one to book again.
+          </p>
 
-        {savedPlaces.length === 0 ? (
-          <div className="mt-3">
-            <NoData message="No saved places yet. Search for an address and save it for one-tap rides." />
-          </div>
-        ) : null}
-
-        <ul className="mt-3 space-y-2">
-          {savedPlaces.map((place) => (
-            <li key={place.id}>
-              <button
-                type="button"
-                onClick={() => open({ kind: "ride", dropoff: place.detail })}
-                className="flex w-full items-center gap-3 rounded-[14px] border border-line/90 bg-surface p-3 text-left transition hover:border-line-strong active:scale-[0.99]"
-              >
-                <span
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-brand-soft text-brand-ink"
-                  aria-hidden="true"
+          <ul className="mt-3 space-y-2">
+            {suggestedDestinations.map((place) => (
+              <li key={place.id}>
+                <button
+                  type="button"
+                  onClick={() => open({ kind: "ride", dropoff: place.detail })}
+                  className="flex w-full items-center gap-3 rounded-[14px] border border-line/90 bg-surface p-3 text-left transition hover:border-line-strong active:scale-[0.99]"
                 >
-                  <Icon name="map-pin" size={17} />
-                </span>
+                  <span
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-brand-soft text-brand-ink"
+                    aria-hidden="true"
+                  >
+                    <Icon name="map-pin" size={17} />
+                  </span>
 
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[14px] font-semibold text-ink">{place.label}</span>
-                  <span className="mt-0.5 block truncate text-[12.5px] text-muted">{place.detail}</span>
-                </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[14px] font-semibold text-ink">{place.label}</span>
+                    <span className="mt-0.5 block truncate text-[12.5px] text-muted">{place.detail}</span>
+                  </span>
 
-                <Icon name="arrow-right" size={16} className="shrink-0 text-muted-soft" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
+                  <Icon name="arrow-right" size={16} className="shrink-0 text-muted-soft" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }

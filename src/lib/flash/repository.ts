@@ -40,6 +40,7 @@ import {
 import { todayIso } from "./format";
 import { ensureProfile } from "./profile";
 import { discountLabel } from "./pricing";
+import { frequentRideDestinations } from "./ride-destinations";
 import { rideClassImage } from "./ride-class-images";
 import {
   isPromoBannerLive,
@@ -904,6 +905,28 @@ export async function getSavedPlaces(): Promise<SavedPlace[]> {
     label: row.label,
     detail: row.detail,
   }));
+}
+
+/**
+ * Destinations the signed-in customer has booked more than three times.
+ *
+ * Saved places are account shortcuts; ride suggestions come from real booking
+ * history so a new rider is never pushed toward a seeded destination.
+ */
+export async function getFrequentRideDestinations(): Promise<SavedPlace[]> {
+  const client = requireClient();
+  const userId = await currentUserId();
+  if (!userId) return [];
+
+  const { data, error } = await client
+    .from("rides")
+    .select("dropoff, status")
+    .eq("user_id", userId)
+    .order("requested_at", { ascending: false });
+
+  if (error) throw error;
+
+  return frequentRideDestinations((data ?? []) as { dropoff: string; status?: string | null }[]);
 }
 
 export async function listTickets(): Promise<Ticket[]> {

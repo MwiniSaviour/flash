@@ -23,8 +23,8 @@ export const metadata: Metadata = pageSeo({
 });
 
 export default async function RidePage() {
-  const [savedPlaces, user, deliveries] = await Promise.all([
-    publicReads.savedPlaces(),
+  const [rideSuggestions, user, deliveries] = await Promise.all([
+    publicReads.rideSuggestions(),
     publicReads.currentUser(),
     publicReads.deliveries(),
   ]);
@@ -52,7 +52,7 @@ export default async function RidePage() {
         }}
       />
       {user ? (
-        <RideScreen activeRide={activeRide} user={user} savedPlaces={savedPlaces} />
+        <RideScreen activeRide={activeRide} user={user} suggestedDestinations={rideSuggestions} />
       ) : (
         <SignInPrompt
           title="Sign in to book a ride"

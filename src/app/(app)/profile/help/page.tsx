@@ -22,7 +22,7 @@ const FAQ = [
   {
     question: "How do I add a place I go to often?",
     answer:
-      "Open Saved places from your profile and add the name and address. The place then appears as a shortcut when you book a ride.",
+      "Open Saved places from your profile and add the name and address to keep it handy. In the ride sheet, a destination becomes a shortcut after you have booked more than three rides there.",
   },
   {
     question: "When will I be charged?",

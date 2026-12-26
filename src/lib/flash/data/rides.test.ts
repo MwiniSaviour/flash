@@ -73,6 +73,11 @@ describe("ride classes", () => {
     expect(MAX_PASSENGERS).toBe(60);
   });
 
+  it("has no default journey to prefill the booking sheet", () => {
+    expect(rideQuote.pickup).toBe("");
+    expect(rideQuote.dropoff).toBe("");
+  });
+
   it("chooses the cheapest class that fits a growing party", () => {
     const fare = (item: (typeof rideClasses)[number]) => rideFareCedis(item.id, 10);
 

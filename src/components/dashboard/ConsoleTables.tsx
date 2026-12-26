@@ -7,7 +7,8 @@ import { Icon } from "@/components/flash/Icon";
 import { Sheet } from "@/components/flash/Sheet";
 import { useToast } from "@/components/flash/ToastProvider";
 import { StatusBadge } from "@/components/flash/ui";
-import { cedis, dayMonth } from "@/lib/flash/format";
+import { EVENT_CATEGORIES, FREE_TICKET_TYPE } from "@/lib/flash/event-options";
+import { cedis, dayMonth, timeRange } from "@/lib/flash/format";
 import {
   closeEvent,
   completeOrder,
@@ -35,6 +36,7 @@ import { cn } from "@/lib/utils";
 
 import { DataTable, DetailGrid, TableButton, type TableRow } from "./DataTable";
 import { RecordDrawer, type DrawerField, type DrawerValues } from "./RecordDrawer";
+import { createTicketTypesValue, type TicketTypesValue } from "./TicketTypesEditor";
 
 type ActionResult = { ok: boolean; error?: string };
 
@@ -448,26 +450,34 @@ export function CustomersTable({ customers }: { customers: ConsoleCustomer[] }) 
   );
 }
 
-const EVENT_FIELDS: DrawerField[] = [
+const EVENT_DETAIL_FIELDS: DrawerField[] = [
   { type: "text", name: "title", label: "Event name" },
+  {
+    type: "text",
+    name: "subtitle",
+    label: "Short description",
+    placeholder: "A line that appears above the tickets",
+    optional: true,
+  },
   { type: "text", name: "venue", label: "Venue" },
-  { type: "text", name: "neighbourhood", label: "Neighbourhood" },
+  { type: "text", name: "neighbourhood", label: "Neighbourhood", optional: true },
   { type: "text", name: "city", label: "City" },
   { type: "date", name: "date", label: "Date" },
-  { type: "text", name: "startTime", label: "Starts (HH:MM)" },
-  { type: "text", name: "endTime", label: "Ends (HH:MM)" },
+  { type: "time", name: "startTime", label: "Starts" },
+  { type: "time", name: "endTime", label: "Ends" },
+  {
+    type: "multiselect",
+    name: "categories",
+    label: "Categories",
+    options: EVENT_CATEGORIES,
+  },
   { type: "image", name: "imageSrc", label: "Poster", uploadKind: "poster" },
-  { type: "text", name: "imageAlt", label: "Photo description" },
+  { type: "text", name: "imageAlt", label: "Photo description", optional: true },
 ];
 
 const NEW_EVENT_FIELDS: DrawerField[] = [
-  ...EVENT_FIELDS,
-  { type: "text", name: "tierName", label: "First ticket name" },
-  { type: "number", name: "price", label: "Ticket price (GHC)", min: 0 },
-  { type: "number", name: "capacity", label: "Tickets available", min: 0 },
-  { type: "number", name: "discountPercent", label: "Discount (%)", min: 0, max: 100 },
-  { type: "date", name: "discountStartsAt", label: "Discount starts" },
-  { type: "date", name: "discountEndsAt", label: "Discount expires" },
+  ...EVENT_DETAIL_FIELDS,
+  { type: "ticketTiers", name: "ticketTypes", label: "Ticket types" },
 ];
 
 /** Events: create, edit the public details, or close one without losing tickets. */
@@ -494,7 +504,7 @@ export function EventsTable({
 
     return {
       id: event.id,
-      search: `${event.title} ${event.venue} ${event.neighbourhood} ${event.city} ${status}`,
+      search: `${event.title} ${event.venue} ${event.neighbourhood} ${event.city} ${event.categories.join(" ")} ${status}`,
       filterValue: status,
       export: [event.title, event.date, event.venue, event.neighbourhood, event.city, event.capacity, status],
       details: (
@@ -502,9 +512,11 @@ export function EventsTable({
           items={[
             { label: "Event", value: event.title },
             { label: "Date", value: dayMonth(event.date) },
-            { label: "Time", value: `${event.startTime} – ${event.endTime}` },
+            { label: "Time", value: timeRange(event.startTime, event.endTime) },
             { label: "Venue", value: event.venue },
-            { label: "Area", value: event.neighbourhood },
+            ...(event.neighbourhood
+              ? [{ label: "Area", value: event.neighbourhood }]
+              : []),
             { label: "City", value: event.city },
             { label: "Going", value: event.going },
             { label: "Capacity", value: event.capacity },
@@ -568,40 +580,45 @@ export function EventsTable({
           fields={NEW_EVENT_FIELDS}
           initial={{
             title: "",
+            subtitle: "",
             venue: "",
             neighbourhood: "",
             city: "",
             date: "",
-            startTime: "18:00",
-            endTime: "22:00",
+            startTime: "",
+            endTime: "",
+            categories: [],
             imageSrc: "",
             imageAlt: "",
-            tierName: "General Admission",
-            price: 0,
-            capacity: 100,
-            discountPercent: 0,
-            discountStartsAt: "",
-            discountEndsAt: "",
+            ticketTypes: createTicketTypesValue(),
           }}
           onClose={() => setCreating(false)}
           onSave={async (values) => {
+            const ticketTypes = values.ticketTypes as TicketTypesValue;
             const result = await publishEvent({
               businessId,
               title: String(values.title),
+              subtitle: String(values.subtitle ?? ""),
               venue: String(values.venue),
-              neighbourhood: String(values.neighbourhood),
+              neighbourhood: String(values.neighbourhood ?? ""),
               city: String(values.city),
               date: String(values.date),
-              startTime: String(values.startTime),
-              endTime: String(values.endTime),
-              tierName: String(values.tierName),
-              price: Number(values.price),
-              capacity: Number(values.capacity),
-              discountPercent: Number(values.discountPercent),
-              discountStartsAt: String(values.discountStartsAt) || undefined,
-              discountEndsAt: String(values.discountEndsAt) || undefined,
+              startTime: String(values.startTime ?? ""),
+              endTime: String(values.endTime ?? ""),
+              categories: Array.isArray(values.categories)
+                ? (values.categories as string[])
+                : [],
+              tiers: ticketTypes.tiers.map((tier) => {
+                const free = ticketTypes.freeEvent || tier.type === FREE_TICKET_TYPE;
+                return {
+                  type: tier.type,
+                  name: tier.type,
+                  price: free ? 0 : tier.price === "" ? Number.NaN : Number(tier.price),
+                  available: tier.available === "" ? Number.NaN : Number(tier.available),
+                };
+              }),
               imageSrc: String(values.imageSrc),
-              imageAlt: String(values.imageAlt),
+              imageAlt: String(values.imageAlt ?? ""),
             });
             if (result.ok) router.refresh();
             return result;
@@ -613,15 +630,17 @@ export function EventsTable({
         <RecordDrawer
           userId={userId}
           title="Edit event"
-          fields={EVENT_FIELDS}
+          fields={EVENT_DETAIL_FIELDS}
           initial={{
             title: editing.title,
+            subtitle: editing.subtitle,
             venue: editing.venue,
             neighbourhood: editing.neighbourhood,
             city: editing.city,
             date: editing.date,
             startTime: editing.startTime,
             endTime: editing.endTime,
+            categories: editing.categories,
             imageSrc: editingPhoto,
             imageAlt: editingPhoto ? editing.image.alt : "",
           }}
@@ -631,14 +650,18 @@ export function EventsTable({
               businessId,
               eventId: editing.id,
               title: String(values.title),
+              subtitle: String(values.subtitle ?? ""),
               venue: String(values.venue),
-              neighbourhood: String(values.neighbourhood),
+              neighbourhood: String(values.neighbourhood ?? ""),
               city: String(values.city),
               date: String(values.date),
-              startTime: String(values.startTime),
-              endTime: String(values.endTime),
+              startTime: String(values.startTime ?? ""),
+              endTime: String(values.endTime ?? ""),
+              categories: Array.isArray(values.categories)
+                ? (values.categories as string[])
+                : [],
               imageSrc: String(values.imageSrc),
-              imageAlt: String(values.imageAlt),
+              imageAlt: String(values.imageAlt ?? ""),
             })
           }
         />

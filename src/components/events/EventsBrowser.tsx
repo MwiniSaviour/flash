@@ -10,7 +10,17 @@ import type { SelectionScope } from "@/lib/flash/discovery";
 import type { Event } from "@/lib/flash/types";
 import { cn } from "@/lib/utils";
 
-const FILTERS = ["All", "Music", "Comedy", "Food & Drink", "Sports", "Wellness", "Party"] as const;
+const FILTERS = [
+  "All",
+  "Music",
+  "Comedy",
+  "Festival",
+  "Food & Drink",
+  "Sports",
+  "Wellness",
+  "Party",
+  "Live Show",
+] as const;
 type Filter = (typeof FILTERS)[number];
 
 function eventsSubtitle(city: string | null | undefined, scope: SelectionScope | undefined): string {

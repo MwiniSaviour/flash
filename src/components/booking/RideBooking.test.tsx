@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { ReactNode } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/components/auth/SignInGate", () => ({
@@ -19,12 +19,41 @@ vi.mock("@/components/flash/Sheet", () => ({
   Sheet: ({ children, footer }: { children: ReactNode; footer?: ReactNode }) => (
     <div>
       {children}
-      <div>{footer}</div>
+      <div data-testid="sheet-footer">{footer}</div>
     </div>
   ),
 }));
 vi.mock("@/components/flash/LocationFields", () => ({
-  LocationFields: () => <div data-testid="location-fields" />,
+  LocationFields: ({
+    pickup,
+    dropoff,
+    savedPlaces,
+    onPickupChange,
+    onDropoffChange,
+  }: {
+    pickup: string;
+    dropoff: string;
+    savedPlaces?: Array<{ label: string }>;
+    onPickupChange: (value: string, point?: { lat: number; lng: number }) => void;
+    onDropoffChange: (value: string, point?: { lat: number; lng: number }) => void;
+  }) => (
+    <div
+      data-testid="location-fields"
+      data-pickup={pickup}
+      data-dropoff={dropoff}
+      data-suggestions={(savedPlaces ?? []).map((place) => place.label).join(",")}
+    >
+      <button
+        type="button"
+        onClick={() => {
+          onPickupChange("Oxford Street", { lat: 10.0623, lng: -2.5054 });
+          onDropoffChange("Labadi Beach", { lat: 10.1523, lng: -2.5054 });
+        }}
+      >
+        Use demo route
+      </button>
+    </div>
+  ),
 }));
 vi.mock("@/components/flash/LiveMap", () => ({
   LiveMap: () => null,
@@ -46,11 +75,13 @@ import { RideBooking } from "./RideBooking";
 
 afterEach(cleanup);
 
-function renderBooking() {
+function renderBooking(
+  suggestedDestinations: Array<{ id: string; label: string; detail: string }> = [],
+) {
   return render(
     <RideBooking
       quote={rideQuote}
-      savedPlaces={[]}
+      suggestedDestinations={suggestedDestinations}
       rates={demoTransportRates}
       onClose={() => {}}
     />,
@@ -62,6 +93,17 @@ function classButton(name: string) {
 }
 
 describe("RideBooking vehicle choices", () => {
+  it("opens with an empty drop-off even when frequent destinations exist", () => {
+    renderBooking([
+      { id: "ride-suggestion-1", label: "Labadi Beach", detail: "Labadi Beach, Accra" },
+    ]);
+
+    const fields = screen.getByTestId("location-fields");
+    expect(fields.dataset.pickup).toBe("");
+    expect(fields.dataset.dropoff).toBe("");
+    expect(fields.dataset.suggestions).toBe("Labadi Beach");
+  });
+
   it("opens on Keke and shows a photo for every ride class", () => {
     renderBooking();
 
@@ -94,5 +136,22 @@ describe("RideBooking vehicle choices", () => {
     fireEvent.change(input, { target: { value: "31" } });
     expect(classButton("Bus").getAttribute("aria-pressed")).toBe("true");
     expect(classButton("Minibus").hasAttribute("disabled")).toBe(true);
+  });
+
+  it("charges the fare for every passenger and updates the total", () => {
+    renderBooking();
+    fireEvent.click(screen.getByRole("button", { name: "Use demo route" }));
+
+    expect(within(classButton("Keke")).getByText("GHC10")).toBeTruthy();
+
+    const input = screen.getByLabelText("Number of passengers") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "20" } });
+
+    expect(classButton("Minibus").getAttribute("aria-pressed")).toBe("true");
+    expect(within(classButton("Minibus")).getByText("GHC340")).toBeTruthy();
+
+    const footer = screen.getByTestId("sheet-footer");
+    expect(within(footer).getByText(/20 passengers/)).toBeTruthy();
+    expect(within(footer).getByText("GHC340")).toBeTruthy();
   });
 });

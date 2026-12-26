@@ -85,18 +85,22 @@ export function deliveryQuote(
 }
 
 /**
- * A ride's fare: whole kilometres travelled × the per-kilometre rate, scaled
- * by the class. A class has no fixed base price, so an 11 km trip is about
- * GHC11 in a keke instead of a base fare plus a surcharge.
+ * A ride's fare per passenger: whole kilometres travelled × the per-kilometre
+ * rate, scaled by the class, then charged for everyone in the party. A class
+ * has no fixed base price, so an 11 km trip is about GHC11 per passenger in a
+ * keke instead of a base fare plus a surcharge.
  */
 export function rideFareCedis(
   classId: string,
   distanceKm: number,
   rates: TransportRates = demoTransportRates,
+  passengers = 1,
 ): number {
   const factor = RIDE_CLASS_FACTOR[classId] ?? 1;
   const kilometres = Math.max(1, Math.floor(distanceKm));
-  return Math.round((kilometres * rates.ridePerKmPesewas * factor) / 100);
+  const unitFare = Math.round((kilometres * rates.ridePerKmPesewas * factor) / 100);
+  const partySize = Math.max(1, Number.isFinite(passengers) ? Math.floor(passengers) : 1);
+  return unitFare * partySize;
 }
 
 /** A parcel's fare: whole km × per-km rate × type and size, with no base add-on. */

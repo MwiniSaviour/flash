@@ -95,6 +95,10 @@ export function EventDetail({ event }: { event: Event }) {
           {[event.neighbourhood, event.city].filter(Boolean).join(", ")} · {event.distanceKm} km away
         </p>
 
+        {event.subtitle.trim() ? (
+          <p className="mt-3 text-[13.5px] leading-relaxed text-ink">{event.subtitle}</p>
+        ) : null}
+
         <section className="mt-5">
           <h2 className="text-[17px] font-bold tracking-[-0.015em] text-ink">Choose your tickets</h2>
           <p className="mt-1 text-[12.5px] text-muted">

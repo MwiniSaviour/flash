@@ -17,6 +17,7 @@ import { startCommissionCheckout } from "@/lib/payments/service";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import type { ConsoleKind } from "./console";
+import { FREE_TICKET_TYPE, isEventCategory, isEventTicketType } from "./event-options";
 import { assertSellerOwns } from "./ownership";
 import { ensureProfile } from "./profile";
 import { getApprovedBusiness, getOwnedBusiness } from "./repository";
@@ -466,22 +467,89 @@ export async function setRestaurantDiscount(input: {
 /* Events                                                                      */
 /* -------------------------------------------------------------------------- */
 
-/** Post an event with its first ticket tier. */
+function isClockTime(value: string): boolean {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
+function normalizeEventCategories(
+  value: string[] | undefined,
+): { ok: true; categories: string[] } | { ok: false; error: string } {
+  const categories = [
+    ...new Set((value ?? []).map((category) => category.trim()).filter(Boolean)),
+  ];
+  if (categories.length === 0) {
+    return { ok: false, error: "Choose at least one category." };
+  }
+  if (!categories.every(isEventCategory)) {
+    return { ok: false, error: "Choose a valid category." };
+  }
+  return { ok: true, categories };
+}
+
+export type EventTierInput = {
+  type?: string;
+  name?: string;
+  price: number;
+  available: number;
+};
+
+function normalizeEventTiers(
+  tiers: EventTierInput[] | undefined,
+):
+  | { ok: true; tiers: { name: string; price: number; available: number }[] }
+  | { ok: false; error: string } {
+  if (!tiers || tiers.length === 0) {
+    return { ok: false, error: "Add at least one ticket type." };
+  }
+
+  const seen = new Set<string>();
+  const normalized: { name: string; price: number; available: number }[] = [];
+
+  for (const tier of tiers) {
+    const name = (tier.type ?? tier.name ?? "").trim();
+    if (!isEventTicketType(name)) {
+      return { ok: false, error: "Choose a valid ticket type." };
+    }
+    if (seen.has(name)) {
+      return { ok: false, error: "Each ticket type can only be added once." };
+    }
+    seen.add(name);
+
+    const price = name === FREE_TICKET_TYPE ? 0 : tier.price;
+    if (!Number.isFinite(price) || price < 0) {
+      return { ok: false, error: "Set a price for each paid ticket type." };
+    }
+    if (!Number.isFinite(tier.available) || tier.available < 0) {
+      return { ok: false, error: "Set how many tickets are available for each type." };
+    }
+
+    normalized.push({
+      name,
+      price: Math.round(price),
+      available: Math.round(tier.available),
+    });
+  }
+
+  return { ok: true, tiers: normalized };
+}
+
+/** Post an event with one or more ticket tiers. */
 export async function publishEvent(input: {
   businessId: string;
   title: string;
+  subtitle?: string;
+  description?: string;
   venue: string;
-  neighbourhood: string;
+  neighbourhood?: string;
   city: string;
   date: string;
   startTime: string;
   endTime: string;
-  tierName: string;
-  price: number;
-  capacity: number;
+  categories: string[];
+  tiers: EventTierInput[];
   imageSrc?: string;
   imageAlt?: string;
-} & DiscountInput): Promise<BusinessResult<{ id: string; slug: string }>> {
+}): Promise<BusinessResult<{ id: string; slug: string }>> {
   const title = input.title.trim();
   if (!title) return { ok: false, error: "Give the event a name." };
   if (!input.venue.trim()) return { ok: false, error: "Where is it happening?" };
@@ -490,12 +558,26 @@ export async function publishEvent(input: {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) {
     return { ok: false, error: "Pick the date." };
   }
-  if (!Number.isFinite(input.price) || input.price < 0) {
-    return { ok: false, error: "Set a price for the tickets." };
+
+  const startTime = input.startTime.trim();
+  const endTime = input.endTime.trim();
+  if (!isClockTime(startTime) || !isClockTime(endTime)) {
+    return { ok: false, error: "Pick a start and end time." };
+  }
+  if (endTime <= startTime) {
+    return { ok: false, error: "The end time must be after the start time." };
   }
 
-  const discount = cleanDiscount(input);
-  if ("error" in discount) return { ok: false, error: discount.error };
+  const categoryResult = normalizeEventCategories(input.categories);
+  if (!categoryResult.ok) return { ok: false, error: categoryResult.error };
+
+  const tierResult = normalizeEventTiers(input.tiers);
+  if (!tierResult.ok) return { ok: false, error: tierResult.error };
+
+  const subtitle = (input.subtitle ?? "").trim();
+  const description = (input.description ?? subtitle).trim();
+  const priceFrom = Math.min(...tierResult.tiers.map((tier) => tier.price));
+  const capacity = tierResult.tiers.reduce((sum, tier) => sum + tier.available, 0);
 
   const gate = await requireApproved("events", input.businessId);
   if ("error" in gate) return { ok: false, error: gate.error };
@@ -509,59 +591,74 @@ export async function publishEvent(input: {
   const slug = `${slugify(title)}-${Date.now().toString().slice(-5)}`;
 
   const eventId = `evt_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
-  const tierId = `tier_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
-  const price = Math.round(input.price);
 
   const { error } = await client.from("events").insert({
     id: eventId,
     slug,
     title,
-    subtitle: "New on ScalDive",
-    description: input.title.trim(),
+    subtitle,
+    description,
     venue: input.venue.trim(),
-    neighbourhood: input.neighbourhood.trim(),
+    neighbourhood: (input.neighbourhood ?? "").trim(),
     city,
     distance_km: 0,
     seller_user_id: gate.userId,
     event_date: input.date,
-    start_time: input.startTime,
-    end_time: input.endTime,
+    start_time: startTime,
+    end_time: endTime,
     image_src: image.src,
     image_alt: sellerImageAlt(input.imageAlt, "event"),
-    categories: ["Live Show"],
+    categories: categoryResult.categories,
     featured: false,
     trending: false,
     live: false,
-    price_from: price,
+    price_from: priceFrom,
     going: 0,
-    capacity: Math.max(0, Math.round(input.capacity)),
+    capacity,
     owner_user_id: gate.userId,
     business_id: gate.business.id,
     discount_percent: 0,
   });
 
   if (error) {
-    const uploaded = input.imageSrc ? publicIdFromUrl(input.imageSrc) : null;
+    const uploaded = input.imageSrc ? publicIdFromUrl(image.src) : null;
     if (uploaded) await destroyImage(uploaded);
     return { ok: false, error: "We could not publish that event. Try again." };
   }
 
-  const { error: tierError } = await client.from("event_tiers").insert({
-    id: tierId,
+  const tierRows = tierResult.tiers.map((tier) => ({
+    id: `tier_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`,
     event_id: eventId,
     seller_user_id: gate.userId,
-    name: input.tierName.trim() || "General Admission",
+    name: tier.name,
     description: "",
-    price,
+    price: tier.price,
     perks: [],
-    available: Math.max(0, Math.round(input.capacity)),
-    ...discountColumns(discount),
-  });
+    available: tier.available,
+  }));
 
-  if (tierError) return { ok: false, error: "We could not set that event's tickets." };
+  const { error: tierError } = await client.from("event_tiers").insert(tierRows);
+
+  if (tierError) {
+    const { error: cleanupError } = await client
+      .from("events")
+      .delete()
+      .eq("id", eventId);
+    if (cleanupError) {
+      console.error("[business] could not roll back event after tier failure", {
+        eventId,
+        message: cleanupError.message,
+      });
+    }
+    const uploaded = publicIdFromUrl(image.src);
+    if (uploaded) await destroyImage(uploaded);
+    return { ok: false, error: "We could not set that event's tickets." };
+  }
 
   revalidateConsole("events", gate.business.id);
+  revalidatePath("/");
   revalidatePath("/events");
+  revalidatePath("/search");
   revalidatePath("/sitemap.xml");
 
   return { ok: true, data: { id: eventId, slug } };
@@ -1054,12 +1151,15 @@ export async function updateEvent(input: {
   businessId: string;
   eventId: string;
   title: string;
+  subtitle?: string;
+  description?: string;
   venue: string;
   neighbourhood: string;
   city: string;
   date: string;
   startTime: string;
   endTime: string;
+  categories?: string[];
   imageSrc?: string;
   imageAlt?: string;
 }): Promise<BusinessResult<{ id: string }>> {
@@ -1069,6 +1169,25 @@ export async function updateEvent(input: {
   const city = input.city.trim();
   if (!city) return { ok: false, error: "Tell customers which city this is in." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return { ok: false, error: "Pick the date." };
+
+  const startTime = input.startTime.trim();
+  const endTime = input.endTime.trim();
+  if (!isClockTime(startTime) || !isClockTime(endTime)) {
+    return { ok: false, error: "Pick a start and end time." };
+  }
+  if (endTime <= startTime) {
+    return { ok: false, error: "The end time must be after the start time." };
+  }
+
+  let categories: string[] | undefined;
+  if (input.categories !== undefined) {
+    const categoryResult = normalizeEventCategories(input.categories);
+    if (!categoryResult.ok) return { ok: false, error: categoryResult.error };
+    categories = categoryResult.categories;
+  }
+
+  const subtitle = input.subtitle?.trim();
+  const description = input.description?.trim();
 
   const gate = await requireApproved("events", input.businessId);
   if ("error" in gate) return { ok: false, error: gate.error };
@@ -1105,19 +1224,24 @@ export async function updateEvent(input: {
       uploadedPublicId: image.isNew ? publicIdFromUrl(image.src) : null,
       previousPublicId: publicIdFromUrl(event.image_src ?? ""),
       write: async () => {
+        const patch: Record<string, unknown> = {
+          title,
+          venue: input.venue.trim(),
+          neighbourhood: input.neighbourhood.trim(),
+          city,
+          event_date: input.date,
+          start_time: startTime,
+          end_time: endTime,
+          image_src: image.src,
+          image_alt: image.alt,
+        };
+        if (subtitle !== undefined) patch.subtitle = subtitle;
+        if (description !== undefined) patch.description = description;
+        if (categories !== undefined) patch.categories = categories;
+
         const { error } = await client
           .from("events")
-          .update({
-            title,
-            venue: input.venue.trim(),
-            neighbourhood: input.neighbourhood.trim(),
-            city,
-            event_date: input.date,
-            start_time: input.startTime,
-            end_time: input.endTime,
-            image_src: image.src,
-            image_alt: image.alt,
-          })
+          .update(patch)
           .eq("id", input.eventId);
         if (error) throw error;
       },
@@ -1127,6 +1251,9 @@ export async function updateEvent(input: {
   }
 
   revalidateConsole("events", gate.business.id);
+  revalidatePath("/");
+  revalidatePath("/events");
+  revalidatePath("/search");
   revalidatePath(`/events/${event.slug}`);
   revalidatePath("/sitemap.xml");
   return { ok: true, data: { id: event.id } };

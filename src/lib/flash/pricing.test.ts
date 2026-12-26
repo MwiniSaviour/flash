@@ -29,6 +29,11 @@ describe("rideFareCedis", () => {
     const dearer = { ...rates, ridePerKmPesewas: 150 };
     expect(rideFareCedis("flash-bike", 11.7, dearer)).toBe(17);
   });
+
+  it("charges every passenger, not just the first", () => {
+    expect(rideFareCedis("flash-bike", 11.7, rates, 20)).toBe(220);
+    expect(rideFareCedis("flash-go", 11.7, rates, 3)).toBe(51);
+  });
 });
 
 describe("parcelFareCedis", () => {

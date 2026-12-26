@@ -39,13 +39,13 @@ import { cn } from "@/lib/utils";
  */
 export function RideBooking({
   quote,
-  savedPlaces,
+  suggestedDestinations,
   rates,
   initialDropoff,
   onClose,
 }: {
   quote: RideQuote;
-  savedPlaces: SavedPlace[];
+  suggestedDestinations: SavedPlace[];
   rates: TransportRates;
   initialDropoff?: string;
   onClose: () => void;
@@ -72,7 +72,8 @@ export function RideBooking({
       : quote.distanceKm;
   const durationMinutes = estimateMinutes(distanceKm);
   const hasDistance = Boolean(pickupPoint && dropoffPoint);
-  const fareFor = (item: RideClass) => rideFareCedis(item.id, distanceKm, rates);
+  const fareFor = (item: RideClass, partySize = passengers) =>
+    rideFareCedis(item.id, distanceKm, rates, partySize);
 
   // The biggest party the classes can carry, capped by the product limit.
   const maxPassengers = Math.min(
@@ -82,7 +83,7 @@ export function RideBooking({
 
   /**
    * A party that outgrows the booked ride moves up to the cheapest ride that
-   * takes everyone — the fare follows the ride, not the head count.
+   * takes everyone. The total is the per-passenger fare for the party.
    */
   function setPartySize(next: number) {
     const size = Math.min(maxPassengers, Math.max(1, Math.floor(next) || 1));
@@ -90,7 +91,9 @@ export function RideBooking({
 
     setSelected(
       (current) =>
-        (current.seats >= size ? current : cheapestRideForParty(quote.classes, size, fareFor)) ??
+        (current.seats >= size
+          ? current
+          : cheapestRideForParty(quote.classes, size, (item) => fareFor(item, size))) ??
         current,
     );
   }
@@ -268,7 +271,7 @@ export function RideBooking({
           setDropoff(value);
           setDropoffPoint(point ?? null);
         }}
-        savedPlaces={savedPlaces}
+        savedPlaces={suggestedDestinations}
         onSavedPlace={(place) => setDropoff(place.detail)}
       />
 
@@ -315,8 +318,8 @@ export function RideBooking({
           </p>
         </div>
         <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
-          Type the number or use − and +. The fare is for the whole trip, so we book the
-          cheapest ride that fits everyone.
+          Type the number or use − and +. The fare is charged per passenger, so the total
+          updates with your party. We book the cheapest ride that fits everyone.
         </p>
       </section>
 
