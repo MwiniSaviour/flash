@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { Icon } from "@/components/flash/Icon";
 import { cn } from "@/lib/utils";
@@ -106,13 +106,17 @@ export function DataTable({
   const [expanded, setExpanded] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState<string | null>(null);
   const filterRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const close = (event: MouseEvent) => {
-      if (filterRef.current && !filterRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (filterRef.current && !filterRef.current.contains(target)) {
         setFilterOpen(false);
       }
-      setMenuOpen(null);
+      if (menuRef.current && !menuRef.current.contains(target)) {
+        setMenuOpen(null);
+      }
     };
 
     document.addEventListener("mousedown", close);
@@ -252,6 +256,7 @@ export function DataTable({
                   onToggle={() => toggle(row.id)}
                   menuOpen={menuOpen === row.id}
                   onMenu={() => setMenuOpen((current) => (current === row.id ? null : row.id))}
+                  menuRef={menuRef}
                   colSpan={colSpan}
                 />
               ))}
@@ -357,6 +362,7 @@ function FragmentRow({
   onToggle,
   menuOpen,
   onMenu,
+  menuRef,
   colSpan,
 }: {
   row: TableRow;
@@ -364,6 +370,7 @@ function FragmentRow({
   onToggle: () => void;
   menuOpen: boolean;
   onMenu: () => void;
+  menuRef: RefObject<HTMLDivElement | null>;
   colSpan: number;
 }) {
   return (
@@ -390,7 +397,7 @@ function FragmentRow({
         ))}
         {row.actions ? (
           <td className="px-4 py-3.5 text-right" onClick={(event) => event.stopPropagation()}>
-            <div className="relative inline-block">
+            <div ref={menuOpen ? menuRef : undefined} className="relative inline-block">
               <button
                 type="button"
                 onClick={onMenu}
