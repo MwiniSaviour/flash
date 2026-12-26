@@ -16,6 +16,7 @@ import { payWithIntent } from "@/lib/payments/inline";
 import { cedis } from "@/lib/flash/format";
 import { deliveryQuote, type TransportRates } from "@/lib/flash/pricing";
 import type { Fulfilment } from "@/lib/flash/types";
+import { deliverySrcSet, deliveryUrl } from "@/lib/media/url";
 
 /**
  * Food checkout: what is in the bag, how it gets there and how it is paid for.
@@ -191,7 +192,15 @@ export function FoodCheckout({
             <li key={line.lineId} className="flex items-center gap-3 py-3">
               <span className="relative block h-[52px] w-[52px] shrink-0 overflow-hidden rounded-[10px] bg-media">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={line.image.src} alt={line.image.alt} className="h-full w-full object-cover" />
+                <img
+                  src={deliveryUrl(line.image.src, 480)}
+                  srcSet={deliverySrcSet(line.image.src)}
+                  sizes="72px"
+                  alt={line.image.alt}
+                  className="h-full w-full object-cover"
+                  loading="lazy"
+                  decoding="async"
+                />
               </span>
 
               <span className="min-w-0 flex-1">

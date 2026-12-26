@@ -4,6 +4,7 @@ import { Icon } from "@/components/flash/Icon";
 import { DateBadge, StatusBadge } from "@/components/flash/ui";
 import { dateBadge, distance } from "@/lib/flash/format";
 import type { Event, Ticket } from "@/lib/flash/types";
+import { deliverySrcSet, deliveryUrl } from "@/lib/media/url";
 
 /**
  * One event ticket in the wallet: the event's artwork and date chip, then the
@@ -20,10 +21,13 @@ export function TicketRow({ ticket, event }: { ticket: Ticket; event: Event }) {
       <span className="relative block h-[98px] w-[88px] shrink-0 overflow-hidden rounded-[10px] bg-media">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={event.image.src}
+          src={deliveryUrl(event.image.src, 480)}
+          srcSet={deliverySrcSet(event.image.src)}
+          sizes="100px"
           alt={event.image.alt}
           className="h-full w-full object-cover"
           loading="lazy"
+          decoding="async"
         />
         <DateBadge {...badge} size="sm" tone="glass" className="absolute left-1 top-1" />
       </span>

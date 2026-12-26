@@ -5,6 +5,7 @@ import { Icon } from "@/components/flash/Icon";
 import { cedis, distance, minutes } from "@/lib/flash/format";
 import { deliveryQuote } from "@/lib/flash/pricing";
 import type { Restaurant } from "@/lib/flash/types";
+import { deliverySrcSet, deliveryUrl } from "@/lib/media/url";
 
 /**
  * The storefront poster.
@@ -32,9 +33,12 @@ export async function StorefrontPoster({
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-media">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={restaurant.image.src}
+          src={deliveryUrl(restaurant.image.src, 1200)}
+          srcSet={deliverySrcSet(restaurant.image.src)}
+          sizes="440px"
           alt={restaurant.image.alt}
           className="h-full w-full object-cover"
+          decoding="async"
         />
         <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
 

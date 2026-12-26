@@ -11,6 +11,7 @@ import { useCart } from "@/lib/cart";
 import { bookTicketBatch } from "@/lib/flash/actions";
 import { payWithIntent } from "@/lib/payments/inline";
 import { cedis } from "@/lib/flash/format";
+import { deliverySrcSet, deliveryUrl } from "@/lib/media/url";
 
 /** The ticket basket: every chosen tier, with its own quantity. */
 export function EventsCheckout() {
@@ -103,9 +104,13 @@ export function EventsCheckout() {
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={line.image.src}
+                  src={deliveryUrl(line.image.src, 480)}
+                  srcSet={deliverySrcSet(line.image.src)}
+                  sizes="64px"
                   alt={line.image.alt}
                   className="h-12 w-12 shrink-0 rounded-[10px] object-cover"
+                  loading="lazy"
+                  decoding="async"
                 />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13.5px] font-semibold text-ink">{line.eventTitle}</p>

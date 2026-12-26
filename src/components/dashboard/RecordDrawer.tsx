@@ -116,6 +116,8 @@ export function RecordDrawer({
                       src={deliveryUrl(src, 480)}
                       alt=""
                       className="h-full w-full object-cover"
+                      loading="lazy"
+                      decoding="async"
                     />
                   </div>
                 ) : (

@@ -26,9 +26,11 @@ export function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
         <img
           src={deliveryUrl(restaurant.image.src, 800)}
           srcSet={deliverySrcSet(restaurant.image.src)}
+          sizes="224px"
           alt={restaurant.image.alt}
           className="h-full w-full object-cover"
           loading="lazy"
+          decoding="async"
           draggable={false}
         />
 

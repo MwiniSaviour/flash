@@ -10,6 +10,7 @@ import { ScreenHeader, StatusBadge, type StatusTone } from "@/components/flash/u
 import { cedis, relativeDay } from "@/lib/flash/format";
 import { TicketRow } from "@/components/tickets/TicketRow";
 import type { Booking, BookingKind, BookingStatus, Event, Ticket } from "@/lib/flash/types";
+import { deliverySrcSet, deliveryUrl } from "@/lib/media/url";
 
 type Filter = "all" | BookingKind;
 
@@ -115,10 +116,13 @@ export function BookingLedger({
                     <span className="relative block h-[72px] w-[72px] shrink-0 overflow-hidden rounded-[12px] bg-media">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={booking.image.src}
+                        src={deliveryUrl(booking.image.src, 480)}
+                        srcSet={deliverySrcSet(booking.image.src)}
+                        sizes="88px"
                         alt={booking.image.alt}
                         className="h-full w-full object-cover"
                         loading="lazy"
+                        decoding="async"
                       />
                       <span className="absolute bottom-1 left-1 grid h-6 w-6 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm">
                         <Icon name={kindIcons[booking.kind]} size={12} />

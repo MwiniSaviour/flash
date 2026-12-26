@@ -18,6 +18,7 @@ import {
 } from "@/lib/flash/pricing";
 import type { Restaurant } from "@/lib/flash/types";
 import { cn } from "@/lib/utils";
+import { deliverySrcSet, deliveryUrl } from "@/lib/media/url";
 
 /**
  * A kitchen: its picture, its rating and everything it cooks.
@@ -162,10 +163,13 @@ export function RestaurantDetail({ restaurant }: { restaurant: Restaurant }) {
                   <span className="relative block h-[68px] w-[68px] shrink-0 overflow-hidden rounded-[12px] bg-media">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={item.image.src}
+                      src={deliveryUrl(item.image.src, 480)}
+                      srcSet={deliverySrcSet(item.image.src)}
+                      sizes="88px"
                       alt={item.image.alt}
                       className="h-full w-full object-cover"
                       loading="lazy"
+                      decoding="async"
                       draggable={false}
                     />
                   </span>

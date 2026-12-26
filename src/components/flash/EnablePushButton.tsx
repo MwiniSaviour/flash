@@ -3,7 +3,6 @@
 import { useState } from "react";
 
 import { subscribeWebPush } from "@/lib/notifications/client";
-import { registerFirebasePush } from "@/lib/notifications/firebase";
 
 export function EnablePushButton() {
   const [state, setState] = useState<"idle" | "working" | "done" | "error">("idle");
@@ -14,6 +13,7 @@ export function EnablePushButton() {
       onClick={async () => {
         setState("working");
         const web = await subscribeWebPush(true);
+        const { registerFirebasePush } = await import("@/lib/notifications/firebase");
         const fcm = await registerFirebasePush();
         const ok = web || fcm;
         setState(ok ? "done" : "error");

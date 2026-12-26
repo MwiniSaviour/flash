@@ -64,10 +64,12 @@ export function EventDetail({ event }: { event: Event }) {
       <div className="relative h-[300px] w-full overflow-hidden bg-media">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={deliveryUrl(event.image.src, 1600)}
+          src={deliveryUrl(event.image.src, 1200)}
           srcSet={deliverySrcSet(event.image.src)}
+          sizes="(min-width: 1024px) 680px, 100vw"
           alt={event.image.alt}
           className="h-full w-full object-cover"
+          decoding="async"
         />
         <span className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-black/35" />
 

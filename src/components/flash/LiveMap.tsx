@@ -7,7 +7,7 @@ import type { GeoPoint } from "@/lib/flash/geo";
 import { searchPlaces } from "@/lib/flash/places";
 
 const STYLE_URL =
-  process.env.NEXT_PUBLIC_MAP_STYLE_URL ?? "https://tiles.openfreemap.org/styles/liberty";
+  process.env.NEXT_PUBLIC_MAP_STYLE_URL ?? "https://tiles.openfreemap.org/styles/positron";
 
 function along(from: GeoPoint, to: GeoPoint, progress: number): GeoPoint {
   const t = Math.min(1, Math.max(0, progress));
@@ -39,7 +39,9 @@ export function LiveMap({
   progress?: number;
   className?: string;
 }) {
+  const frame = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
   const [start, setStart] = useState<GeoPoint | undefined>(from);
   const [end, setEnd] = useState<GeoPoint | undefined>(to);
   const [unavailable, setUnavailable] = useState(false);
@@ -49,6 +51,27 @@ export function LiveMap({
   const toLng = to?.lng;
 
   useEffect(() => {
+    const node = frame.current;
+    if (!node || typeof IntersectionObserver === "undefined") {
+      setVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        setVisible(true);
+        observer.disconnect();
+      },
+      { rootMargin: "300px 0px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!visible) return;
+
     let cancelled = false;
 
     const resolve = async (label?: string): Promise<GeoPoint | undefined> => {
@@ -74,10 +97,10 @@ export function LiveMap({
     return () => {
       cancelled = true;
     };
-  }, [fromLat, fromLng, toLat, toLng, fromLabel, toLabel]);
+  }, [visible, fromLat, fromLng, toLat, toLng, fromLabel, toLabel]);
 
   useEffect(() => {
-    if (!start || !end || unavailable || !container.current) return;
+    if (!visible || !start || !end || unavailable || !container.current) return;
 
     let map: MapLibreMap | null = null;
     let cancelled = false;
@@ -145,10 +168,10 @@ export function LiveMap({
       cancelled = true;
       map?.remove();
     };
-  }, [start, end, progress, unavailable]);
+  }, [visible, start, end, progress, unavailable]);
 
   return (
-    <div className={className} aria-label="Map of the journey">
+    <div ref={frame} className={className} aria-label="Map of the journey">
       <div ref={container} className="h-full w-full" />
       {unavailable ? (
         <p className="grid h-full place-items-center text-[12.5px] text-muted">

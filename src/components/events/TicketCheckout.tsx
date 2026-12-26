@@ -12,6 +12,7 @@ import { bookTicket } from "@/lib/flash/actions";
 import { payWithIntent } from "@/lib/payments/inline";
 import { cedis, dateBadge, distance, priceLabel } from "@/lib/flash/format";
 import type { Event } from "@/lib/flash/types";
+import { deliverySrcSet, deliveryUrl } from "@/lib/media/url";
 
 /**
  * Ticket checkout: what you are buying, what it costs, how you are paying.
@@ -141,7 +142,15 @@ export function TicketCheckout({
         <div className="flex items-start gap-3 rounded-[16px] border border-line/90 bg-surface p-3">
           <span className="relative block h-[74px] w-[74px] shrink-0 overflow-hidden rounded-[12px] bg-media">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={event.image.src} alt={event.image.alt} className="h-full w-full object-cover" />
+            <img
+              src={deliveryUrl(event.image.src, 480)}
+              srcSet={deliverySrcSet(event.image.src)}
+              sizes="88px"
+              alt={event.image.alt}
+              className="h-full w-full object-cover"
+              loading="lazy"
+              decoding="async"
+            />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] font-semibold leading-tight text-ink">

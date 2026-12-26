@@ -40,12 +40,13 @@ export const metadata: Metadata = {
  */
 export default async function HomePage() {
   const city = await currentCity();
-  const [user, trendingEvents, restaurants, quote, upcoming] = await Promise.all([
+  const [user, trendingEvents, restaurants, quote, upcoming, trendingRestaurants] = await Promise.all([
     publicReads.currentUser(),
     publicReads.trendingEvents(3),
     publicReads.restaurants(),
     publicReads.rideQuote(),
     publicReads.upcomingEvents(),
+    publicReads.trendingRestaurants(2),
   ]);
 
   const inCity = <T,>(items: T[], placeOf: (item: T) => string | null) =>
@@ -53,7 +54,7 @@ export default async function HomePage() {
   const cityEvents = inCity(upcoming, (event) => event.city || event.neighbourhood);
   const cityTrendingEvents = inCity(trendingEvents, (event) => event.city || event.neighbourhood);
   const cityRestaurants = inCity(restaurants, (restaurant) => restaurant.city || restaurant.neighbourhood);
-  const cityTrendingFood = inCity(await publicReads.trendingRestaurants(2), (restaurant) => restaurant.city || restaurant.neighbourhood);
+  const cityTrendingFood = inCity(trendingRestaurants, (restaurant) => restaurant.city || restaurant.neighbourhood);
   const featured = cityEvents.find((event) => event.featured) ?? cityEvents[0];
   const moreEvents = cityEvents.filter((event) => event.id !== featured?.id).slice(0, 4);
 

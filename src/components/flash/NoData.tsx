@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Icon } from "@/components/flash/Icon";
+import { deliverySrcSet, deliveryUrl } from "@/lib/media/url";
 
 /**
  * The empty state for a page with no genuine data yet.
@@ -27,10 +28,13 @@ export function NoData({
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/assets/images/no-data-found.png"
+        src={deliveryUrl("/assets/images/no-data-found.png", 480)}
+        srcSet={deliverySrcSet("/assets/images/no-data-found.png")}
+        sizes="200px"
         alt="An open parcel box under a magnifying glass, with nothing inside"
         className="mx-auto h-auto w-[200px]"
         loading="lazy"
+        decoding="async"
       />
 
       <h2 className="mt-3 text-[17px] font-bold tracking-[-0.02em] text-ink">{title}</h2>

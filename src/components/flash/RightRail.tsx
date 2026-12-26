@@ -4,6 +4,7 @@ import { Icon } from "@/components/flash/Icon";
 import { SectionHeading } from "@/components/flash/ui";
 import { cedis, clock, distance, relativeDay } from "@/lib/flash/format";
 import { publicReads } from "@/lib/flash/public-reads";
+import { deliverySrcSet, deliveryUrl } from "@/lib/media/url";
 
 /**
  * The desktop right rail.
@@ -33,10 +34,13 @@ export async function RightRail() {
                 <span className="relative block h-[62px] w-[62px] shrink-0 overflow-hidden rounded-[10px] bg-media">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={event.image.src}
+                    src={deliveryUrl(event.image.src, 480)}
+                    srcSet={deliverySrcSet(event.image.src)}
+                    sizes="72px"
                     alt={event.image.alt}
                     className="h-full w-full object-cover"
                     loading="lazy"
+                    decoding="async"
                   />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -95,10 +99,13 @@ export async function RightRail() {
                 <span className="relative block h-[46px] w-[46px] shrink-0 overflow-hidden rounded-[10px] bg-media">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={restaurant.image.src}
+                    src={deliveryUrl(restaurant.image.src, 480)}
+                    srcSet={deliverySrcSet(restaurant.image.src)}
+                    sizes="72px"
                     alt={restaurant.image.alt}
                     className="h-full w-full object-cover"
                     loading="lazy"
+                    decoding="async"
                   />
                 </span>
                 <span className="min-w-0 flex-1">

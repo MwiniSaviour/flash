@@ -63,18 +63,46 @@ export function isOwnedCloudinaryUrl(src: string, userId: string): boolean {
   return publicId.startsWith(`${cloudinaryFolder}/${userId}/`);
 }
 
-/** Adds the delivery optimizations to a stored URL. Local photos pass through. */
+const LOCAL_WIDTHS = [480, 800, 1200] as const;
+const LOCAL_IMAGE = /^\/assets\/images\/(?!.*-[0-9]+\.webp$).+\.(?:jpe?g|png|webp|avif)$/i;
+
+function localImageBase(src: string): string | null {
+  if (!LOCAL_IMAGE.test(src)) return null;
+  return src.replace(/\.(?:jpe?g|png|webp|avif)$/i, "");
+}
+
+function localWidth(width?: number): number {
+  const requested = width && Number.isFinite(width) && width > 0 ? Math.round(width) : 800;
+  return requested <= 480 ? 480 : requested <= 800 ? 800 : 1200;
+}
+
+/**
+ * Adds the delivery optimizations to a stored URL.
+ *
+ * Cloudinary assets get f_auto/q_auto and a width at the CDN. Catalogue photos
+ * are pre-generated WebP variants beside the original, so cards do not pull
+ * the 500 KB photography masters just to paint a 68 px thumbnail.
+ */
 export function deliveryUrl(src: string, width?: number): string {
-  if (!isCloudinaryUrl(src)) return src;
+  if (isCloudinaryUrl(src)) {
+    const parts = ["f_auto", "q_auto"];
+    if (width && Number.isFinite(width) && width > 0) parts.push(`w_${Math.round(width)}`);
+    return src.replace(UPLOAD_PATH, `${UPLOAD_PATH}${parts.join(",")}/`);
+  }
 
-  const parts = ["f_auto", "q_auto"];
-  if (width && Number.isFinite(width) && width > 0) parts.push(`w_${Math.round(width)}`);
-
-  return src.replace(UPLOAD_PATH, `${UPLOAD_PATH}${parts.join(",")}/`);
+  const local = localImageBase(src);
+  if (local) return `${local}-${localWidth(width)}.webp`;
+  return src;
 }
 
 /** Responsive candidates for a stored URL. */
-export function deliverySrcSet(src: string, widths: number[] = [480, 800, 1200]): string {
-  if (!isCloudinaryUrl(src)) return "";
-  return widths.map((width) => `${deliveryUrl(src, width)} ${width}w`).join(", ");
+export function deliverySrcSet(src: string, widths: number[] = [...LOCAL_WIDTHS]): string {
+  if (isCloudinaryUrl(src)) {
+    return widths.map((width) => `${deliveryUrl(src, width)} ${width}w`).join(", ");
+  }
+
+  const local = localImageBase(src);
+  if (!local) return "";
+  const buckets = [...new Set(widths.map((width) => localWidth(width)))].sort((a, b) => a - b);
+  return buckets.map((width) => `${local}-${width}.webp ${width}w`).join(", ");
 }
