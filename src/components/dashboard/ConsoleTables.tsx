@@ -749,9 +749,11 @@ export function TiersTable({
       actions: (
         <>
           <TableButton onClick={() => setEditing({ event, tier })}>Edit</TableButton>
-          <TableButton tone="danger" onClick={() => setRemoving({ event, tier })}>
-            Delete
-          </TableButton>
+          {event.tiers.length > 1 ? (
+            <TableButton tone="danger" onClick={() => setRemoving({ event, tier })}>
+              Delete
+            </TableButton>
+          ) : null}
         </>
       ),
     })),

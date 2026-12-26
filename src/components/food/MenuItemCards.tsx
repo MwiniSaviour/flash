@@ -87,16 +87,16 @@ export function MenuItemCard({
 
   return (
     <div className="relative w-[160px] shrink-0 snap-start">
-      {selected ? (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -inset-1.5 rounded-[20px] bg-surface outline outline-2 outline-brand"
-        />
-      ) : null}
-
       <div className="relative z-10">
         <div className="relative">
-          <span className="relative block aspect-square w-full overflow-hidden rounded-[14px] bg-media">
+          {selected ? (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-1.5 z-0 rounded-[20px] bg-surface outline outline-2 outline-brand"
+            />
+          ) : null}
+
+          <span className="relative z-10 block aspect-square w-full overflow-hidden rounded-[14px] bg-media">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={deliveryUrl(item.image.src, 480)}

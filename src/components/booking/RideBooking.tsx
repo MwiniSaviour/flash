@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import { SignInGate } from "@/components/auth/SignInGate";
 import { Icon } from "@/components/flash/Icon";
@@ -23,6 +23,7 @@ import {
 } from "@/lib/flash/data/rides";
 import { cedis, distance } from "@/lib/flash/format";
 import { estimateMinutes, haversineKm, type GeoPoint } from "@/lib/flash/geo";
+import { searchPlaces } from "@/lib/flash/places";
 import { rideFareCedis, type TransportRates } from "@/lib/flash/pricing";
 import { rideClassImage } from "@/lib/flash/ride-class-images";
 
@@ -58,6 +59,8 @@ export function RideBooking({
   const [dropoff, setDropoff] = useState(initialDropoff ?? "");
   const [pickupPoint, setPickupPoint] = useState<GeoPoint | null>(null);
   const [dropoffPoint, setDropoffPoint] = useState<GeoPoint | null>(null);
+  const [dropoffLookup, setDropoffLookup] = useState<"idle" | "locating" | "unresolved">("idle");
+  const lookupAbort = useRef<AbortController | null>(null);
   const [phone, setPhone] = useState("");
   const [method, setMethod] = useState<PaymentMethodId>("momo");
   const [schedule, setSchedule] = useState<Schedule>({ mode: "now" });
@@ -98,6 +101,37 @@ export function RideBooking({
     );
   }
 
+  /**
+   * A frequent destination is stored as text, not coordinates. Resolve it
+   * before quoting so tapping one behaves like picking a search result.
+   */
+  async function lookupDropoff(text: string) {
+    lookupAbort.current?.abort();
+    const controller = new AbortController();
+    lookupAbort.current = controller;
+    setDropoffLookup("locating");
+
+    try {
+      const results = await searchPlaces(text, controller.signal);
+      if (controller.signal.aborted) return;
+      const match = results[0];
+      if (match) {
+        setDropoffPoint({ lat: match.lat, lng: match.lng });
+        setDropoffLookup("idle");
+      } else {
+        setDropoffLookup("unresolved");
+      }
+    } catch {
+      if (!controller.signal.aborted) setDropoffLookup("unresolved");
+    }
+  }
+
+  function chooseSavedDropoff(place: SavedPlace) {
+    setDropoff(place.detail);
+    setDropoffPoint(null);
+    void lookupDropoff(place.detail);
+  }
+
   function request() {
     setSearching(true);
 
@@ -134,6 +168,31 @@ export function RideBooking({
       complete();
     });
   }
+
+  useEffect(() => {
+    const text = initialDropoff?.trim();
+    if (!text) return;
+
+    lookupAbort.current?.abort();
+    const controller = new AbortController();
+    lookupAbort.current = controller;
+    void searchPlaces(text, controller.signal).then((results) => {
+      if (controller.signal.aborted) return;
+      const match = results[0];
+      if (match) {
+        setDropoffPoint({ lat: match.lat, lng: match.lng });
+      } else {
+        setDropoffLookup("unresolved");
+      }
+    });
+
+    return () => {
+      controller.abort();
+      if (lookupAbort.current === controller) lookupAbort.current = null;
+    };
+  }, [initialDropoff]);
+
+  useEffect(() => () => lookupAbort.current?.abort(), []);
 
   // The rider is being looked for — then the booking is confirmed.
   useEffect(() => {
@@ -268,12 +327,26 @@ export function RideBooking({
           setPickupPoint(point ?? null);
         }}
         onDropoffChange={(value, point) => {
+          lookupAbort.current?.abort();
+          lookupAbort.current = null;
+          setDropoffLookup("idle");
           setDropoff(value);
           setDropoffPoint(point ?? null);
         }}
         savedPlaces={suggestedDestinations}
-        onSavedPlace={(place) => setDropoff(place.detail)}
+        onSavedPlace={chooseSavedDropoff}
       />
+
+      {dropoffLookup === "locating" ? (
+        <p role="status" className="mt-2 text-[12.5px] text-muted">
+          Finding that saved destination…
+        </p>
+      ) : null}
+      {dropoffLookup === "unresolved" ? (
+        <p role="alert" className="mt-2 text-[12.5px] text-brand-ink">
+          We could not find that saved destination. Search for it above and pick a match.
+        </p>
+      ) : null}
 
       {pickupPoint && dropoffPoint ? (
         <LiveMap

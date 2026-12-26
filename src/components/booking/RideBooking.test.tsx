@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import type { ReactNode } from "react";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  searchPlaces: vi.fn(),
+}));
 
 vi.mock("@/components/auth/SignInGate", () => ({
   SignInGate: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -14,6 +18,9 @@ vi.mock("@/lib/flash/actions", () => ({
 }));
 vi.mock("@/lib/payments/inline", () => ({
   payWithIntent: vi.fn(),
+}));
+vi.mock("@/lib/flash/places", () => ({
+  searchPlaces: mocks.searchPlaces,
 }));
 vi.mock("@/components/flash/Sheet", () => ({
   Sheet: ({ children, footer }: { children: ReactNode; footer?: ReactNode }) => (
@@ -30,12 +37,14 @@ vi.mock("@/components/flash/LocationFields", () => ({
     savedPlaces,
     onPickupChange,
     onDropoffChange,
+    onSavedPlace,
   }: {
     pickup: string;
     dropoff: string;
-    savedPlaces?: Array<{ label: string }>;
+    savedPlaces?: Array<{ id: string; label: string; detail: string }>;
     onPickupChange: (value: string, point?: { lat: number; lng: number }) => void;
     onDropoffChange: (value: string, point?: { lat: number; lng: number }) => void;
+    onSavedPlace?: (place: { id: string; label: string; detail: string }) => void;
   }) => (
     <div
       data-testid="location-fields"
@@ -51,6 +60,16 @@ vi.mock("@/components/flash/LocationFields", () => ({
         }}
       >
         Use demo route
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          onPickupChange("Oxford Street", { lat: 10.0623, lng: -2.5054 });
+          const place = savedPlaces?.[0];
+          if (place) onSavedPlace?.(place);
+        }}
+      >
+        Use saved destination
       </button>
     </div>
   ),
@@ -73,7 +92,10 @@ import { demoTransportRates } from "@/lib/flash/pricing";
 
 import { RideBooking } from "./RideBooking";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  mocks.searchPlaces.mockReset();
+});
 
 function renderBooking(
   suggestedDestinations: Array<{ id: string; label: string; detail: string }> = [],
@@ -102,6 +124,30 @@ describe("RideBooking vehicle choices", () => {
     expect(fields.dataset.pickup).toBe("");
     expect(fields.dataset.dropoff).toBe("");
     expect(fields.dataset.suggestions).toBe("Labadi Beach");
+  });
+
+  it("resolves a saved destination to coordinates before quoting", async () => {
+    mocks.searchPlaces.mockResolvedValue([
+      {
+        id: "place-1",
+        label: "Labadi Beach",
+        detail: "Labadi Beach, Accra",
+        lat: 5.5504,
+        lng: -0.1782,
+      },
+    ]);
+    renderBooking([
+      { id: "ride-suggestion-1", label: "Labadi Beach", detail: "Labadi Beach, Accra" },
+    ]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Use saved destination" }));
+
+    expect(mocks.searchPlaces).toHaveBeenCalledWith("Labadi Beach, Accra", expect.any(AbortSignal));
+    expect(screen.getByRole("status").textContent).toContain("Finding that saved destination");
+    await waitFor(() => {
+      expect(within(screen.getByTestId("sheet-footer")).getByText(/Request Keke/)).toBeTruthy();
+    });
+    expect(screen.getByTestId("location-fields").dataset.dropoff).toBe("Labadi Beach, Accra");
   });
 
   it("opens on Keke and shows a photo for every ride class", () => {

@@ -880,6 +880,198 @@ describe("event publishing rules", () => {
   });
 });
 
+describe("ticket tier totals", () => {
+  type TierFixture = {
+    id: string;
+    event_id: string;
+    name: string;
+    price: number;
+    available: number;
+    events?: Record<string, unknown>;
+  };
+
+  function fakeTierClient(initial: TierFixture[]) {
+    const tiers = initial.map((tier) => ({ ...tier }));
+    const updates: { table: string; payload: Record<string, unknown> }[] = [];
+    const deletes: { table: string; id: unknown }[] = [];
+
+    const client = {
+      from: (table: string) => ({
+        select: () => {
+          let column = "";
+          let value: unknown;
+          const chain = {
+            eq: (nextColumn: string, nextValue: unknown) => {
+              column = nextColumn;
+              value = nextValue;
+              return chain;
+            },
+            maybeSingle: async () => {
+              if (table !== "event_tiers" || column !== "id") {
+                return { data: null, error: null };
+              }
+              const tier = tiers.find((entry) => entry.id === value) ?? null;
+              return {
+                data: tier
+                  ? {
+                      ...tier,
+                      events: tier.events ?? {
+                        seller_user_id: "user-1",
+                        owner_user_id: "user-1",
+                        business_id: "biz-1",
+                      },
+                    }
+                  : null,
+                error: null,
+              };
+            },
+            then: (
+              resolve: (value: { data: unknown; error: null }) => unknown,
+              reject: (reason: unknown) => unknown,
+            ) => {
+              const rows =
+                table === "event_tiers" && column === "event_id"
+                  ? tiers
+                      .filter((tier) => tier.event_id === value)
+                      .map((tier) => ({ id: tier.id, price: tier.price, available: tier.available }))
+                  : [];
+              return Promise.resolve({ data: rows, error: null }).then(resolve, reject);
+            },
+          };
+          return chain;
+        },
+        update: (payload: Record<string, unknown>) => ({
+          eq: async (column: string, value: unknown) => {
+            updates.push({ table, payload });
+            if (table === "event_tiers") {
+              const tier = tiers.find((entry) => entry.id === value);
+              if (tier) {
+                if (typeof payload.name === "string") tier.name = payload.name;
+                if (typeof payload.price === "number") tier.price = payload.price;
+                if (typeof payload.available === "number") tier.available = payload.available;
+              }
+            }
+            return { error: null };
+          },
+        }),
+        delete: () => ({
+          eq: async (column: string, value: unknown) => {
+            if (column === "id") {
+              deletes.push({ table, id: value });
+              const index = tiers.findIndex((entry) => entry.id === value);
+              if (index >= 0) tiers.splice(index, 1);
+            }
+            return { error: null };
+          },
+        }),
+      }),
+    };
+
+    return { client, tiers, updates, deletes };
+  }
+
+  beforeEach(() => {
+    state.client = null;
+    state.writes = [];
+    state.gateCalls = [];
+  });
+
+  it("recomputes the event's from-price after a single tier changes", async () => {
+    const fake = fakeTierClient([
+      { id: "tier-1", event_id: "evt-1", name: "General Admission", price: 50, available: 100 },
+      { id: "tier-2", event_id: "evt-1", name: "VIP / Premium", price: 120, available: 50 },
+    ]);
+    state.client = fake.client;
+
+    const result = await actions.setTierPrice({ tierId: "tier-2", price: 200 });
+
+    expect(result).toEqual({ ok: true, data: { price: 200 } });
+    expect(fake.updates).toContainEqual({
+      table: "events",
+      payload: { price_from: 50, capacity: 150 },
+    });
+  });
+
+  it("recomputes price and capacity when a tier is edited", async () => {
+    const fake = fakeTierClient([
+      { id: "tier-1", event_id: "evt-1", name: "General Admission", price: 50, available: 100 },
+      { id: "tier-2", event_id: "evt-1", name: "VIP / Premium", price: 120, available: 50 },
+    ]);
+    state.client = fake.client;
+
+    const result = await actions.updateTicketTier({
+      businessId: "biz-1",
+      tierId: "tier-2",
+      name: "VIP / Premium",
+      price: 40,
+      available: 25,
+    });
+
+    expect(result).toEqual({ ok: true, data: { id: "tier-2" } });
+    expect(fake.updates).toContainEqual({
+      table: "events",
+      payload: { price_from: 40, capacity: 125 },
+    });
+  });
+
+  it("keeps a Free entry tier at zero when it is edited", async () => {
+    const fake = fakeTierClient([
+      { id: "tier-1", event_id: "evt-1", name: "General Admission", price: 50, available: 100 },
+      { id: "tier-2", event_id: "evt-1", name: "VIP / Premium", price: 120, available: 50 },
+    ]);
+    state.client = fake.client;
+
+    const result = await actions.updateTicketTier({
+      businessId: "biz-1",
+      tierId: "tier-2",
+      name: "Free entry",
+      price: 99,
+      available: 25,
+    });
+
+    expect(result).toEqual({ ok: true, data: { id: "tier-2" } });
+    expect(fake.tiers.find((tier) => tier.id === "tier-2")?.price).toBe(0);
+    expect(fake.updates).toContainEqual({
+      table: "events",
+      payload: { price_from: 0, capacity: 125 },
+    });
+  });
+
+  it("refuses to remove the only ticket type on an event", async () => {
+    const fake = fakeTierClient([
+      { id: "tier-1", event_id: "evt-1", name: "General Admission", price: 50, available: 100 },
+    ]);
+    state.client = fake.client;
+
+    const result = await actions.deleteTicketTier({
+      businessId: "biz-1",
+      tierId: "tier-1",
+    });
+
+    expect(result).toEqual({ ok: false, error: "An event needs at least one ticket type." });
+    expect(fake.deletes).toEqual([]);
+  });
+
+  it("recomputes the event's totals after removing a tier", async () => {
+    const fake = fakeTierClient([
+      { id: "tier-1", event_id: "evt-1", name: "General Admission", price: 50, available: 100 },
+      { id: "tier-2", event_id: "evt-1", name: "VIP / Premium", price: 120, available: 50 },
+    ]);
+    state.client = fake.client;
+
+    const result = await actions.deleteTicketTier({
+      businessId: "biz-1",
+      tierId: "tier-1",
+    });
+
+    expect(result).toEqual({ ok: true, data: { id: "tier-1" } });
+    expect(fake.updates).toContainEqual({
+      table: "events",
+      payload: { price_from: 120, capacity: 50 },
+    });
+  });
+});
+
 function fakePublishClient(tierError: Error | null = null) {
   const inserted: { table: string; payload: unknown }[] = [];
   const deleted: { table: string; column: string; value: unknown }[] = [];

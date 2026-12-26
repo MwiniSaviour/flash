@@ -58,7 +58,7 @@ describe("MenuItemCard selection", () => {
     expect(screen.getByText("Party jollof").closest(".relative.w-\\[160px\\]")?.querySelector(".outline-brand")).toBeNull();
   });
 
-  it("keeps the selected card white with an orange outline, a check and a working stepper", () => {
+  it("keeps the selected poster highlighted with an orange outline, a check and a working stepper", () => {
     const onAdd = vi.fn();
     const onDecrement = vi.fn();
     render(
@@ -72,11 +72,14 @@ describe("MenuItemCard selection", () => {
     );
 
     const card = screen.getByText("Party jollof").closest(".relative.w-\\[160px\\]");
-    const selectedGround = card?.querySelector(".outline-brand");
+    const poster = screen.getByAltText("A plate of jollof rice").parentElement?.parentElement;
+    const selectedGround = poster?.querySelector(":scope > .outline-brand");
 
     expect(selectedGround?.className).toContain("bg-surface");
     expect(selectedGround?.className).toContain("outline-brand");
     expect(selectedGround?.className).not.toContain("bg-brand-soft");
+    expect(selectedGround?.contains(screen.getByText("Party jollof"))).toBe(false);
+    expect(poster?.contains(screen.getByText("Party jollof"))).toBe(false);
     expect(card?.querySelector(".lucide-check")).not.toBeNull();
     expect(screen.queryByText(/in bag/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Add Party jollof to your cart" })).toBeNull();

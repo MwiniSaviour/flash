@@ -533,6 +533,43 @@ function normalizeEventTiers(
   return { ok: true, tiers: normalized };
 }
 
+/**
+ * Keep the event's public summary in step with its ticket types.
+ *
+ * `price_from` and `capacity` are denormalised onto the event for cards and
+ * lists, so every tier mutation has to recompute them from the rows that are
+ * actually on sale. Returns false when the tiers cannot be read or the event
+ * cannot be updated; callers surface a failure instead of leaving a stale
+ * "from" price on the storefront.
+ */
+async function refreshEventTotals(
+  client: NonNullable<ReturnType<typeof createAdminClient>>,
+  eventId: string,
+): Promise<boolean> {
+  const { data, error } = await client
+    .from("event_tiers")
+    .select("price, available")
+    .eq("event_id", eventId);
+  if (error) return false;
+
+  const tiers = (data ?? []) as { price?: number | null; available?: number | null }[];
+  if (tiers.length === 0) return false;
+
+  const priceFrom = Math.min(
+    ...tiers.map((tier) => Math.max(0, Math.round(Number(tier.price) || 0))),
+  );
+  const capacity = tiers.reduce(
+    (sum, tier) => sum + Math.max(0, Math.round(Number(tier.available) || 0)),
+    0,
+  );
+
+  const { error: updateError } = await client
+    .from("events")
+    .update({ price_from: priceFrom, capacity })
+    .eq("id", eventId);
+  return !updateError;
+}
+
 /** Post an event with one or more ticket tiers. */
 export async function publishEvent(input: {
   businessId: string;
@@ -681,7 +718,7 @@ export async function setTierPrice(input: {
 
   const { data: tier, error: tierError } = await client
     .from("event_tiers")
-    .select("id, event_id, events!inner(seller_user_id, owner_user_id)")
+    .select("id, event_id, name, events!inner(seller_user_id, owner_user_id)")
     .eq("id", input.tierId)
     .maybeSingle();
 
@@ -697,7 +734,7 @@ export async function setTierPrice(input: {
     return { ok: false, error: "That ticket is not yours to change." };
   }
 
-  const price = Math.round(input.price);
+  const price = (tier as { name?: string | null }).name === FREE_TICKET_TYPE ? 0 : Math.round(input.price);
 
   const { error } = await client
     .from("event_tiers")
@@ -706,14 +743,13 @@ export async function setTierPrice(input: {
 
   if (error) return { ok: false, error: "We could not change that price." };
 
-  const { error: eventError } = await client
-    .from("events")
-    .update({ price_from: price })
-    .eq("id", tier.event_id);
-
-  if (eventError) return { ok: false, error: "We could not change that price." };
+  const refreshed = await refreshEventTotals(client, tier.event_id);
+  if (!refreshed) return { ok: false, error: "We could not change that price." };
 
   revalidateConsole("events");
+  revalidatePath("/");
+  revalidatePath("/events");
+  revalidatePath("/search");
 
   return { ok: true, data: { price } };
 }
@@ -1328,12 +1364,13 @@ export async function updateTicketTier(input: {
 
   const { data: tier, error: tierError } = await client
     .from("event_tiers")
-    .select("id, events!inner(seller_user_id, owner_user_id, business_id)")
+    .select("id, event_id, events!inner(seller_user_id, owner_user_id, business_id)")
     .eq("id", input.tierId)
     .maybeSingle();
 
   if (tierError) throw tierError;
-  const owner = Array.isArray(tier?.events) ? tier?.events[0] : tier?.events;
+  if (!tier) return { ok: false, error: "That ticket is not yours to change." };
+  const owner = Array.isArray(tier.events) ? tier.events[0] : tier.events;
   if (!owner || owner.business_id !== gate.business.id) {
     return { ok: false, error: "That ticket is not yours to change." };
   }
@@ -1351,7 +1388,7 @@ export async function updateTicketTier(input: {
     .from("event_tiers")
     .update({
       name,
-      price: Math.round(input.price),
+      price: name === FREE_TICKET_TYPE ? 0 : Math.round(input.price),
       available: Math.max(0, Math.round(input.available)),
       sales_closed: input.salesClosed ?? false,
       ...discountColumns(discount),
@@ -1360,7 +1397,13 @@ export async function updateTicketTier(input: {
 
   if (error) return { ok: false, error: "We could not save that ticket. Try again." };
 
+  const refreshed = await refreshEventTotals(client, tier.event_id);
+  if (!refreshed) return { ok: false, error: "We could not save that ticket. Try again." };
+
   revalidateConsole("events", gate.business.id);
+  revalidatePath("/");
+  revalidatePath("/events");
+  revalidatePath("/search");
   return { ok: true, data: { id: input.tierId } };
 }
 
@@ -1377,12 +1420,13 @@ export async function deleteTicketTier(input: {
 
   const { data: tier, error: tierError } = await client
     .from("event_tiers")
-    .select("id, events!inner(seller_user_id, owner_user_id, business_id)")
+    .select("id, event_id, events!inner(seller_user_id, owner_user_id, business_id)")
     .eq("id", input.tierId)
     .maybeSingle();
 
   if (tierError) throw tierError;
-  const owner = Array.isArray(tier?.events) ? tier?.events[0] : tier?.events;
+  if (!tier) return { ok: false, error: "That ticket is not yours to change." };
+  const owner = Array.isArray(tier.events) ? tier.events[0] : tier.events;
   if (!owner || owner.business_id !== gate.business.id) {
     return { ok: false, error: "That ticket is not yours to change." };
   }
@@ -1396,10 +1440,25 @@ export async function deleteTicketTier(input: {
     return { ok: false, error: "That ticket is not yours to change." };
   }
 
+  const { data: siblings, error: siblingError } = await client
+    .from("event_tiers")
+    .select("id")
+    .eq("event_id", tier.event_id);
+  if (siblingError) throw siblingError;
+  if ((siblings ?? []).length <= 1) {
+    return { ok: false, error: "An event needs at least one ticket type." };
+  }
+
   const { error } = await client.from("event_tiers").delete().eq("id", input.tierId);
   if (error) return { ok: false, error: "We could not remove that ticket. Try again." };
 
+  const refreshed = await refreshEventTotals(client, tier.event_id);
+  if (!refreshed) return { ok: false, error: "We could not remove that ticket. Try again." };
+
   revalidateConsole("events", gate.business.id);
+  revalidatePath("/");
+  revalidatePath("/events");
+  revalidatePath("/search");
   return { ok: true, data: { id: input.tierId } };
 }
 

@@ -249,7 +249,7 @@ export function RestaurantDetail({ restaurant }: { restaurant: Restaurant }) {
             })}
           </ul>
         ) : (
-          <div className="rail no-scrollbar mt-3 gap-3 px-5 pb-1">
+          <div className="rail no-scrollbar mt-1 gap-3 px-5 pb-2 pt-2">
             {recommended.map((item) => (
               <MenuItemCard
                 key={item.id}
