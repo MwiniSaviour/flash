@@ -26,7 +26,7 @@ export const events: Event[] = demoStore.events ?? (demoStore.events = ([
     neighbourhood: "Osu",
     city: "Accra",
     distanceKm: 1.4,
-    date: "2026-11-20",
+    date: "2027-01-15",
     startTime: "18:00",
     endTime: "22:00",
     image: {
@@ -70,7 +70,7 @@ export const events: Event[] = demoStore.events ?? (demoStore.events = ([
     neighbourhood: "Osu",
     city: "Accra",
     distanceKm: 1.4,
-    date: "2026-11-21",
+    date: "2027-01-16",
     startTime: "20:00",
     endTime: "02:00",
     image: {
@@ -114,7 +114,7 @@ export const events: Event[] = demoStore.events ?? (demoStore.events = ([
     neighbourhood: "Ridge",
     city: "Accra",
     distanceKm: 4.8,
-    date: "2026-11-21",
+    date: "2027-01-16",
     startTime: "19:30",
     endTime: "22:00",
     image: {
@@ -158,7 +158,7 @@ export const events: Event[] = demoStore.events ?? (demoStore.events = ([
     neighbourhood: "East Legon",
     city: "Accra",
     distanceKm: 9.3,
-    date: "2026-11-22",
+    date: "2027-01-17",
     startTime: "08:00",
     endTime: "10:00",
     image: {
@@ -194,7 +194,7 @@ export const events: Event[] = demoStore.events ?? (demoStore.events = ([
     neighbourhood: "Cantonments",
     city: "Accra",
     distanceKm: 7.1,
-    date: "2026-11-27",
+    date: "2027-01-22",
     startTime: "12:00",
     endTime: "23:00",
     image: {
@@ -242,7 +242,7 @@ export const events: Event[] = demoStore.events ?? (demoStore.events = ([
     neighbourhood: "Osu",
     city: "Accra",
     distanceKm: 0.9,
-    date: "2026-12-05",
+    date: "2027-01-30",
     startTime: "17:00",
     endTime: "23:00",
     image: {
@@ -286,7 +286,7 @@ export const events: Event[] = demoStore.events ?? (demoStore.events = ([
     neighbourhood: "Osu",
     city: "Accra",
     distanceKm: 5.6,
-    date: "2026-11-29",
+    date: "2027-01-24",
     startTime: "15:00",
     endTime: "18:00",
     image: {
@@ -330,7 +330,7 @@ export const events: Event[] = demoStore.events ?? (demoStore.events = ([
     neighbourhood: "Airport Residential",
     city: "Accra",
     distanceKm: 12.4,
-    date: "2026-12-12",
+    date: "2027-02-06",
     startTime: "21:00",
     endTime: "04:00",
     image: {
@@ -410,7 +410,7 @@ export const events: Event[] = demoStore.events ?? (demoStore.events = ([
     neighbourhood: "Osu",
     city: "Accra",
     distanceKm: 2.1,
-    date: "2026-11-28",
+    date: "2027-01-23",
     startTime: "07:00",
     endTime: "10:00",
     image: {
