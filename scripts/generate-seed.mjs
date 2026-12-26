@@ -29,6 +29,11 @@ import { promoBanners } from "../src/lib/flash/data/promos.ts";
 const DEMO_USER = user.id;
 const DEMO_YEAR = 2026;
 
+const sellerRows = [
+  { clerk_user_id: user.id, display_name: user.name, email: user.email },
+  { clerk_user_id: secondSeller.id, display_name: secondSeller.name, email: secondSeller.email },
+];
+
 /** Fallback clock for rows the fixtures never timestamp. */
 const FALLBACK_INSTANT = "2026-11-15T12:00:00.000Z";
 
@@ -254,6 +259,7 @@ const eventRows = events.map((event) => ({
   going: event.going,
   capacity: event.capacity,
   owner_user_id: event.ownerId ?? null,
+  seller_user_id: event.ownerId ?? null,
   business_id: event.businessId ?? null,
   discount_percent: event.id === "evt-urban-vibes-festival" ? 10 : 0,
 }));
@@ -267,6 +273,7 @@ const tierRows = events.flatMap((event) =>
     price: tier.price,
     perks: tier.perks,
     available: tier.available,
+    seller_user_id: event.ownerId ?? null,
     discount_percent: tier.discountPercent ?? 0,
     discount_starts_at: tier.discountStartsAt ?? null,
     discount_ends_at: tier.discountEndsAt ?? null,
@@ -353,6 +360,7 @@ const restaurantRows = restaurants.map((restaurant) => {
     badge: restaurant.badge ?? null,
     discount_percent: restaurant.discount?.percent ?? 0,
     owner_user_id: restaurant.ownerId ?? null,
+    seller_user_id: restaurant.ownerId ?? null,
     business_id: seededBusinessId,
     image_src: restaurant.image.src,
     image_alt: restaurant.image.alt,
@@ -369,6 +377,7 @@ const menuRows = restaurants.flatMap((restaurant) =>
     price: item.price,
     image_src: item.image.src,
     image_alt: item.image.alt,
+    seller_user_id: restaurant.ownerId ?? null,
     popular: item.popular,
     vegetarian: item.vegetarian,
     tags: item.tags ?? [],
@@ -696,8 +705,16 @@ const parcelRows = deliveries
 // Statements
 // ---------------------------------------------------------------------------
 
-function insert(table, columns, rows, conflict) {
-  const updates = columns.map((column) => `${column} = excluded.${column}`).join(", ");
+function insert(table, columns, rows, conflict, { preserveCloudinary = [] } = {}) {
+  const protectedColumns = new Set(preserveCloudinary);
+  const existingImage = `${table}.image_src like 'https://res.cloudinary.com/%'`;
+  const updates = columns
+    .map((column) =>
+      protectedColumns.has(column)
+        ? `${column} = case when ${existingImage} then ${table}.${column} else excluded.${column} end`
+        : `${column} = excluded.${column}`,
+    )
+    .join(", ");
   return rows
     .map(
       (values) =>
@@ -706,7 +723,23 @@ function insert(table, columns, rows, conflict) {
     .join("\n\n");
 }
 
+function insertIgnore(table, columns, rows, conflict) {
+  return rows
+    .map(
+      (values) =>
+        `insert into public.${table} (${columns.join(", ")})\nvalues (${values.join(", ")})\non conflict (${conflict}) do nothing;`,
+    )
+    .join("\n\n");
+}
+
 const statements = [
+  // Existing seller accounts keep the name and email they already chose.
+  insertIgnore(
+    "sellers",
+    ["clerk_user_id", "display_name", "email"],
+    sellerRows.map((row) => [t(row.clerk_user_id), t(row.display_name), t(row.email)]),
+    "clerk_user_id",
+  ),
   insert(
     "profiles",
     ["id", "name", "email", "avatar_src", "avatar_alt", "member_since", "notifications_enabled"],
@@ -743,27 +776,28 @@ const statements = [
       "id", "slug", "title", "subtitle", "description", "venue", "neighbourhood", "city",
       "distance_km", "event_date", "start_time", "end_time", "image_src", "image_alt",
       "categories", "featured", "trending", "live", "price_from", "going", "capacity",
-      "owner_user_id", "business_id", "discount_percent",
+      "owner_user_id", "seller_user_id", "business_id", "discount_percent",
     ],
     eventRows.map((row) => [
       t(row.id), t(row.slug), t(row.title), t(row.subtitle), t(row.description), t(row.venue),
       t(row.neighbourhood), t(row.city), n(row.distance_km), d(row.event_date), tm(row.start_time),
       tm(row.end_time), t(row.image_src), t(row.image_alt), arr(row.categories), b(row.featured),
       b(row.trending), b(row.live), n(row.price_from), n(row.going), n(row.capacity),
-      t(row.owner_user_id), t(row.business_id), n(row.discount_percent),
+      t(row.owner_user_id), t(row.seller_user_id), t(row.business_id), n(row.discount_percent),
     ]),
     "id",
+    { preserveCloudinary: ["image_src", "image_alt"] },
   ),
   insert(
     "event_tiers",
     [
       "id", "event_id", "name", "description", "price", "perks", "available",
-      "discount_percent", "discount_starts_at", "discount_ends_at",
+      "seller_user_id", "discount_percent", "discount_starts_at", "discount_ends_at",
     ],
     tierRows.map((row) => [
       t(row.id), t(row.event_id), t(row.name), t(row.description), n(row.price),
-      arr(row.perks), n(row.available), n(row.discount_percent), d(row.discount_starts_at),
-      d(row.discount_ends_at),
+      arr(row.perks), n(row.available), t(row.seller_user_id), n(row.discount_percent),
+      d(row.discount_starts_at), d(row.discount_ends_at),
     ]),
     "id",
   ),
@@ -781,28 +815,31 @@ const statements = [
     [
       "id", "slug", "name", "tagline", "cuisine", "neighbourhood", "city", "rating", "rating_count",
       "delivery_fee", "eta_minutes", "distance_km", "badge", "discount_percent", "owner_user_id",
-      "business_id", "image_src", "image_alt",
+      "seller_user_id", "business_id", "image_src", "image_alt",
     ],
     restaurantRows.map((row) => [
       t(row.id), t(row.slug), t(row.name), t(row.tagline), t(row.cuisine), t(row.neighbourhood),
       t(row.city), n(row.rating), n(row.rating_count), n(row.delivery_fee), n(row.eta_minutes),
       n(row.distance_km), t(row.badge), n(row.discount_percent), t(row.owner_user_id),
-      t(row.business_id), t(row.image_src), t(row.image_alt),
+      t(row.seller_user_id), t(row.business_id), t(row.image_src), t(row.image_alt),
     ]),
     "id",
+    { preserveCloudinary: ["image_src", "image_alt"] },
   ),
   insert(
     "menu_items",
     [
       "id", "restaurant_id", "name", "description", "tagline", "price", "image_src", "image_alt",
-      "popular", "vegetarian", "tags", "discount_percent", "discount_starts_at", "discount_ends_at",
+      "seller_user_id", "popular", "vegetarian", "tags", "discount_percent", "discount_starts_at",
+      "discount_ends_at",
     ],
     menuRows.map((row) => [
       t(row.id), t(row.restaurant_id), t(row.name), t(row.description), t(row.tagline), n(row.price),
-      t(row.image_src), t(row.image_alt), b(row.popular), b(row.vegetarian), arr(row.tags),
-      n(row.discount_percent), d(row.discount_starts_at), d(row.discount_ends_at),
+      t(row.image_src), t(row.image_alt), t(row.seller_user_id), b(row.popular), b(row.vegetarian),
+      arr(row.tags), n(row.discount_percent), d(row.discount_starts_at), d(row.discount_ends_at),
     ]),
     "id",
+    { preserveCloudinary: ["image_src", "image_alt"] },
   ),
   insert(
     "menu_item_sizes",
@@ -903,6 +940,7 @@ const statements = [
       ts(banner.startsAt ?? null), ts(banner.endsAt ?? null), ts(banner.createdAt), ts(banner.updatedAt),
     ]),
     "id",
+    { preserveCloudinary: ["image_src", "image_alt", "image_public_id"] },
   ),
 ];
 
@@ -925,6 +963,7 @@ console.log(`wrote ${target}`);
 console.log(
   [
     `profiles ${profileRows.length}`,
+    `sellers ${sellerRows.length}`,
     `events ${eventRows.length}`,
     `event_tiers ${tierRows.length}`,
     `tickets ${ticketRows.length}`,

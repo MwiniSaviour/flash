@@ -22,7 +22,11 @@ import { fileURLToPath } from "node:url";
 
 import { v2 as cloudinary } from "cloudinary";
 
-import { INCOMING_TRANSFORM, INCOMING_TRANSFORM_STRING } from "../src/lib/media/transform.ts";
+import {
+  INCOMING_FORMAT,
+  INCOMING_TRANSFORM,
+  INCOMING_TRANSFORM_STRING,
+} from "../src/lib/media/transform.ts";
 import { validateImageUpload } from "../src/lib/media/validate.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -81,8 +85,10 @@ function isCloudinaryUrl(src, cloudName) {
 
 async function main() {
   // Names only: values are never logged.
-  const supabaseUrl = required("NEXT_PUBLIC_SUPABASE_URL");
-  const serviceRoleKey = required("SUPABASE_SERVICE_ROLE_KEY");
+  const supabaseUrl =
+    optional("DATABASE_API_URL") || required("NEXT_PUBLIC_SUPABASE_URL");
+  const serviceRoleKey =
+    optional("DATABASE_SERVICE_ROLE_KEY") || required("SUPABASE_SERVICE_ROLE_KEY");
   const cloudName =
     optional("NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME") || required("CLOUDINARY_CLOUD_NAME");
   const apiKey = required("CLOUDINARY_API_KEY");
@@ -158,6 +164,7 @@ async function main() {
             resource_type: "image",
             overwrite: false,
             unique_filename: true,
+            format: INCOMING_FORMAT,
             transformation: INCOMING_TRANSFORM,
           },
         );
@@ -166,10 +173,13 @@ async function main() {
         // URL the owning seller could not later manage.
         if (
           !uploaded.public_id?.startsWith(`${folder}/`) ||
-          !isCloudinaryUrl(uploaded.secure_url, cloudName)
+          !isCloudinaryUrl(uploaded.secure_url, cloudName) ||
+          uploaded.format !== INCOMING_FORMAT
         ) {
           if (uploaded.public_id) await cloudinary.uploader.destroy(uploaded.public_id);
-          throw new Error("upload escaped the owning seller's folder");
+          throw new Error(
+            `upload failed validation (format ${uploaded.format ?? "unknown"}, expected ${INCOMING_FORMAT})`,
+          );
         }
         uploadedId = uploaded.public_id;
 
@@ -202,7 +212,7 @@ async function main() {
   console.log("id\turl");
   for (const row of migrated) console.log(`${row.id}\t${row.url}`);
   console.log(`\nmigrated ${migrated.length} row(s); failed ${failures.length}`);
-  console.log(`incoming transform: ${INCOMING_TRANSFORM_STRING} (no f_auto)`);
+  console.log(`incoming transform: ${INCOMING_TRANSFORM_STRING}, format: ${INCOMING_FORMAT} (no f_auto)`);
   console.log("local files were not modified or deleted; run check-media-migration before removing them.");
 
   for (const failure of failures) console.error(`failed ${failure.id}: ${failure.reason}`);

@@ -4,11 +4,15 @@ import { v2 as cloudinary } from "cloudinary";
 
 import { getEnv, hasCloudinaryEnv } from "@/lib/env";
 
-import { INCOMING_TRANSFORM } from "./transform";
+import { INCOMING_FORMAT, INCOMING_TRANSFORM } from "./transform";
 import { isOwnedCloudinaryUrl } from "./url";
 import type { Format } from "./validate";
 
-export { INCOMING_TRANSFORM, INCOMING_TRANSFORM_STRING } from "./transform";
+export {
+  INCOMING_FORMAT,
+  INCOMING_TRANSFORM,
+  INCOMING_TRANSFORM_STRING,
+} from "./transform";
 
 /**
  * Signed uploads to Cloudinary.
@@ -71,18 +75,21 @@ export async function uploadImage(
         resource_type: "image",
         overwrite: false,
         unique_filename: true,
+        format: INCOMING_FORMAT,
         transformation: INCOMING_TRANSFORM,
       },
     );
 
     // Fail closed: a URL outside the uploader's own folder would be rejected by
-    // every later write anyway, and leaving the asset behind wastes storage.
+    // every later write anyway, a non-WebP result breaks the stored-master
+    // contract, and leaving either asset behind wastes storage.
     if (
       !result.public_id?.startsWith(`${expectedFolder}/`) ||
-      !isOwnedCloudinaryUrl(result.secure_url, userId)
+      !isOwnedCloudinaryUrl(result.secure_url, userId) ||
+      result.format !== INCOMING_FORMAT
     ) {
       if (result.public_id) await destroyImage(result.public_id);
-      throw new Error("Uploaded outside the uploader's folder.");
+      throw new Error("Uploaded asset failed validation.");
     }
 
     return {

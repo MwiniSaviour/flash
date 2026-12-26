@@ -34,7 +34,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: mocks.createAdminCli
 
 import { uploadImageAction } from "./actions";
 import { commitImageWrite } from "./cloudinary";
-import { INCOMING_TRANSFORM } from "./transform";
+import { INCOMING_FORMAT, INCOMING_TRANSFORM } from "./transform";
 import { isOwnedCloudinaryUrl } from "./url";
 
 function file(bytes: Buffer, type = "image/jpeg"): File {
@@ -56,6 +56,7 @@ function ownedResult(owner = "user-1", kind = "cover") {
   return {
     secure_url: `https://res.cloudinary.com/${mocks.cloudName}/image/upload/v123/${publicId}.webp`,
     public_id: publicId,
+    format: "webp",
     bytes: 900,
     width: 1200,
     height: 800,
@@ -123,15 +124,17 @@ describe("uploadImageAction boundary", () => {
       resource_type: "image",
       overwrite: false,
       unique_filename: true,
+      format: INCOMING_FORMAT,
     });
+    expect(options.format).toBe("webp");
     expect(options.transformation).toEqual({
       crop: "limit",
       width: 2400,
       height: 2400,
       quality: "auto:good",
-      fetch_format: "webp",
     });
     expect(options.transformation).toEqual(INCOMING_TRANSFORM);
+    expect(options.transformation).not.toHaveProperty("fetch_format");
     expect(JSON.stringify(options)).not.toContain("f_auto");
     expect(mocks.createAdminClient).not.toHaveBeenCalled();
 
@@ -149,6 +152,21 @@ describe("uploadImageAction boundary", () => {
 
     expect(result.ok).toBe(false);
     expect(mocks.destroy).toHaveBeenCalledWith("flash/user-2/cover/abc", { invalidate: true });
+    expect(mocks.createAdminClient).not.toHaveBeenCalled();
+  });
+
+  it("destroys and rejects a stored master that was not converted to webp", async () => {
+    const result = ownedResult();
+    mocks.upload.mockResolvedValue({
+      ...result,
+      format: "jpg",
+      secure_url: result.secure_url.replace(/\.webp$/, ".jpg"),
+    });
+
+    const upload = await uploadImageAction(form(jpegBytes()), "cover");
+
+    expect(upload.ok).toBe(false);
+    expect(mocks.destroy).toHaveBeenCalledWith("flash/user-1/cover/abc", { invalidate: true });
     expect(mocks.createAdminClient).not.toHaveBeenCalled();
   });
 });

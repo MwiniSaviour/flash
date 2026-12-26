@@ -16,9 +16,24 @@ process.env.CLOUDINARY_FOLDER = "flash";
 const { sniffImageFormat, validateImageUpload } = await import(
   "../src/lib/media/validate.ts"
 );
+const { INCOMING_FORMAT, INCOMING_TRANSFORM, INCOMING_TRANSFORM_STRING } = await import(
+  "../src/lib/media/transform.ts"
+);
 const { deliverySrcSet, deliveryUrl, isOwnedCloudinaryUrl, publicIdFromUrl } =
   await import("../src/lib/media/url.ts");
 const seller = await import("../src/lib/media/seller-images.ts");
+
+// The stored master is capped, quality-optimized and converted to WebP by the
+// upload format option; fetch_format inside an incoming transform is ignored.
+assert.equal(INCOMING_FORMAT, "webp");
+assert.equal(INCOMING_TRANSFORM_STRING, "c_limit,w_2400,h_2400,q_auto:good");
+assert.deepEqual(INCOMING_TRANSFORM, {
+  crop: "limit",
+  width: 2400,
+  height: 2400,
+  quality: "auto:good",
+});
+assert.equal("fetch_format" in INCOMING_TRANSFORM, false);
 
 // A local catalogue photo is left alone.
 assert.equal(deliveryUrl("/assets/images/dish-fried-rice.jpg"), "/assets/images/dish-fried-rice.jpg");
@@ -76,4 +91,4 @@ assert.equal(seller.sellerFormImage(stored, "user_1"), stored);
 assert.equal(seller.sellerFormImage(stored, "user_2"), "");
 assert.equal(seller.sellerFormImage(foreignStored, "user_1"), "");
 
-console.log("media checks: 27 passed");
+console.log("media checks: 31 passed");
