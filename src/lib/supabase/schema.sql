@@ -1,7 +1,7 @@
 -- Flash schema.
 --
 -- GENERATED FILE — do not edit.
--- Source: supabase/migrations (23 migrations)
+-- Source: supabase/migrations (24 migrations)
 -- Refresh: npm run db:schema
 --
 -- supabase/migrations/20261116115441_init.sql
@@ -1583,3 +1583,11 @@ comment on column public.rides.passengers is
 
 comment on column public.rides.price is
   'The total fare for the booking: the per-passenger fare multiplied by passengers.';
+
+-- supabase/migrations/20261226160000_event_closed_at.sql
+-- Closing is separate from "doors are open now" (events.live).
+-- A closed event keeps its tickets and sales history but leaves public discovery.
+alter table public.events add column if not exists closed_at timestamptz;
+
+comment on column public.events.closed_at is
+  'When the promoter closed the event. Closed events are hidden from public discovery.';

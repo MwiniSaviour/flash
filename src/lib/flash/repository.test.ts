@@ -35,6 +35,7 @@ const reads: [string, () => Promise<unknown>][] = [
   ["listEvents", () => repository.listEvents()],
   ["getEventBySlug", () => repository.getEventBySlug("slug")],
   ["getEventById", () => repository.getEventById("id")],
+  ["listPurchasedEvents", () => repository.listPurchasedEvents()],
   ["getFeaturedEvent", () => repository.getFeaturedEvent()],
   ["getUpcomingEvents", () => repository.getUpcomingEvents()],
   ["getPastEvents", () => repository.getPastEvents()],

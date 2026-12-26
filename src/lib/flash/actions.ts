@@ -291,12 +291,23 @@ export async function bookTicket(input: {
 
   const { data: tier, error: tierError } = await client
     .from("event_tiers")
-    .select("id, name, price, event_id, available, sales_closed, events(owner_user_id, title, business_id)")
+    .select(
+      "id, name, price, event_id, available, sales_closed, events(owner_user_id, title, business_id, closed_at)",
+    )
     .eq("id", input.tierId)
     .maybeSingle();
 
   if (tierError) throw tierError;
   if (!tier) return { ok: false, error: "That ticket is no longer available." };
+  const tierEventRow = tier.events as unknown as {
+    owner_user_id?: string | null;
+    title?: string;
+    business_id?: string | null;
+    closed_at?: string | null;
+  } | null;
+  if (tierEventRow?.closed_at) {
+    return { ok: false, error: "That event has closed." };
+  }
   if (tier.sales_closed || tier.available < quantity) {
     return { ok: false, error: "Ticket sales for this tier are closed." };
   }
@@ -451,6 +462,16 @@ export async function requestTickets(input: {
   if (!userId) return { ok: false, error: "Sign in to ask for a ticket." };
 
   if (!client) throw new Error("Database is not configured");
+
+  const { data: event, error: eventError } = await client
+    .from("events")
+    .select("closed_at")
+    .eq("id", input.eventId)
+    .maybeSingle();
+  if (eventError) throw eventError;
+  if (!event || event.closed_at) {
+    return { ok: false, error: "That event has closed." };
+  }
 
   const { data: existing } = userId
     ? await client

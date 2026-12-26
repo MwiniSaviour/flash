@@ -39,6 +39,7 @@ export default async function ProductsPage() {
         events={events}
         restaurants={restaurants}
         kinds={kinds}
+        eventsBusinessId={businesses.find((business) => business.kind === "events")?.id ?? ""}
       />
     </ConsoleShell>
   );

@@ -5,18 +5,23 @@ import { useRouter } from "next/navigation";
 
 import { DataTable, TableButton, type TableRow } from "@/components/dashboard/DataTable";
 import { RecordDrawer, type DrawerField, type DrawerValues } from "@/components/dashboard/RecordDrawer";
+import { closeEvent, publishEvent, updateEvent } from "@/lib/flash/business-actions";
 import type { ConsoleKind } from "@/lib/flash/console";
-import { EVENT_CATEGORIES } from "@/lib/flash/event-options";
 import { cedis, relativeDay } from "@/lib/flash/format";
-import {
-  saveProduct,
-  unlistEvent,
-  type ProductKind,
-  type ProductValues,
-} from "@/lib/flash/product-actions";
+import { saveProduct, type ProductValues } from "@/lib/flash/product-actions";
 import type { Event, Restaurant } from "@/lib/flash/types";
 import { sellerFormImage } from "@/lib/media/seller-images";
 import { cn } from "@/lib/utils";
+
+import {
+  EVENT_DETAIL_FIELDS,
+  NEW_EVENT_FIELDS,
+  eventDetailInitial,
+  eventDetailInput,
+  eventTiersInput,
+  newEventInitial,
+} from "./event-form";
+import type { TicketTypesValue } from "./TicketTypesEditor";
 
 /**
  * One place for a seller to manage what they sell.
@@ -24,23 +29,6 @@ import { cn } from "@/lib/utils";
  * The table and the drawer are shared console primitives; this screen only
  * supplies the product fields and the rows the signed-in seller owns.
  */
-
-const eventFields: DrawerField[] = [
-  { type: "text", name: "title", label: "Event title" },
-  { type: "text", name: "subtitle", label: "Short description", optional: true },
-  { type: "textarea", name: "description", label: "Description", optional: true },
-  { type: "text", name: "venue", label: "Venue" },
-  { type: "text", name: "neighbourhood", label: "Area", optional: true },
-  { type: "text", name: "city", label: "City" },
-  { type: "date", name: "event_date", label: "Date" },
-  { type: "time", name: "start_time", label: "Starts" },
-  { type: "time", name: "end_time", label: "Ends" },
-  { type: "number", name: "price_from", label: "Price from (GHC)" },
-  { type: "number", name: "capacity", label: "Capacity" },
-  { type: "multiselect", name: "categories", label: "Categories", options: EVENT_CATEGORIES },
-  { type: "image", name: "image_src", label: "Cover image", uploadKind: "poster" },
-  { type: "text", name: "image_alt", label: "Image description", optional: true },
-];
 
 const restaurantFields: DrawerField[] = [
   { type: "text", name: "name", label: "Kitchen name" },
@@ -54,29 +42,6 @@ const restaurantFields: DrawerField[] = [
   { type: "image", name: "image_src", label: "Cover image", uploadKind: "cover" },
   { type: "text", name: "image_alt", label: "Image description" },
 ];
-
-function eventInitial(event: Event | undefined, userId: string): DrawerValues {
-  const photo = sellerFormImage(event?.image.src, userId);
-  return {
-    ...(event?.id ? { id: event.id } : {}),
-    title: event?.title ?? "",
-    subtitle: event?.subtitle ?? "",
-    description: event?.description ?? "",
-    venue: event?.venue ?? "",
-    neighbourhood: event?.neighbourhood ?? "",
-    city: event?.city ?? "",
-    event_date: event?.date ?? "",
-    start_time: event?.startTime ?? "",
-    end_time: event?.endTime ?? "",
-    price_from: event?.priceFrom ?? 0,
-    capacity: event?.capacity ?? 0,
-    categories: event?.categories ?? [],
-    image_src: photo,
-    image_alt: photo ? (event?.image.alt ?? "") : "",
-    trending: event?.trending ? 1 : 0,
-    live: event?.live ? 1 : 0,
-  };
-}
 
 function restaurantInitial(restaurant: Restaurant | undefined, userId: string): DrawerValues {
   const photo = sellerFormImage(restaurant?.image.src, userId);
@@ -107,7 +72,9 @@ function productValues(values: DrawerValues): ProductValues {
   return result;
 }
 
-const PRODUCT_TABS: Array<{ kind: ProductKind; owned: ConsoleKind; label: string }> = [
+type ProductTabKind = "event" | "restaurant";
+
+const PRODUCT_TABS: Array<{ kind: ProductTabKind; owned: ConsoleKind; label: string }> = [
   { kind: "event", owned: "events", label: "Events" },
   { kind: "restaurant", owned: "restaurant", label: "Kitchens" },
 ];
@@ -117,15 +84,17 @@ export function SellerProducts({
   events,
   restaurants,
   kinds,
+  eventsBusinessId = "",
 }: {
   userId: string;
   events: Event[];
   restaurants: Restaurant[];
   kinds: ConsoleKind[];
+  eventsBusinessId?: string;
 }) {
   const router = useRouter();
   const tabs = PRODUCT_TABS.filter((tab) => kinds.includes(tab.owned));
-  const [selectedKind, setSelectedKind] = useState<ProductKind>(tabs[0]?.kind ?? "event");
+  const [selectedKind, setSelectedKind] = useState<ProductTabKind>(tabs[0]?.kind ?? "event");
   const [editing, setEditing] = useState<DrawerValues | null>(null);
   const [error, setError] = useState("");
   const kind = tabs.some((tab) => tab.kind === selectedKind)
@@ -136,32 +105,42 @@ export function SellerProducts({
     kind === "event"
       ? events.map((event) => ({
             id: event.id,
-            search: `${event.title} ${event.venue} ${event.city}`,
+            search: `${event.title} ${event.venue} ${event.city} ${event.closedAt ? "Closed" : ""}`,
             filterValue: event.city,
-            export: [event.title, event.city, event.date, event.priceFrom],
+            export: [event.title, event.city, event.date, event.priceFrom, event.closedAt ? "Closed" : "Listed"],
             cells: [
               <span key="title" className="block text-[14px] font-semibold text-ink">{event.title}</span>,
               <span key="city" className="text-[12.5px] text-muted">{event.city}</span>,
-              <span key="when" className="text-[12.5px] text-muted">{relativeDay(event.date)}</span>,
+              <span key="when" className="text-[12.5px] text-muted">
+                {relativeDay(event.date)}
+                {event.closedAt ? <span className="ml-1.5 font-semibold text-ink">Closed</span> : null}
+              </span>,
               <span key="price" className="text-[12.5px] text-ink">{cedis(event.priceFrom)}</span>,
             ],
             actions: (
               <div className="space-y-1.5">
-                <TableButton tone="primary" onClick={() => setEditing(eventInitial(event, userId))}>Edit</TableButton>
-                <TableButton
-                  onClick={() => {
-                    void unlistEvent({ eventId: event.id }).then((result) => {
-                      if (!result.ok) {
-                        setError(result.error);
+                <TableButton tone="primary" onClick={() => setEditing(eventDetailInitial(event, userId))}>Edit</TableButton>
+                {event.closedAt ? null : (
+                  <TableButton
+                    onClick={() => {
+                      const businessId = event.businessId ?? eventsBusinessId;
+                      if (!businessId) {
+                        setError("This event is not linked to a business yet.");
                         return;
                       }
-                      setError("");
-                      router.refresh();
-                    });
-                  }}
-                >
-                  Unlist
-                </TableButton>
+                      void closeEvent({ businessId, eventId: event.id }).then((result) => {
+                        if (!result.ok) {
+                          setError(result.error);
+                          return;
+                        }
+                        setError("");
+                        router.refresh();
+                      });
+                    }}
+                  >
+                    Unlist
+                  </TableButton>
+                )}
               </div>
             ),
           }))
@@ -231,7 +210,7 @@ export function SellerProducts({
               onClick={() =>
                 setEditing(
                   kind === "event"
-                    ? eventInitial(undefined, userId)
+                    ? newEventInitial()
                     : restaurantInitial(undefined, userId),
                 )
               }
@@ -245,11 +224,45 @@ export function SellerProducts({
       {editing ? (
         <RecordDrawer
           userId={userId}
-          title={editing.id ? "Edit product" : "New product"}
-          fields={kind === "event" ? eventFields : restaurantFields}
+          title={
+            editing.id
+              ? kind === "event"
+                ? "Edit event"
+                : "Edit kitchen"
+              : kind === "event"
+                ? "Post an event"
+                : "New kitchen"
+          }
+          fields={
+            kind === "event"
+              ? editing.id
+                ? EVENT_DETAIL_FIELDS
+                : NEW_EVENT_FIELDS
+              : restaurantFields
+          }
           initial={editing}
           onSave={async (values) => {
-            const result = await saveProduct(kind, productValues(values));
+            let result: { ok: boolean; error?: string };
+            if (kind === "event") {
+              const detail = eventDetailInput(values);
+              const eventId = editing.id ? String(editing.id) : "";
+              const businessId =
+                (eventId ? events.find((event) => event.id === eventId)?.businessId : undefined) ??
+                eventsBusinessId;
+              if (!businessId) {
+                return { ok: false, error: "This event is not linked to a business yet." };
+              }
+              result = eventId
+                ? await updateEvent({ businessId, eventId, ...detail })
+                : await publishEvent({
+                    businessId,
+                    ...detail,
+                    description: detail.description || undefined,
+                    tiers: eventTiersInput(values.ticketTypes as TicketTypesValue),
+                  });
+            } else {
+              result = await saveProduct("restaurant", productValues(values));
+            }
             if (result.ok) router.refresh();
             return result;
           }}

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   client: null as unknown,
 }));
+const auth = vi.hoisted(() => ({ userId: null as string | null }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/env", () => ({
@@ -16,7 +17,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 }));
 vi.mock("@/lib/auth/server", () => ({
   currentRole: async () => "customer",
-  currentUserId: async () => null,
+  currentUserId: async () => auth.userId,
   currentClerkIdentity: async () => null,
 }));
 vi.mock("@/lib/dispatch/client", () => ({
@@ -66,6 +67,7 @@ function eventRow(id: string, overrides: Record<string, unknown> = {}) {
     business_id: null as string | null,
     seller_user_id: null as string | null,
     discount_percent: 0,
+    closed_at: null as string | null,
     event_tiers: [],
     ...overrides,
   };
@@ -107,9 +109,18 @@ function fakeCatalogClient(rows: { events?: unknown[]; restaurants?: unknown[] }
       }
 
       if (table === "events") {
+        const eventRows = rows.events ?? [];
         return {
           select: () => ({
-            order: async () => ({ data: rows.events ?? [], error: null }),
+            order: async () => ({ data: eventRows, error: null }),
+            eq: (column: string, value: unknown) => {
+              const filtered = eventRows.filter(
+                (row) => (row as Record<string, unknown>)[column] === value,
+              );
+              return {
+                maybeSingle: async () => ({ data: filtered[0] ?? null, error: null }),
+              };
+            },
           }),
         };
       }
@@ -129,6 +140,7 @@ function fakeCatalogClient(rows: { events?: unknown[]; restaurants?: unknown[] }
 
 beforeEach(() => {
   state.client = null;
+  auth.userId = null;
 });
 
 describe("public listing visibility", () => {
@@ -211,6 +223,72 @@ describe("repository catalogue visibility", () => {
       "orphan-legacy",
     ]);
     expect(events[0].city).toBe("Accra");
+  });
+
+  it("hides closed events from discovery and detail reads but keeps them for ticket passes", async () => {
+    state.client = fakeCatalogClient({
+      events: [
+        eventRow("open", { business_id: "biz-events" }),
+        eventRow("closed", {
+          business_id: "biz-events",
+          closed_at: "2026-12-20T10:00:00.000Z",
+        }),
+      ],
+    });
+
+    const events = await repository.listEvents();
+    expect(events.map((event) => event.id)).toEqual(["open"]);
+    expect(events[0].closedAt).toBeUndefined();
+
+    expect(await repository.getEventBySlug("closed")).toBeUndefined();
+
+    const passEvent = await repository.getEventById("closed");
+    expect(passEvent?.id).toBe("closed");
+    expect(passEvent?.closedAt).toBe("2026-12-20T10:00:00.000Z");
+  });
+
+  it("keeps closed events in the customer's ticket history", async () => {
+    const rows = [
+      eventRow("closed", {
+        business_id: "biz-events",
+        closed_at: "2026-12-20T10:00:00.000Z",
+      }),
+      eventRow("open", { business_id: "biz-events" }),
+      eventRow("not-purchased", { business_id: "biz-events" }),
+    ];
+    const ticketQuery = vi.fn(async () => ({
+      data: [{ event_id: "closed" }, { event_id: "open" }],
+      error: null,
+    }));
+    state.client = {
+      from: (table: string) => {
+        if (table === "tickets") {
+          return {
+            select: () => ({ eq: ticketQuery }),
+          };
+        }
+        if (table === "events") {
+          return {
+            select: () => ({
+              in: (_column: string, ids: string[]) => ({
+                order: async () => ({
+                  data: rows.filter((row) => ids.includes(row.id)),
+                  error: null,
+                }),
+              }),
+            }),
+          };
+        }
+        throw new Error(`Unexpected table ${table}`);
+      },
+    };
+    auth.userId = "user-1";
+
+    const events = await repository.listPurchasedEvents();
+
+    expect(ticketQuery).toHaveBeenCalledWith("user_id", "user-1");
+    expect(events.map((event) => event.id)).toEqual(["closed", "open"]);
+    expect(events[0].closedAt).toBe("2026-12-20T10:00:00.000Z");
   });
 
   it("returns every publicly eligible kitchen regardless of city and hides unapproved ones", async () => {

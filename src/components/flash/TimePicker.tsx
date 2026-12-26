@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -63,12 +63,24 @@ export function TimePicker({
   const [hour, setHour] = useState(parsed.hour);
   const [minute, setMinute] = useState(parsed.minute);
   const [period, setPeriod] = useState<Period | "">(parsed.period);
+  const lastEmitted = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (lastEmitted.current === value) return;
+    lastEmitted.current = null;
+    const next = parseClock(value);
+    setHour(next.hour);
+    setMinute(next.minute);
+    setPeriod(next.period);
+  }, [value]);
 
   function update(nextHour: string, nextMinute: string, nextPeriod: Period | "") {
+    const nextValue = toClock(nextHour, nextMinute, nextPeriod);
+    lastEmitted.current = nextValue;
     setHour(nextHour);
     setMinute(nextMinute);
     setPeriod(nextPeriod);
-    onChange(toClock(nextHour, nextMinute, nextPeriod));
+    onChange(nextValue);
   }
 
   return (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import { SignInGate } from "@/components/auth/SignInGate";
 import { Icon } from "@/components/flash/Icon";
@@ -27,6 +27,7 @@ import {
   type ParcelType,
 } from "@/lib/flash/data/parcels";
 import { cedis, distance } from "@/lib/flash/format";
+import { searchPlaces } from "@/lib/flash/places";
 import { parcelFareCedis, type TransportRates } from "@/lib/flash/pricing";
 import type { SavedPlace } from "@/lib/flash/types";
 import { cn } from "@/lib/utils";
@@ -56,6 +57,8 @@ export function ParcelBooking({
   const [dropoff, setDropoff] = useState("");
   const [pickupPoint, setPickupPoint] = useState<GeoPoint | null>(null);
   const [dropoffPoint, setDropoffPoint] = useState<GeoPoint | null>(null);
+  const [dropoffLookup, setDropoffLookup] = useState<"idle" | "locating" | "unresolved">("idle");
+  const lookupAbort = useRef<AbortController | null>(null);
   const [recipient, setRecipient] = useState("");
   const [phone, setPhone] = useState("");
   const [details, setDetails] = useState("");
@@ -74,6 +77,39 @@ export function ParcelBooking({
   const sizeMultiplier = parcelSizes.find((entry) => entry.id === size)?.multiplier ?? 1;
   // Every parcel is charged on its own, so the count is what moves the price.
   const total = quote.price * quantity;
+
+  /**
+   * A saved place is stored as text, not coordinates. Resolve it before
+   * quoting so tapping one behaves like picking a search result.
+   */
+  async function lookupDropoff(text: string) {
+    lookupAbort.current?.abort();
+    const controller = new AbortController();
+    lookupAbort.current = controller;
+    setDropoffLookup("locating");
+
+    try {
+      const results = await searchPlaces(text, controller.signal);
+      if (controller.signal.aborted) return;
+      const match = results[0];
+      if (match) {
+        setDropoffPoint({ lat: match.lat, lng: match.lng });
+        setDropoffLookup("idle");
+      } else {
+        setDropoffLookup("unresolved");
+      }
+    } catch {
+      if (!controller.signal.aborted) setDropoffLookup("unresolved");
+    }
+  }
+
+  function chooseSavedDropoff(place: SavedPlace) {
+    setDropoff(place.detail);
+    setDropoffPoint(null);
+    void lookupDropoff(place.detail);
+  }
+
+  useEffect(() => () => lookupAbort.current?.abort(), []);
 
   function dispatch() {
     startTransition(async () => {
@@ -244,12 +280,26 @@ export function ParcelBooking({
           setPickupPoint(point ?? null);
         }}
         onDropoffChange={(value, point) => {
+          lookupAbort.current?.abort();
+          lookupAbort.current = null;
+          setDropoffLookup("idle");
           setDropoff(value);
           setDropoffPoint(point ?? null);
         }}
         savedPlaces={savedPlaces}
-        onSavedPlace={(place) => setDropoff(place.detail)}
+        onSavedPlace={chooseSavedDropoff}
       />
+
+      {dropoffLookup === "locating" ? (
+        <p role="status" className="mt-2 text-[12.5px] text-muted">
+          Finding that saved destination…
+        </p>
+      ) : null}
+      {dropoffLookup === "unresolved" ? (
+        <p role="alert" className="mt-2 text-[12.5px] text-brand-ink">
+          We could not find that saved destination. Search for it above and pick a match.
+        </p>
+      ) : null}
 
       {pickupPoint && dropoffPoint ? (
         <LiveMap

@@ -1308,7 +1308,7 @@ export async function closeEvent(input: {
 
   const { data: event, error: eventError } = await client
     .from("events")
-    .select("id, seller_user_id, owner_user_id, business_id")
+    .select("id, slug, closed_at, seller_user_id, owner_user_id, business_id")
     .eq("id", input.eventId)
     .maybeSingle();
 
@@ -1318,7 +1318,8 @@ export async function closeEvent(input: {
   }
   try {
     assertSellerOwns(
-      (event as { seller_user_id?: string | null }).seller_user_id ?? event.owner_user_id,
+      (event as { seller_user_id?: string | null; closed_at?: string | null }).seller_user_id ??
+        event.owner_user_id,
       gate.userId,
       "business_owner",
     );
@@ -1326,14 +1327,27 @@ export async function closeEvent(input: {
     return { ok: false, error: "That event is not yours to change." };
   }
 
+  if ((event as { closed_at?: string | null }).closed_at) {
+    return { ok: true, data: { id: event.id } };
+  }
+
   const { error } = await client
     .from("events")
-    .update({ live: false, featured: false })
+    .update({
+      closed_at: new Date().toISOString(),
+      live: false,
+      featured: false,
+      trending: false,
+    })
     .eq("id", input.eventId);
 
   if (error) return { ok: false, error: "We could not close that event. Try again." };
 
   revalidateConsole("events", gate.business.id);
+  revalidatePath("/");
+  revalidatePath("/events");
+  revalidatePath("/search");
+  revalidatePath(`/events/${event.slug}`);
   revalidatePath("/sitemap.xml");
   return { ok: true, data: { id: event.id } };
 }

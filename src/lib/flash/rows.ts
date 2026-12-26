@@ -80,6 +80,7 @@ export interface EventRow {
   owner_user_id: string | null;
   business_id: string | null;
   discount_percent: number;
+  closed_at?: string | null;
 }
 
 export interface TicketTierRow {

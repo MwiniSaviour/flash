@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { BookingLedger } from "@/components/bookings/BookingLedger";
-import { listBookings, listEvents, listTickets } from "@/lib/flash/repository";
+import { listBookings, listPurchasedEvents, listTickets } from "@/lib/flash/repository";
 
 export const metadata: Metadata = {
   title: "Bookings",
@@ -12,7 +12,7 @@ export default async function BookingsPage() {
   const [bookings, tickets, events] = await Promise.all([
     listBookings(),
     listTickets(),
-    listEvents(),
+    listPurchasedEvents(),
   ]);
 
   return <BookingLedger bookings={bookings} tickets={tickets} events={events} />;

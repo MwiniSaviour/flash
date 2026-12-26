@@ -878,6 +878,44 @@ describe("event publishing rules", () => {
     expect(result).toEqual({ ok: false, error: "Choose at least one category." });
     expect(updates).toEqual([]);
   });
+
+  it("marks a closed event so it leaves public discovery without deleting its history", async () => {
+    const { client, updates } = fakeEditClient({
+      id: "evt-1",
+      slug: "jazz-night",
+      closed_at: null,
+      seller_user_id: "user-1",
+      owner_user_id: "user-1",
+      business_id: "biz-1",
+    });
+    state.client = client;
+
+    const before = Date.now();
+    const result = await actions.closeEvent({ businessId: "biz-1", eventId: "evt-1" });
+
+    expect(result).toEqual({ ok: true, data: { id: "evt-1" } });
+    const patch = updates.find((row) => row.table === "events")?.payload;
+    expect(patch).toMatchObject({ live: false, featured: false, trending: false });
+    expect(new Date(String(patch?.closed_at)).getTime()).toBeGreaterThanOrEqual(before);
+  });
+
+  it("keeps an already closed event's close time when closed again", async () => {
+    const closedAt = "2026-12-01T08:00:00.000Z";
+    const { client, updates } = fakeEditClient({
+      id: "evt-1",
+      slug: "jazz-night",
+      closed_at: closedAt,
+      seller_user_id: "user-1",
+      owner_user_id: "user-1",
+      business_id: "biz-1",
+    });
+    state.client = client;
+
+    const result = await actions.closeEvent({ businessId: "biz-1", eventId: "evt-1" });
+
+    expect(result).toEqual({ ok: true, data: { id: "evt-1" } });
+    expect(updates).toEqual([]);
+  });
 });
 
 describe("ticket tier totals", () => {

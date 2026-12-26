@@ -62,7 +62,7 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-import { saveProduct, unlistEvent } from "./product-actions";
+import { saveProduct } from "./product-actions";
 
 beforeEach(() => {
   state.role = "customer";
@@ -80,28 +80,30 @@ const OTHER_POSTER = "https://res.cloudinary.com/flash-test/image/upload/flash/u
 const ADMIN_POSTER = "https://res.cloudinary.com/flash-test/image/upload/flash/admin-1/poster/poster.webp";
 
 const values = {
-  id: "evt-1",
-  title: "Test event",
-  venue: "Wa",
+  id: "rst-1",
+  name: "Test kitchen",
+  tagline: "Home cooking",
+  cuisine: "Ghanaian",
+  neighbourhood: "Osu",
   city: "Accra",
-  event_date: "2026-12-31",
-  start_time: "19:00",
-  end_time: "22:00",
+  delivery_fee: 10,
+  eta_minutes: 30,
+  distance_km: 1,
   image_src: POSTER,
 };
 
 describe("saveProduct", () => {
   it("lets a business owner edit their product before the Clerk role refreshes", async () => {
-    const result = await saveProduct("event", values);
+    const result = await saveProduct("restaurant", values);
 
-    expect(result).toEqual({ ok: true, id: "evt-1" });
+    expect(result).toEqual({ ok: true, id: "rst-1" });
     expect(state.updates).toHaveLength(1);
   });
 
   it("still rejects a customer editing someone else's product", async () => {
     state.owner = "user-2";
 
-    const result = await saveProduct("event", values);
+    const result = await saveProduct("restaurant", values);
 
     expect(result).toEqual({ ok: false, error: "Not your product." });
     expect(state.updates).toEqual([]);
@@ -112,13 +114,13 @@ describe("saveProduct", () => {
     state.userId = "admin-1";
     state.owner = "user-2";
 
-    const result = await saveProduct("event", { ...values, image_src: ADMIN_POSTER });
+    const result = await saveProduct("restaurant", { ...values, image_src: ADMIN_POSTER });
 
-    expect(result).toEqual({ ok: true, id: "evt-1" });
+    expect(result).toEqual({ ok: true, id: "rst-1" });
   });
 
   it("rejects a stock image on edit", async () => {
-    const result = await saveProduct("event", {
+    const result = await saveProduct("restaurant", {
       ...values,
       image_src: "/assets/images/event-jazz.jpg",
     });
@@ -130,7 +132,7 @@ describe("saveProduct", () => {
   it("requires replacing a legacy stock image when the edit sends no upload", async () => {
     state.existingImageSrc = "/assets/images/event-jazz.jpg";
 
-    const result = await saveProduct("event", { ...values, image_src: "" });
+    const result = await saveProduct("restaurant", { ...values, image_src: "" });
 
     expect(result).toEqual({ ok: false, error: "Upload a photo before saving." });
     expect(state.updates).toEqual([]);
@@ -139,22 +141,22 @@ describe("saveProduct", () => {
   it("lets an owner retain their existing owned upload", async () => {
     state.existingImageSrc = POSTER;
 
-    const result = await saveProduct("event", { ...values, image_src: "" });
+    const result = await saveProduct("restaurant", { ...values, image_src: "" });
 
-    expect(result).toEqual({ ok: true, id: "evt-1" });
+    expect(result).toEqual({ ok: true, id: "rst-1" });
     expect(state.updates[0].patch.image_src).toBe(POSTER);
   });
 
   it("does not let an owner retain another seller's upload", async () => {
     state.existingImageSrc = OTHER_POSTER;
 
-    const result = await saveProduct("event", { ...values, image_src: "" });
+    const result = await saveProduct("restaurant", { ...values, image_src: "" });
 
     expect(result).toEqual({ ok: false, error: "Upload a photo before saving." });
   });
 
   it("requires a real city when saving a product", async () => {
-    const result = await saveProduct("event", { ...values, city: "" });
+    const result = await saveProduct("restaurant", { ...values, city: "" });
 
     expect(result).toEqual({ ok: false, error: "Tell customers which city this is in." });
     expect(state.updates).toEqual([]);
@@ -163,27 +165,13 @@ describe("saveProduct", () => {
   it("requires an approved business before a seller can publish a new product", async () => {
     state.approvedBusiness = false;
 
-    const result = await saveProduct("event", { ...values, id: "" });
+    const result = await saveProduct("restaurant", { ...values, id: "" });
 
     expect(result).toEqual({
       ok: false,
       error: "Your application is not approved yet, so you cannot publish yet.",
     });
     expect(state.inserts).toEqual([]);
-  });
-
-  it("creates an event with its city and approved business", async () => {
-    const result = await saveProduct("event", { ...values, id: "" });
-
-    expect(result).toEqual({ ok: true, id: "new-id" });
-    expect(state.tables).toEqual(["events"]);
-    expect(state.inserts).toHaveLength(1);
-    expect(state.inserts[0].payload).toMatchObject({
-      title: "Test event",
-      city: "Accra",
-      business_id: "biz-1",
-      owner_user_id: "user-1",
-    });
   });
 
   it("creates a kitchen with its city and approved business", async () => {
@@ -209,28 +197,16 @@ describe("saveProduct", () => {
       owner_user_id: "user-1",
     });
   });
-});
 
-describe("unlistEvent", () => {
-  it("unlists an event that still carries a legacy stock poster", async () => {
-    state.existingImageSrc = "/assets/images/event-jazz.jpg";
+  it("rejects events so ticket tiers cannot be bypassed", async () => {
+    const result = await saveProduct("event" as never, { ...values, id: "" });
 
-    const result = await unlistEvent({ eventId: "evt-1" });
-
-    expect(result).toEqual({ ok: true, id: "evt-1" });
-    expect(state.updates).toHaveLength(1);
-    expect(state.updates[0].id).toBe("evt-1");
-    expect(state.updates[0].patch).toMatchObject({ trending: false, live: false });
-    expect(state.updates[0].patch).not.toHaveProperty("image_src");
-    expect(state.updates[0].patch).not.toHaveProperty("image_alt");
-  });
-
-  it("still refuses to unlist someone else's event", async () => {
-    state.owner = "user-2";
-
-    const result = await unlistEvent({ eventId: "evt-1" });
-
-    expect(result).toEqual({ ok: false, error: "Not your product." });
+    expect(result).toEqual({
+      ok: false,
+      error: "Events are managed from the events console.",
+    });
+    expect(state.tables).toEqual([]);
+    expect(state.inserts).toEqual([]);
     expect(state.updates).toEqual([]);
   });
 });

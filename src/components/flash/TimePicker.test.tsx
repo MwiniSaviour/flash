@@ -61,4 +61,25 @@ describe("TimePicker", () => {
     fireEvent.change(screen.getByLabelText("Starts AM or PM"), { target: { value: "PM" } });
     expect(screen.getByText("20:15")).toBeTruthy();
   });
+
+  it("follows an external value change while mounted", () => {
+    const { rerender } = render(
+      <TimePicker label="Starts" value="18:00" onChange={() => {}} />,
+    );
+
+    expect((screen.getByLabelText("Starts hour") as HTMLSelectElement).value).toBe("6");
+    expect((screen.getByLabelText("Starts AM or PM") as HTMLSelectElement).value).toBe("PM");
+
+    rerender(<TimePicker label="Starts" value="09:45" onChange={() => {}} />);
+
+    expect((screen.getByLabelText("Starts hour") as HTMLSelectElement).value).toBe("9");
+    expect((screen.getByLabelText("Starts minute") as HTMLSelectElement).value).toBe("45");
+    expect((screen.getByLabelText("Starts AM or PM") as HTMLSelectElement).value).toBe("AM");
+
+    rerender(<TimePicker label="Starts" value="" onChange={() => {}} />);
+
+    expect((screen.getByLabelText("Starts hour") as HTMLSelectElement).value).toBe("");
+    expect((screen.getByLabelText("Starts minute") as HTMLSelectElement).value).toBe("");
+    expect((screen.getByLabelText("Starts AM or PM") as HTMLSelectElement).value).toBe("");
+  });
 });

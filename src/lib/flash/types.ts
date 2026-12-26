@@ -70,6 +70,8 @@ export interface Event {
   trending: boolean;
   /** Doors are open now. */
   live: boolean;
+  /** When the promoter closed or unlisted the event; absent while listed. */
+  closedAt?: ISODate;
   priceFrom: number;
   /** What the promoter is offering this week, off the tickets. */
   discount?: { label: string; percent: number };

@@ -125,6 +125,7 @@ export function toEvent(row: EventRecord): Event {
     featured: row.featured,
     trending: row.trending,
     live: row.live,
+    closedAt: row.closed_at ?? undefined,
     priceFrom: row.price_from,
     discount: row.discount_percent
       ? { label: discountLabel(row.discount_percent), percent: row.discount_percent }
@@ -348,6 +349,23 @@ export type VisibilityKind = "restaurant" | "events";
  * public when unowned or when their owner has an approved business of the
  * matching kind. A seller's pending or declined row is never public.
  */
+export type EventVisibilityListing = VisibilityListing & {
+  closed_at?: string | null;
+};
+
+/**
+ * Closed and unlisted events stay out of public discovery and checkout.
+ *
+ * Ticket holders still resolve them through `getEventById` so passes and
+ * booking history survive the event leaving the storefront.
+ */
+export function isPublicEvent(
+  listing: EventVisibilityListing,
+  businesses: readonly VisibilityBusiness[],
+): boolean {
+  return !listing.closed_at && isPublicListing(listing, businesses, "events");
+}
+
 export function isPublicListing(
   listing: VisibilityListing,
   businesses: readonly VisibilityBusiness[],
@@ -395,7 +413,7 @@ async function liveEvents(client: AdminClient): Promise<Event[]> {
   if (error) throw error;
 
   return ((data ?? []) as EventWithTiersRow[])
-    .filter((row) => isPublicListing(row, businesses, "events"))
+    .filter((row) => isPublicEvent(row, businesses))
     .map((row) => toEvent({ ...row, tiers: row.event_tiers ?? [] }));
 }
 
@@ -715,7 +733,7 @@ export async function getEventBySlug(slug: string): Promise<Event | undefined> {
   if (!data) return undefined;
 
   const row = data as EventWithTiersRow;
-  if (!isPublicListing(row, businesses, "events")) return undefined;
+  if (!isPublicEvent(row, businesses)) return undefined;
   return toEvent({ ...row, tiers: row.event_tiers ?? [] });
 }
 
@@ -734,11 +752,51 @@ export async function getEventById(id: string): Promise<Event | undefined> {
   if (!data) return undefined;
 
   const row = data as EventWithTiersRow;
+  // Ticket passes resolve by id after an event is closed; discovery uses slug.
   if (!isPublicListing(row, businesses, "events")) return undefined;
   return toEvent({ ...row, tiers: row.event_tiers ?? [] });
 }
 
 /** The event the Events screen leads with. */
+/**
+ * The events referenced by the signed-in customer's tickets.
+ *
+ * Unlike public discovery this keeps closed and unlisted events, so a pass
+ * and the booking ledger still resolve after the promoter takes an event off
+ * the storefront.
+ */
+export async function listPurchasedEvents(): Promise<Event[]> {
+  const client = requireClient();
+  const userId = await currentUserId();
+  if (!userId) return [];
+
+  const { data: ticketRows, error: ticketError } = await client
+    .from("tickets")
+    .select("event_id")
+    .eq("user_id", userId);
+  if (ticketError) throw ticketError;
+
+  const eventIds = [
+    ...new Set(
+      ((ticketRows ?? []) as { event_id?: string | null }[])
+        .map((ticket) => ticket.event_id?.trim())
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+  if (eventIds.length === 0) return [];
+
+  const { data, error } = await client
+    .from("events")
+    .select("*, event_tiers(*)")
+    .in("id", eventIds)
+    .order("event_date", { ascending: true });
+  if (error) throw error;
+
+  return ((data ?? []) as EventWithTiersRow[]).map((row) =>
+    toEvent({ ...row, tiers: row.event_tiers ?? [] }),
+  );
+}
+
 export async function getFeaturedEvent(): Promise<Event | undefined> {
   const client = requireClient();
   const [{ data, error }, businesses] = await Promise.all([
@@ -753,7 +811,7 @@ export async function getFeaturedEvent(): Promise<Event | undefined> {
   if (error) throw error;
 
   const row = ((data ?? []) as EventWithTiersRow[]).find((entry) =>
-    isPublicListing(entry, businesses, "events"),
+    isPublicEvent(entry, businesses),
   );
   if (!row) return undefined;
   return toEvent({ ...row, tiers: row.event_tiers ?? [] });
@@ -774,7 +832,7 @@ export async function getUpcomingEvents(): Promise<Event[]> {
   if (error) throw error;
 
   return ((data ?? []) as EventWithTiersRow[])
-    .filter((row) => isPublicListing(row, businesses, "events"))
+    .filter((row) => isPublicEvent(row, businesses))
     .map((row) => toEvent({ ...row, tiers: row.event_tiers ?? [] }));
 }
 
@@ -793,7 +851,7 @@ export async function getPastEvents(): Promise<Event[]> {
   if (error) throw error;
 
   return ((data ?? []) as EventWithTiersRow[])
-    .filter((row) => isPublicListing(row, businesses, "events"))
+    .filter((row) => isPublicEvent(row, businesses))
     .map((row) => toEvent({ ...row, tiers: row.event_tiers ?? [] }));
 }
 
@@ -813,7 +871,7 @@ export async function getTrendingEvents(limit = 4): Promise<Event[]> {
   if (error) throw error;
 
   return ((data ?? []) as EventWithTiersRow[])
-    .filter((row) => isPublicListing(row, businesses, "events"))
+    .filter((row) => isPublicEvent(row, businesses))
     .slice(0, limit)
     .map((row) => toEvent({ ...row, tiers: row.event_tiers ?? [] }));
 }

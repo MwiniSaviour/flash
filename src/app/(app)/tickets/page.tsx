@@ -5,7 +5,7 @@ import { TicketRow } from "@/components/tickets/TicketRow";
 import { NoData } from "@/components/flash/NoData";
 import { SignInPrompt } from "@/components/flash/SignInPrompt";
 import { publicReads } from "@/lib/flash/public-reads";
-import { listEvents, listTickets } from "@/lib/flash/repository";
+import { listPurchasedEvents, listTickets } from "@/lib/flash/repository";
 
 export const metadata: Metadata = { title: "My tickets" };
 
@@ -19,7 +19,7 @@ export default async function TicketsPage() {
     );
   }
 
-  const [tickets, events] = await Promise.all([listTickets(), listEvents()]);
+  const [tickets, events] = await Promise.all([listTickets(), listPurchasedEvents()]);
 
   return (
     <>
