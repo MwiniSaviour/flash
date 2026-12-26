@@ -704,6 +704,7 @@ describe("event publishing rules", () => {
     neighbourhood: "",
     city: "Accra",
     date: "2026-12-20",
+    endDate: "2026-12-20",
     startTime: "19:00",
     endTime: "23:30",
     categories: ["Music", "Food & Drink"],
@@ -734,6 +735,8 @@ describe("event publishing rules", () => {
       subtitle: "An evening of live jazz",
       description: "An evening of live jazz",
       neighbourhood: "",
+      event_date: "2026-12-20",
+      end_date: "2026-12-20",
       start_time: "19:00",
       end_time: "23:30",
       categories: ["Music", "Food & Drink"],
@@ -747,8 +750,75 @@ describe("event publishing rules", () => {
     expect(tiers).toHaveLength(2);
     expect(tiers).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ name: "General Admission", price: 50, available: 100 }),
-        expect.objectContaining({ name: "VIP / Premium", price: 120, available: 50 }),
+        expect.objectContaining({
+          name: "General Admission",
+          price: 50,
+          available: 100,
+          unlimited: false,
+        }),
+        expect.objectContaining({
+          name: "VIP / Premium",
+          price: 120,
+          available: 50,
+          unlimited: false,
+        }),
+      ]),
+    );
+  });
+
+  it("publishes a multi-day event with an end date after the start date", async () => {
+    const { client, inserted } = fakeApplyClient();
+    state.client = client;
+
+    const result = await actions.publishEvent({
+      ...eventInput,
+      date: "2026-12-20",
+      endDate: "2026-12-22",
+      startTime: "23:00",
+      endTime: "02:00",
+    });
+
+    expect(result).toMatchObject({ ok: true });
+    expect(inserted.find((row) => row.table === "events")?.payload).toMatchObject({
+      event_date: "2026-12-20",
+      end_date: "2026-12-22",
+      start_time: "23:00",
+      end_time: "02:00",
+    });
+  });
+
+  it("stores a blank ticket count as an unlimited tier", async () => {
+    const { client, inserted } = fakeApplyClient();
+    state.client = client;
+
+    const result = await actions.publishEvent({
+      ...eventInput,
+      tiers: [
+        { type: "General Admission", price: 0, available: null },
+        { type: "VIP / Premium", price: 120, available: 50 },
+      ],
+    });
+
+    expect(result).toMatchObject({ ok: true });
+    expect(inserted.find((row) => row.table === "events")?.payload).toMatchObject({
+      price_from: 0,
+      capacity: 50,
+    });
+    const tiers = inserted.find((row) => row.table === "event_tiers")?.payload as unknown as Array<
+      Record<string, unknown>
+    >;
+    expect(tiers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "General Admission",
+          available: 0,
+          unlimited: true,
+        }),
+        expect.objectContaining({
+          name: "VIP / Premium",
+          available: 50,
+          unlimited: false,
+        }),
       ]),
     );
   });
@@ -800,6 +870,21 @@ describe("event publishing rules", () => {
       await actions.publishEvent({ ...eventInput, startTime: "23:00", endTime: "22:00" }),
     ).toEqual({ ok: false, error: "The end time must be after the start time." });
 
+    expect(
+      await actions.publishEvent({ ...eventInput, endDate: "2026-12-19" }),
+    ).toEqual({ ok: false, error: "The end date cannot be before the start date." });
+
+    expect(
+      await actions.publishEvent({ ...eventInput, endDate: "not-a-date" }),
+    ).toEqual({ ok: false, error: "Pick an end date and time." });
+
+    expect(
+      await actions.publishEvent({
+        ...eventInput,
+        tiers: [{ type: "General Admission", price: 50, available: -1 }],
+      }),
+    ).toEqual({ ok: false, error: "Set how many tickets are available for each type." });
+
     expect(state.writes).toEqual([]);
   });
 
@@ -837,6 +922,7 @@ describe("event publishing rules", () => {
       neighbourhood: "",
       city: "Accra",
       date: "2026-12-20",
+      endDate: "2026-12-21",
       startTime: "19:00",
       endTime: "23:30",
       categories: ["Music", "Festival"],
@@ -847,6 +933,8 @@ describe("event publishing rules", () => {
       subtitle: "An evening of live jazz",
       categories: ["Music", "Festival"],
       neighbourhood: "",
+      event_date: "2026-12-20",
+      end_date: "2026-12-21",
     });
   });
 
@@ -925,6 +1013,7 @@ describe("ticket tier totals", () => {
     name: string;
     price: number;
     available: number;
+    unlimited?: boolean;
     events?: Record<string, unknown>;
   };
 
@@ -971,7 +1060,12 @@ describe("ticket tier totals", () => {
                 table === "event_tiers" && column === "event_id"
                   ? tiers
                       .filter((tier) => tier.event_id === value)
-                      .map((tier) => ({ id: tier.id, price: tier.price, available: tier.available }))
+                      .map((tier) => ({
+                        id: tier.id,
+                        price: tier.price,
+                        available: tier.available,
+                        unlimited: Boolean(tier.unlimited),
+                      }))
                   : [];
               return Promise.resolve({ data: rows, error: null }).then(resolve, reject);
             },
@@ -987,6 +1081,7 @@ describe("ticket tier totals", () => {
                 if (typeof payload.name === "string") tier.name = payload.name;
                 if (typeof payload.price === "number") tier.price = payload.price;
                 if (typeof payload.available === "number") tier.available = payload.available;
+                if (typeof payload.unlimited === "boolean") tier.unlimited = payload.unlimited;
               }
             }
             return { error: null };
@@ -1049,6 +1144,40 @@ describe("ticket tier totals", () => {
     expect(fake.updates).toContainEqual({
       table: "events",
       payload: { price_from: 40, capacity: 125 },
+    });
+  });
+
+  it("preserves an unlimited tier and excludes it from the capacity total", async () => {
+    const fake = fakeTierClient([
+      {
+        id: "tier-1",
+        event_id: "evt-1",
+        name: "General Admission",
+        price: 50,
+        available: 0,
+        unlimited: true,
+      },
+      { id: "tier-2", event_id: "evt-1", name: "VIP / Premium", price: 120, available: 50 },
+    ]);
+    state.client = fake.client;
+
+    const result = await actions.updateTicketTier({
+      businessId: "biz-1",
+      tierId: "tier-1",
+      name: "General Admission",
+      price: 40,
+      available: 0,
+      unlimited: true,
+    });
+
+    expect(result).toEqual({ ok: true, data: { id: "tier-1" } });
+    expect(fake.tiers.find((tier) => tier.id === "tier-1")).toMatchObject({
+      available: 0,
+      unlimited: true,
+    });
+    expect(fake.updates).toContainEqual({
+      table: "events",
+      payload: { price_from: 40, capacity: 50 },
     });
   });
 

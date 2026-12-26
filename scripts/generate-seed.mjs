@@ -247,6 +247,7 @@ const eventRows = events.map((event) => ({
   city: event.city,
   distance_km: event.distanceKm,
   event_date: event.date,
+  end_date: event.endDate ?? event.date,
   start_time: event.startTime,
   end_time: event.endTime,
   image_src: event.image.src,
@@ -273,6 +274,7 @@ const tierRows = events.flatMap((event) =>
     price: tier.price,
     perks: tier.perks,
     available: tier.available,
+    unlimited: Boolean(tier.unlimited),
     seller_user_id: event.ownerId ?? null,
     discount_percent: tier.discountPercent ?? 0,
     discount_starts_at: tier.discountStartsAt ?? null,
@@ -786,14 +788,14 @@ const statements = [
     "events",
     [
       "id", "slug", "title", "subtitle", "description", "venue", "neighbourhood", "city",
-      "distance_km", "event_date", "start_time", "end_time", "image_src", "image_alt",
+      "distance_km", "event_date", "end_date", "start_time", "end_time", "image_src", "image_alt",
       "categories", "featured", "trending", "live", "price_from", "going", "capacity",
       "owner_user_id", "seller_user_id", "business_id", "discount_percent",
     ],
     eventRows.map((row) => [
       t(row.id), t(row.slug), t(row.title), t(row.subtitle), t(row.description), t(row.venue),
-      t(row.neighbourhood), t(row.city), n(row.distance_km), d(row.event_date), tm(row.start_time),
-      tm(row.end_time), t(row.image_src), t(row.image_alt), arr(row.categories), b(row.featured),
+      t(row.neighbourhood), t(row.city), n(row.distance_km), d(row.event_date), d(row.end_date),
+      tm(row.start_time), tm(row.end_time), t(row.image_src), t(row.image_alt), arr(row.categories), b(row.featured),
       b(row.trending), b(row.live), n(row.price_from), n(row.going), n(row.capacity),
       t(row.owner_user_id), t(row.seller_user_id), t(row.business_id), n(row.discount_percent),
     ]),
@@ -806,12 +808,12 @@ const statements = [
   insert(
     "event_tiers",
     [
-      "id", "event_id", "name", "description", "price", "perks", "available",
+      "id", "event_id", "name", "description", "price", "perks", "available", "unlimited",
       "seller_user_id", "discount_percent", "discount_starts_at", "discount_ends_at",
     ],
     tierRows.map((row) => [
       t(row.id), t(row.event_id), t(row.name), t(row.description), n(row.price),
-      arr(row.perks), n(row.available), t(row.seller_user_id), n(row.discount_percent),
+      arr(row.perks), n(row.available), b(row.unlimited), t(row.seller_user_id), n(row.discount_percent),
       d(row.discount_starts_at), d(row.discount_ends_at),
     ]),
     "id",

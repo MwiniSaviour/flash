@@ -109,6 +109,23 @@ describe("structured data", () => {
     expect(past).not.toHaveProperty("offers");
   });
 
+  it("uses the event's last day and keeps unlimited tiers on sale", () => {
+    const running = eventNode({
+      ...event,
+      endDate: "2099-01-03",
+      tiers: [{ ...event.tiers[0], available: 0, unlimited: true }],
+    }) as { endDate?: string; offers?: { availability?: string } };
+    expect(running.endDate).toBe("2099-01-03T22:00:00+00:00");
+    expect(running.offers?.availability).not.toBe("https://schema.org/SoldOut");
+
+    const finished = eventNode({
+      ...event,
+      date: "2000-01-01",
+      endDate: "2000-01-03",
+    }) as { offers?: unknown };
+    expect(finished).not.toHaveProperty("offers");
+  });
+
   it("claims only Ghana on generic service pages and Wa on Wa pages", () => {
     const generic = serviceNode({
       name: "Rides",

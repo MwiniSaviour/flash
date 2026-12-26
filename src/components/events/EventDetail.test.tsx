@@ -37,7 +37,7 @@ const event: Event = {
   neighbourhood: "Osu",
   city: "Accra",
   distanceKm: 2.4,
-  date: "Sat, 20 Dec",
+  date: "2026-12-20",
   startTime: "19:00",
   endTime: "23:00",
   image: { src: "/assets/images/event-jazz.jpg", alt: "A jazz band on stage" },
@@ -79,5 +79,26 @@ describe("EventDetail", () => {
 
     expect(screen.queryByText("Live band • Late bar")).toBeNull();
     expect(screen.getByRole("heading", { name: "Choose your tickets" })).toBeTruthy();
+  });
+
+  it("shows the full date range for a multi-day event", () => {
+    render(<EventDetail event={{ ...event, endDate: "2026-12-22" }} />);
+
+    expect(screen.getByText("Sun 20 Dec – Tue 22 Dec")).toBeTruthy();
+  });
+
+  it("treats an unlimited tier as on sale even with zero available", () => {
+    render(
+      <EventDetail
+        event={{
+          ...event,
+          tiers: [{ ...event.tiers[0], available: 0, unlimited: true }],
+        }}
+      />,
+    );
+
+    expect(screen.getByText("Unlimited tickets")).toBeTruthy();
+    expect(screen.queryByText("Sold out")).toBeNull();
+    expect(screen.queryByText("Ask for a place")).toBeNull();
   });
 });

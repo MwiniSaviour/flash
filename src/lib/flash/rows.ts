@@ -66,6 +66,7 @@ export interface EventRow {
   city: string;
   distance_km: number;
   event_date: string;
+  end_date?: string | null;
   start_time: string;
   end_time: string;
   image_src: string;
@@ -91,6 +92,7 @@ export interface TicketTierRow {
   price: number;
   perks: string[];
   available: number;
+  unlimited?: boolean | null;
   sales_closed: boolean;
   discount_percent: number;
   discount_starts_at: string | null;

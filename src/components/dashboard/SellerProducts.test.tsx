@@ -84,6 +84,7 @@ const legacyEvent: Event = {
   city: "Wa",
   distanceKm: 0,
   date: "2026-12-31",
+  endDate: "2027-01-02",
   startTime: "19:00",
   endTime: "22:00",
   image: {
@@ -204,21 +205,35 @@ describe("SellerProducts", () => {
 
     expect(screen.queryByLabelText(/Price from/)).toBeNull();
     expect(screen.queryByLabelText("Capacity")).toBeNull();
-    expect(screen.getByLabelText("This is a free event")).toBeTruthy();
-    expect(screen.getByLabelText("Price for General Admission")).toBeTruthy();
+    expect(screen.queryByLabelText("Description")).toBeNull();
+    expect(screen.queryByLabelText("Date")).toBeNull();
+    expect(
+      (screen.getByLabelText("This is a free event") as HTMLInputElement).checked,
+    ).toBe(true);
+    expect(screen.getByLabelText("Starts").getAttribute("type")).toBe("datetime-local");
+    expect(screen.getByLabelText("Ends").getAttribute("type")).toBe("datetime-local");
+    const category = screen.getByLabelText("Category") as HTMLSelectElement;
+    expect(category.tagName).toBe("SELECT");
+    expect(
+      Array.from(category.options).map((option) => option.value),
+    ).toContain("Live Show");
+    expect(screen.queryByLabelText("Price for General Admission")).toBeNull();
 
     fireEvent.change(screen.getByLabelText("Event name"), { target: { value: "New Night" } });
     fireEvent.change(screen.getByLabelText("Venue"), { target: { value: "Main Hall" } });
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Wa" } });
-    fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-12-31" } });
-    fireEvent.change(screen.getByLabelText("Starts hour"), { target: { value: "7" } });
-    fireEvent.change(screen.getByLabelText("Starts minute"), { target: { value: "30" } });
-    fireEvent.change(screen.getByLabelText("Starts AM or PM"), { target: { value: "PM" } });
-    fireEvent.change(screen.getByLabelText("Ends hour"), { target: { value: "10" } });
-    fireEvent.change(screen.getByLabelText("Ends minute"), { target: { value: "00" } });
-    fireEvent.change(screen.getByLabelText("Ends AM or PM"), { target: { value: "PM" } });
-    fireEvent.click(screen.getByRole("button", { name: "Music" }));
+    fireEvent.change(screen.getByLabelText("Starts"), {
+      target: { value: "2026-12-31T19:30" },
+    });
+    fireEvent.change(screen.getByLabelText("Ends"), {
+      target: { value: "2027-01-01T22:00" },
+    });
+    fireEvent.change(screen.getByLabelText("Category"), {
+      target: { value: "Music" },
+    });
     fireEvent.click(screen.getByTestId("photo-upload"));
+    fireEvent.click(screen.getByLabelText("This is a free event"));
+    expect(screen.getByLabelText("Price for General Admission")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Price for General Admission"), {
       target: { value: "25" },
     });
@@ -228,13 +243,16 @@ describe("SellerProducts", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => expect(actions.publishEvent).toHaveBeenCalledOnce());
-    expect(actions.publishEvent).toHaveBeenCalledWith(
+    const payload = actions.publishEvent.mock.calls[0][0];
+    expect(payload).not.toHaveProperty("description");
+    expect(payload).toEqual(
       expect.objectContaining({
         businessId: "biz-1",
         title: "New Night",
         venue: "Main Hall",
         city: "Wa",
         date: "2026-12-31",
+        endDate: "2027-01-01",
         startTime: "19:30",
         endTime: "22:00",
         categories: ["Music"],
@@ -252,6 +270,66 @@ describe("SellerProducts", () => {
     expect(actions.saveProduct).not.toHaveBeenCalled();
   });
 
+  it("posts a free event by default with blank availability meaning unlimited", async () => {
+    actions.publishEvent.mockResolvedValueOnce({
+      ok: true,
+      data: { id: "evt-free", slug: "free-night" },
+    });
+
+    render(
+      <ToastProvider>
+        <SellerProducts
+          userId="user-1"
+          events={[]}
+          restaurants={[]}
+          kinds={["events"]}
+          eventsBusinessId="biz-1"
+        />
+      </ToastProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Add event" }));
+    fireEvent.change(screen.getByLabelText("Event name"), { target: { value: "Free Night" } });
+    fireEvent.change(screen.getByLabelText("Venue"), { target: { value: "Main Hall" } });
+    fireEvent.change(screen.getByLabelText("City"), { target: { value: "Wa" } });
+    fireEvent.change(screen.getByLabelText("Starts"), {
+      target: { value: "2026-12-31T19:30" },
+    });
+    fireEvent.change(screen.getByLabelText("Ends"), {
+      target: { value: "2026-12-31T22:00" },
+    });
+    fireEvent.change(screen.getByLabelText("Category"), {
+      target: { value: "Music" },
+    });
+    fireEvent.click(screen.getByTestId("photo-upload"));
+
+    const available = screen.getByLabelText(
+      "Tickets available for General Admission",
+    ) as HTMLInputElement;
+    expect(available.value).toBe("");
+    expect(available.placeholder).toBe("Unlimited");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(actions.publishEvent).toHaveBeenCalledOnce());
+    const payload = actions.publishEvent.mock.calls[0][0];
+    expect(payload).not.toHaveProperty("description");
+    expect(payload).toEqual(
+      expect.objectContaining({
+        date: "2026-12-31",
+        endDate: "2026-12-31",
+        tiers: [
+          {
+            type: "General Admission",
+            name: "General Admission",
+            price: 0,
+            available: null,
+          },
+        ],
+      }),
+    );
+  });
+
   it("saves event detail edits through the validated events action", async () => {
     actions.updateEvent.mockResolvedValueOnce({ ok: true, data: { id: "evt-1" } });
 
@@ -267,6 +345,13 @@ describe("SellerProducts", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.queryByLabelText("Description")).toBeNull();
+    expect((screen.getByLabelText("Starts") as HTMLInputElement).value).toBe(
+      "2026-12-31T19:00",
+    );
+    expect((screen.getByLabelText("Ends") as HTMLInputElement).value).toBe(
+      "2027-01-02T22:00",
+    );
     fireEvent.change(screen.getByLabelText("City"), { target: { value: "Accra" } });
     fireEvent.click(screen.getByTestId("photo-upload"));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -278,6 +363,10 @@ describe("SellerProducts", () => {
         eventId: "evt-1",
         title: "Legacy Night",
         city: "Accra",
+        date: "2026-12-31",
+        endDate: "2027-01-02",
+        startTime: "19:00",
+        endTime: "22:00",
         imageSrc: POSTER,
       }),
     );

@@ -26,6 +26,16 @@ const ERRORS: Record<string, { message: string; field?: string }> = {
   "Give the event a name.": { message: "Event name needed", field: "name" },
   "Where is it happening?": { message: "Venue needed", field: "venue" },
   "Pick the date.": { message: "Pick a date", field: "date" },
+  "Pick a start date and time.": { message: "Pick a start date and time", field: "startsAt" },
+  "Pick an end date and time.": { message: "Pick an end date and time", field: "endsAt" },
+  "The end date cannot be before the start date.": {
+    message: "End date is before start",
+    field: "endsAt",
+  },
+  "The end time must be after the start time.": {
+    message: "End time must be after start",
+    field: "endsAt",
+  },
   "Set a price for the tickets.": { message: "Set a price", field: "price" },
   "An offer runs between 0 and 100 percent.": {
     message: "Offer must be 0–100%",

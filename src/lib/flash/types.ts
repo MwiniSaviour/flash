@@ -37,8 +37,10 @@ export interface TicketTier {
   /** Whole cedis; the UI formats with a "GHC" prefix. */
   price: number;
   perks: string[];
-  /** Units left in this tier. */
+  /** Units left in this tier. Ignored when `unlimited` is true. */
   available: number;
+  /** No cap on how many can be booked. */
+  unlimited?: boolean;
   /** Planner has closed sales on this tier. */
   salesClosed?: boolean;
   /** Percentage off this tier. Zero means no discount. */
@@ -60,6 +62,8 @@ export interface Event {
   city: string;
   distanceKm: number;
   date: CalendarDate;
+  /** Inclusive final calendar day; absent on legacy rows, falls back to `date`. */
+  endDate?: CalendarDate;
   startTime: ClockTime;
   endTime: ClockTime;
   image: ImageAsset;

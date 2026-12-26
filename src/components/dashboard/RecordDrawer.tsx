@@ -22,6 +22,9 @@ export type DrawerField =
   | ({ type: "tags" } & DrawerFieldBase)
   | ({ type: "date" } & DrawerFieldBase)
   | ({ type: "time" } & DrawerFieldBase)
+  | ({ type: "datetime" } & DrawerFieldBase)
+  | ({ type: "checkbox" } & DrawerFieldBase)
+  | ({ type: "select"; options: readonly string[]; placeholder?: string } & DrawerFieldBase)
   | ({ type: "multiselect"; options: readonly string[] } & DrawerFieldBase)
   | ({ type: "ticketTiers" } & DrawerFieldBase)
   | ({
@@ -29,7 +32,7 @@ export type DrawerField =
       uploadKind: "cover" | "dish" | "poster";
     } & DrawerFieldBase);
 
-export type DrawerValue = string | number | string[] | TicketTypesValue;
+export type DrawerValue = string | number | boolean | string[] | TicketTypesValue;
 export type DrawerValues = Record<string, DrawerValue>;
 
 const INPUT =
@@ -156,6 +159,24 @@ export function RecordDrawer({
             );
           }
 
+          if (field.type === "checkbox") {
+            return (
+              <label
+                key={field.name}
+                className="flex items-center gap-2.5 rounded-[12px] border border-line bg-paper px-3 py-2.5"
+              >
+                <input
+                  type="checkbox"
+                  data-field={field.name}
+                  checked={Boolean(values[field.name])}
+                  onChange={(event) => set(field.name, event.target.checked)}
+                  className="h-4 w-4 accent-brand-solid"
+                />
+                <span className="text-[13px] font-semibold text-ink">{field.label}</span>
+              </label>
+            );
+          }
+
           const optional = field.optional ? (
             <span className="ml-1 font-normal text-muted-soft">(optional)</span>
           ) : null;
@@ -173,6 +194,30 @@ export function RecordDrawer({
                   onChange={(next) => set(field.name, next)}
                 />
               </div>
+            );
+          }
+
+          if (field.type === "select") {
+            return (
+              <label key={field.name} className="block">
+                <span className="mb-1 block text-[12px] font-semibold text-muted">
+                  {field.label}
+                  {optional}
+                </span>
+                <select
+                  data-field={field.name}
+                  value={String(values[field.name] ?? "")}
+                  onChange={(event) => set(field.name, event.target.value)}
+                  className={INPUT}
+                >
+                  <option value="">{field.placeholder ?? "Choose one"}</option>
+                  {field.options.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </label>
             );
           }
 
@@ -248,7 +293,7 @@ export function RecordDrawer({
                 />
               ) : (
                 <input
-                  type={field.type}
+                  type={field.type === "datetime" ? "datetime-local" : field.type}
                   data-field={field.name}
                   value={String(values[field.name] ?? "")}
                   onChange={(event) =>
@@ -259,6 +304,7 @@ export function RecordDrawer({
                   }
                   min={field.type === "number" ? field.min : undefined}
                   max={field.type === "number" ? field.max : undefined}
+                  step={field.type === "datetime" ? 60 : undefined}
                   placeholder={field.type === "text" ? field.placeholder : undefined}
                   className={INPUT}
                 />

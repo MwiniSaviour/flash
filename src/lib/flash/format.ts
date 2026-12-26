@@ -35,6 +35,12 @@ export function timeRange(start: string, end: string) {
   return `${clock(start)} – ${clock(end)}`;
 }
 
+/** "Fri 20 Nov" for one day, or "Fri 20 Nov – Sun 22 Nov" for a run. */
+export function eventDateRange(start: string, end?: string) {
+  const last = end && end >= start ? end : start;
+  return last === start ? dayMonth(start) : `${dayMonth(start)} – ${dayMonth(last)}`;
+}
+
 export function clock(value: string) {
   const [rawHour, rawMinute] = value.split(":").map(Number);
   const hour = rawHour % 24;

@@ -28,8 +28,8 @@ export default async function SearchPage({
   const query = q?.trim();
   const city = query ? null : await currentCity();
   const today = todayIso();
-  const upcoming = events.filter((event) => event.date >= today);
-  const past = events.filter((event) => event.date < today);
+  const upcoming = events.filter((event) => (event.endDate ?? event.date) >= today);
+  const past = events.filter((event) => (event.endDate ?? event.date) < today);
   const nearbyEvents = query ? events : selectEventsForCity(upcoming, past, city).events;
   const nearbyRestaurants = query
     ? restaurants

@@ -292,7 +292,7 @@ export async function bookTicket(input: {
   const { data: tier, error: tierError } = await client
     .from("event_tiers")
     .select(
-      "id, name, price, event_id, available, sales_closed, events(owner_user_id, title, business_id, closed_at)",
+      "id, name, price, event_id, available, unlimited, sales_closed, events(owner_user_id, title, business_id, closed_at)",
     )
     .eq("id", input.tierId)
     .maybeSingle();
@@ -308,7 +308,7 @@ export async function bookTicket(input: {
   if (tierEventRow?.closed_at) {
     return { ok: false, error: "That event has closed." };
   }
-  if (tier.sales_closed || tier.available < quantity) {
+  if (tier.sales_closed || (!tier.unlimited && tier.available < quantity)) {
     return { ok: false, error: "Ticket sales for this tier are closed." };
   }
 
@@ -1269,11 +1269,22 @@ export async function bookTicketBatch(input: {
   for (const line of lines) {
     const { data: tier } = await client
       .from("event_tiers")
-      .select("id, name, price, event_id, available, sales_closed, events(owner_user_id, title, business_id)")
+      .select(
+        "id, name, price, event_id, available, unlimited, sales_closed, events(owner_user_id, title, business_id, closed_at)",
+      )
       .eq("id", line.tierId)
       .maybeSingle();
 
-    if (!tier || tier.sales_closed || tier.available < line.quantity) {
+    const lineEvent = tier?.events as unknown as { closed_at?: string | null } | null;
+    if (tier && lineEvent?.closed_at) {
+      for (const ticketId of made) await client.rpc("release_ticket", { p_ticket_id: ticketId });
+      return { ok: false, error: "That event has closed." };
+    }
+    if (
+      !tier ||
+      tier.sales_closed ||
+      (!tier.unlimited && tier.available < line.quantity)
+    ) {
       for (const ticketId of made) await client.rpc("release_ticket", { p_ticket_id: ticketId });
       return { ok: false, error: "One of those tiers just sold out. Check the basket and try again." };
     }

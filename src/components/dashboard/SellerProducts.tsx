@@ -254,10 +254,9 @@ export function SellerProducts({
               }
               result = eventId
                 ? await updateEvent({ businessId, eventId, ...detail })
-                : await publishEvent({
+                  : await publishEvent({
                     businessId,
                     ...detail,
-                    description: detail.description || undefined,
                     tiers: eventTiersInput(values.ticketTypes as TicketTypesValue),
                   });
             } else {

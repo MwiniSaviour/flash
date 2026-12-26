@@ -7,7 +7,7 @@ import { Icon } from "@/components/flash/Icon";
 import { Sheet } from "@/components/flash/Sheet";
 import { useToast } from "@/components/flash/ToastProvider";
 import { StatusBadge } from "@/components/flash/ui";
-import { cedis, dayMonth, timeRange } from "@/lib/flash/format";
+import { cedis, eventDateRange, timeRange } from "@/lib/flash/format";
 import {
   closeEvent,
   completeOrder,
@@ -476,11 +476,15 @@ export function EventsTable({
   const { run, pending } = useTableAction();
 
   const rows: TableRow[] = events.map((event) => {
+    const endDate = event.endDate ?? event.date;
+    const dateRange = eventDateRange(event.date, endDate);
+    const unlimited = event.tiers.some((tier) => tier.unlimited);
+    const capacity = unlimited ? "Unlimited" : event.capacity;
     const status = event.closedAt
       ? "Closed"
       : event.live
         ? "Live"
-        : event.date >= today
+        : endDate >= today
           ? "Scheduled"
           : "Closed";
 
@@ -488,12 +492,12 @@ export function EventsTable({
       id: event.id,
       search: `${event.title} ${event.venue} ${event.neighbourhood} ${event.city} ${event.categories.join(" ")} ${status}`,
       filterValue: status,
-      export: [event.title, event.date, event.venue, event.neighbourhood, event.city, event.capacity, status],
+      export: [event.title, dateRange, event.venue, event.neighbourhood, event.city, capacity, status],
       details: (
         <DetailGrid
           items={[
             { label: "Event", value: event.title },
-            { label: "Date", value: dayMonth(event.date) },
+            { label: "Date", value: dateRange },
             { label: "Time", value: timeRange(event.startTime, event.endTime) },
             { label: "Venue", value: event.venue },
             ...(event.neighbourhood
@@ -501,16 +505,16 @@ export function EventsTable({
               : []),
             { label: "City", value: event.city },
             { label: "Going", value: event.going },
-            { label: "Capacity", value: event.capacity },
+            { label: "Capacity", value: capacity },
             { label: "Status", value: status },
           ]}
         />
       ),
       cells: [
         <span key="name" className="font-semibold text-ink">{event.title}</span>,
-        <span key="date">{dayMonth(event.date)}</span>,
+        <span key="date">{dateRange}</span>,
         <span key="venue">{event.venue}</span>,
-        <span key="capacity">{event.capacity}</span>,
+        <span key="capacity">{capacity}</span>,
         <span key="status">
           <StatusBadge
             tone={status === "Live" ? "success" : status === "Scheduled" ? "warning" : "neutral"}
@@ -568,7 +572,6 @@ export function EventsTable({
             const result = await publishEvent({
               businessId,
               ...detail,
-              description: detail.description || undefined,
               tiers: eventTiersInput(ticketTypes),
             });
             if (result.ok) router.refresh();
@@ -616,6 +619,7 @@ export function EventsTable({
 const TIER_FIELDS: DrawerField[] = [
   { type: "text", name: "name", label: "Ticket name" },
   { type: "number", name: "price", label: "Price (GHC)", min: 0 },
+  { type: "checkbox", name: "unlimited", label: "Unlimited tickets" },
   { type: "number", name: "available", label: "Tickets available", min: 0 },
   { type: "number", name: "discountPercent", label: "Discount (%)", min: 0, max: 100 },
   { type: "date", name: "discountStartsAt", label: "Discount starts" },
@@ -645,7 +649,7 @@ export function TiersTable({
         tier.name,
         event.title,
         tier.price,
-        tier.available,
+        tier.unlimited ? "Unlimited" : tier.available,
         tier.discountPercent ?? 0,
         discountWindow(tier, today),
       ],
@@ -656,7 +660,7 @@ export function TiersTable({
             { label: "Event", value: event.title },
             { label: "List price", value: cedis(tier.price) },
             { label: "Price today", value: cedis(priceAfterDiscount(tier.price, tier, today)) },
-            { label: "Available", value: tier.available },
+            { label: "Available", value: tier.unlimited ? "Unlimited" : tier.available },
             { label: "Discount", value: discountWindow(tier, today) },
             { label: "Perks", value: tier.perks.join(", ") || "None" },
           ]}
@@ -670,7 +674,7 @@ export function TiersTable({
         <span key="price" className="font-semibold text-ink">
           {cedis(priceAfterDiscount(tier.price, tier, today))}
         </span>,
-        <span key="available">{tier.available}</span>,
+        <span key="available">{tier.unlimited ? "Unlimited" : tier.available}</span>,
         <DiscountCell key="discount" item={tier} today={today} />,
       ],
       actions: (
@@ -709,6 +713,7 @@ export function TiersTable({
           initial={{
             name: editing.tier.name,
             price: editing.tier.price,
+            unlimited: Boolean(editing.tier.unlimited),
             available: editing.tier.available,
             discountPercent: editing.tier.discountPercent ?? 0,
             discountStartsAt: editing.tier.discountStartsAt ?? "",
@@ -722,6 +727,7 @@ export function TiersTable({
               name: String(values.name),
               price: Number(values.price),
               available: Number(values.available),
+              unlimited: Boolean(values.unlimited),
               discountPercent: Number(values.discountPercent),
               discountStartsAt: String(values.discountStartsAt) || undefined,
               discountEndsAt: String(values.discountEndsAt) || undefined,

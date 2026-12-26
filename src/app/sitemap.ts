@@ -58,7 +58,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   const eventRoutes: MetadataRoute.Sitemap = events
-    .filter((event) => event.date >= today)
+    .filter((event) => (event.endDate ?? event.date) >= today)
     .map((event) => ({
       url: `${base}/events/${event.slug}`,
       changeFrequency: "weekly",

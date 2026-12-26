@@ -118,6 +118,7 @@ export function toEvent(row: EventRecord): Event {
     city: row.city,
     distanceKm: row.distance_km,
     date: row.event_date,
+    endDate: row.end_date ?? row.event_date,
     startTime: row.start_time.slice(0, 5),
     endTime: row.end_time.slice(0, 5),
     image: sellerDisplayImage(row.image_src, row.image_alt, "event"),
@@ -138,6 +139,7 @@ export function toEvent(row: EventRecord): Event {
       price: tier.price,
       perks: tier.perks,
       available: tier.available,
+      unlimited: Boolean(tier.unlimited),
       salesClosed: tier.sales_closed,
       discountPercent: tier.discount_percent ?? 0,
       discountStartsAt: tier.discount_starts_at ?? undefined,
@@ -824,7 +826,7 @@ export async function getUpcomingEvents(): Promise<Event[]> {
     client
       .from("events")
       .select("*, event_tiers(*)")
-      .gte("event_date", todayIso())
+      .gte("end_date", todayIso())
       .order("event_date", { ascending: true }),
     publicBusinesses(client),
   ]);
@@ -843,7 +845,7 @@ export async function getPastEvents(): Promise<Event[]> {
     client
       .from("events")
       .select("*, event_tiers(*)")
-      .lt("event_date", todayIso())
+      .lt("end_date", todayIso())
       .order("event_date", { ascending: false }),
     publicBusinesses(client),
   ]);
@@ -863,7 +865,7 @@ export async function getTrendingEvents(limit = 4): Promise<Event[]> {
       .from("events")
       .select("*, event_tiers(*)")
       .eq("trending", true)
-      .gte("event_date", todayIso())
+      .gte("end_date", todayIso())
       .order("going", { ascending: false }),
     publicBusinesses(client),
   ]);

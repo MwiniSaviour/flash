@@ -29,7 +29,7 @@ function draftId(): string {
 
 export function createTicketTypesValue(): TicketTypesValue {
   return {
-    freeEvent: false,
+    freeEvent: true,
     tiers: [
       {
         id: draftId(),
@@ -176,7 +176,7 @@ export function TicketTypesEditor({
                     min={0}
                     inputMode="numeric"
                     aria-label={`Tickets available for ${tier.type}`}
-                    placeholder="100"
+                    placeholder="Unlimited"
                     value={tier.available}
                     onChange={(event) => updateTier(tier.id, { available: event.target.value })}
                     className={INPUT}

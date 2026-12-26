@@ -9,7 +9,7 @@ import { SoldOutRequest } from "@/components/events/SoldOutRequest";
 import { Icon } from "@/components/flash/Icon";
 import { StickyAction } from "@/components/flash/StickyAction";
 import { Tag } from "@/components/flash/ui";
-import { priceLabel } from "@/lib/flash/format";
+import { eventDateRange, priceLabel } from "@/lib/flash/format";
 import { useCart } from "@/lib/cart";
 import type { Event } from "@/lib/flash/types";
 import { deliverySrcSet, deliveryUrl } from "@/lib/media/url";
@@ -82,7 +82,7 @@ export function EventDetail({ event }: { event: Event }) {
         </Link>
 
         <div className="absolute inset-x-0 bottom-0 p-5">
-          <Tag tone="onMedia">{event.date}</Tag>
+          <Tag tone="onMedia">{eventDateRange(event.date, event.endDate)}</Tag>
           <h1 className="mt-2 text-[27px] font-bold leading-[1.1] tracking-[-0.03em] text-white">
             {event.title}
           </h1>
@@ -107,8 +107,10 @@ export function EventDetail({ event }: { event: Event }) {
 
           <ul className="mt-3 space-y-2.5">
             {event.tiers.map((item) => {
-              const soldOut = item.available <= 0 || item.salesClosed;
+              const unlimited = Boolean(item.unlimited);
+              const soldOut = item.salesClosed || (!unlimited && item.available <= 0);
               const quantity = quantities[item.id] ?? 0;
+              const maxQuantity = unlimited ? 10 : item.available;
 
               return (
                 <li
@@ -124,7 +126,11 @@ export function EventDetail({ event }: { event: Event }) {
                         {item.description}
                       </p>
                       <p className="mt-1 text-[11.5px] text-muted-soft">
-                        {soldOut ? "Sold out" : `${item.available} left`}
+                        {soldOut
+                          ? "Sold out"
+                          : unlimited
+                            ? "Unlimited tickets"
+                            : `${item.available} left`}
                       </p>
                     </div>
                     <p className="shrink-0 text-[14px] font-bold text-ink">
@@ -163,7 +169,7 @@ export function EventDetail({ event }: { event: Event }) {
                       <span className="flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => change(item.id, -1, item.available)}
+                          onClick={() => change(item.id, -1, maxQuantity)}
                           disabled={quantity === 0}
                           aria-label={`One fewer ${item.name} ticket`}
                           className="grid h-9 w-9 place-items-center rounded-full border border-line text-ink disabled:opacity-40"
@@ -175,8 +181,8 @@ export function EventDetail({ event }: { event: Event }) {
                         </span>
                         <button
                           type="button"
-                          onClick={() => change(item.id, 1, item.available)}
-                          disabled={quantity >= item.available}
+                          onClick={() => change(item.id, 1, maxQuantity)}
+                          disabled={quantity >= maxQuantity}
                           aria-label={`One more ${item.name} ticket`}
                           className="grid h-9 w-9 place-items-center rounded-full border border-line text-ink disabled:opacity-40"
                         >

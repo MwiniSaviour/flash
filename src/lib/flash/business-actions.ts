@@ -471,6 +471,55 @@ function isClockTime(value: string): boolean {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 }
 
+function isCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
+}
+
+function normalizeEventSchedule(input: {
+  date: string;
+  endDate?: string;
+  startTime: string;
+  endTime: string;
+}):
+  | { ok: true; date: string; endDate: string; startTime: string; endTime: string }
+  | { ok: false; error: string } {
+  const date = input.date.trim();
+  if (!isCalendarDate(date)) {
+    return { ok: false, error: "Pick a start date and time." };
+  }
+
+  const endDate = (input.endDate ?? date).trim();
+  if (!isCalendarDate(endDate)) {
+    return { ok: false, error: "Pick an end date and time." };
+  }
+
+  const startTime = input.startTime.trim();
+  if (!isClockTime(startTime)) {
+    return { ok: false, error: "Pick a start date and time." };
+  }
+
+  const endTime = input.endTime.trim();
+  if (!isClockTime(endTime)) {
+    return { ok: false, error: "Pick an end date and time." };
+  }
+
+  if (endDate < date) {
+    return { ok: false, error: "The end date cannot be before the start date." };
+  }
+  if (endDate === date && endTime <= startTime) {
+    return { ok: false, error: "The end time must be after the start time." };
+  }
+
+  return { ok: true, date, endDate, startTime, endTime };
+}
+
 function normalizeEventCategories(
   value: string[] | undefined,
 ): { ok: true; categories: string[] } | { ok: false; error: string } {
@@ -490,20 +539,26 @@ export type EventTierInput = {
   type?: string;
   name?: string;
   price: number;
+  available: number | null;
+  unlimited?: boolean;
+};
+
+type NormalizedEventTier = {
+  name: string;
+  price: number;
   available: number;
+  unlimited: boolean;
 };
 
 function normalizeEventTiers(
   tiers: EventTierInput[] | undefined,
-):
-  | { ok: true; tiers: { name: string; price: number; available: number }[] }
-  | { ok: false; error: string } {
+): { ok: true; tiers: NormalizedEventTier[] } | { ok: false; error: string } {
   if (!tiers || tiers.length === 0) {
     return { ok: false, error: "Add at least one ticket type." };
   }
 
   const seen = new Set<string>();
-  const normalized: { name: string; price: number; available: number }[] = [];
+  const normalized: NormalizedEventTier[] = [];
 
   for (const tier of tiers) {
     const name = (tier.type ?? tier.name ?? "").trim();
@@ -519,14 +574,20 @@ function normalizeEventTiers(
     if (!Number.isFinite(price) || price < 0) {
       return { ok: false, error: "Set a price for each paid ticket type." };
     }
-    if (!Number.isFinite(tier.available) || tier.available < 0) {
+
+    const unlimited = tier.unlimited === true || tier.available === null;
+    if (
+      !unlimited &&
+      (!Number.isFinite(tier.available) || (tier.available as number) < 0)
+    ) {
       return { ok: false, error: "Set how many tickets are available for each type." };
     }
 
     normalized.push({
       name,
       price: Math.round(price),
-      available: Math.round(tier.available),
+      available: unlimited ? 0 : Math.round(tier.available as number),
+      unlimited,
     });
   }
 
@@ -548,18 +609,25 @@ async function refreshEventTotals(
 ): Promise<boolean> {
   const { data, error } = await client
     .from("event_tiers")
-    .select("price, available")
+    .select("price, available, unlimited")
     .eq("event_id", eventId);
   if (error) return false;
 
-  const tiers = (data ?? []) as { price?: number | null; available?: number | null }[];
+  const tiers = (data ?? []) as {
+    price?: number | null;
+    available?: number | null;
+    unlimited?: boolean | null;
+  }[];
   if (tiers.length === 0) return false;
 
   const priceFrom = Math.min(
     ...tiers.map((tier) => Math.max(0, Math.round(Number(tier.price) || 0))),
   );
   const capacity = tiers.reduce(
-    (sum, tier) => sum + Math.max(0, Math.round(Number(tier.available) || 0)),
+    (sum, tier) =>
+      tier.unlimited
+        ? sum
+        : sum + Math.max(0, Math.round(Number(tier.available) || 0)),
     0,
   );
 
@@ -575,11 +643,11 @@ export async function publishEvent(input: {
   businessId: string;
   title: string;
   subtitle?: string;
-  description?: string;
   venue: string;
   neighbourhood?: string;
   city: string;
   date: string;
+  endDate?: string;
   startTime: string;
   endTime: string;
   categories: string[];
@@ -592,18 +660,9 @@ export async function publishEvent(input: {
   if (!input.venue.trim()) return { ok: false, error: "Where is it happening?" };
   const city = input.city.trim();
   if (!city) return { ok: false, error: "Tell customers which city this is in." };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) {
-    return { ok: false, error: "Pick the date." };
-  }
 
-  const startTime = input.startTime.trim();
-  const endTime = input.endTime.trim();
-  if (!isClockTime(startTime) || !isClockTime(endTime)) {
-    return { ok: false, error: "Pick a start and end time." };
-  }
-  if (endTime <= startTime) {
-    return { ok: false, error: "The end time must be after the start time." };
-  }
+  const schedule = normalizeEventSchedule(input);
+  if (!schedule.ok) return { ok: false, error: schedule.error };
 
   const categoryResult = normalizeEventCategories(input.categories);
   if (!categoryResult.ok) return { ok: false, error: categoryResult.error };
@@ -612,9 +671,11 @@ export async function publishEvent(input: {
   if (!tierResult.ok) return { ok: false, error: tierResult.error };
 
   const subtitle = (input.subtitle ?? "").trim();
-  const description = (input.description ?? subtitle).trim();
   const priceFrom = Math.min(...tierResult.tiers.map((tier) => tier.price));
-  const capacity = tierResult.tiers.reduce((sum, tier) => sum + tier.available, 0);
+  const capacity = tierResult.tiers.reduce(
+    (sum, tier) => sum + (tier.unlimited ? 0 : tier.available),
+    0,
+  );
 
   const gate = await requireApproved("events", input.businessId);
   if ("error" in gate) return { ok: false, error: gate.error };
@@ -634,15 +695,16 @@ export async function publishEvent(input: {
     slug,
     title,
     subtitle,
-    description,
+    description: subtitle,
     venue: input.venue.trim(),
     neighbourhood: (input.neighbourhood ?? "").trim(),
     city,
     distance_km: 0,
     seller_user_id: gate.userId,
-    event_date: input.date,
-    start_time: startTime,
-    end_time: endTime,
+    event_date: schedule.date,
+    end_date: schedule.endDate,
+    start_time: schedule.startTime,
+    end_time: schedule.endTime,
     image_src: image.src,
     image_alt: sellerImageAlt(input.imageAlt, "event"),
     categories: categoryResult.categories,
@@ -672,6 +734,7 @@ export async function publishEvent(input: {
     price: tier.price,
     perks: [],
     available: tier.available,
+    unlimited: tier.unlimited,
   }));
 
   const { error: tierError } = await client.from("event_tiers").insert(tierRows);
@@ -1188,11 +1251,11 @@ export async function updateEvent(input: {
   eventId: string;
   title: string;
   subtitle?: string;
-  description?: string;
   venue: string;
   neighbourhood: string;
   city: string;
   date: string;
+  endDate?: string;
   startTime: string;
   endTime: string;
   categories?: string[];
@@ -1204,16 +1267,9 @@ export async function updateEvent(input: {
   if (!input.venue.trim()) return { ok: false, error: "Where is it happening?" };
   const city = input.city.trim();
   if (!city) return { ok: false, error: "Tell customers which city this is in." };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) return { ok: false, error: "Pick the date." };
 
-  const startTime = input.startTime.trim();
-  const endTime = input.endTime.trim();
-  if (!isClockTime(startTime) || !isClockTime(endTime)) {
-    return { ok: false, error: "Pick a start and end time." };
-  }
-  if (endTime <= startTime) {
-    return { ok: false, error: "The end time must be after the start time." };
-  }
+  const schedule = normalizeEventSchedule(input);
+  if (!schedule.ok) return { ok: false, error: schedule.error };
 
   let categories: string[] | undefined;
   if (input.categories !== undefined) {
@@ -1223,7 +1279,6 @@ export async function updateEvent(input: {
   }
 
   const subtitle = input.subtitle?.trim();
-  const description = input.description?.trim();
 
   const gate = await requireApproved("events", input.businessId);
   if ("error" in gate) return { ok: false, error: gate.error };
@@ -1265,14 +1320,14 @@ export async function updateEvent(input: {
           venue: input.venue.trim(),
           neighbourhood: input.neighbourhood.trim(),
           city,
-          event_date: input.date,
-          start_time: startTime,
-          end_time: endTime,
+          event_date: schedule.date,
+          end_date: schedule.endDate,
+          start_time: schedule.startTime,
+          end_time: schedule.endTime,
           image_src: image.src,
           image_alt: image.alt,
         };
         if (subtitle !== undefined) patch.subtitle = subtitle;
-        if (description !== undefined) patch.description = description;
         if (categories !== undefined) patch.categories = categories;
 
         const { error } = await client
@@ -1359,12 +1414,17 @@ export async function updateTicketTier(input: {
   name: string;
   price: number;
   available: number;
+  unlimited?: boolean;
   salesClosed?: boolean;
 } & DiscountInput): Promise<BusinessResult<{ id: string }>> {
   const name = input.name.trim();
   if (!name) return { ok: false, error: "Give the ticket a name." };
   if (!Number.isFinite(input.price) || input.price < 0) {
     return { ok: false, error: "Set a price for the tickets." };
+  }
+  const unlimited = input.unlimited === true;
+  if (!unlimited && (!Number.isFinite(input.available) || input.available < 0)) {
+    return { ok: false, error: "Set how many tickets are available for this type." };
   }
 
   const discount = cleanDiscount(input);
@@ -1403,7 +1463,8 @@ export async function updateTicketTier(input: {
     .update({
       name,
       price: name === FREE_TICKET_TYPE ? 0 : Math.round(input.price),
-      available: Math.max(0, Math.round(input.available)),
+      available: unlimited ? 0 : Math.max(0, Math.round(input.available)),
+      unlimited,
       sales_closed: input.salesClosed ?? false,
       ...discountColumns(discount),
     })

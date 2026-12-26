@@ -179,10 +179,13 @@ export function eventNode(event: Event): SchemaNode {
   const city = event.city || event.neighbourhood;
   const region = regionFor(city);
   const today = new Date().toISOString().slice(0, 10);
-  const past = event.date < today;
+  const endDate = event.endDate ?? event.date;
+  const past = endDate < today;
   const soldOut =
     event.tiers.length > 0 &&
-    event.tiers.every((tier) => tier.salesClosed || tier.available <= 0);
+    event.tiers.every(
+      (tier) => tier.salesClosed || (!tier.unlimited && tier.available <= 0),
+    );
 
   return {
     "@type": "Event",
@@ -192,7 +195,7 @@ export function eventNode(event: Event): SchemaNode {
     url: absoluteUrl(`/events/${event.slug}`),
     image: absoluteUrl(event.image.src),
     startDate: `${event.date}T${event.startTime}:00+00:00`,
-    endDate: `${event.date}T${event.endTime}:00+00:00`,
+    endDate: `${endDate}T${event.endTime}:00+00:00`,
     eventStatus: "https://schema.org/EventScheduled",
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
     location: {
