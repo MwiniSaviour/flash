@@ -1,9 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
 
 import { Icon } from "@/components/flash/Icon";
 import { cn } from "@/lib/utils";
+
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 export type TableColumn = {
   label: string;
@@ -106,16 +117,13 @@ export function DataTable({
   const [expanded, setExpanded] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState<string | null>(null);
   const filterRef = useRef<HTMLDivElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
+  const closeMenu = useCallback(() => setMenuOpen(null), []);
 
   useEffect(() => {
     const close = (event: MouseEvent) => {
       const target = event.target as Node;
       if (filterRef.current && !filterRef.current.contains(target)) {
         setFilterOpen(false);
-      }
-      if (menuRef.current && !menuRef.current.contains(target)) {
-        setMenuOpen(null);
       }
     };
 
@@ -256,7 +264,7 @@ export function DataTable({
                   onToggle={() => toggle(row.id)}
                   menuOpen={menuOpen === row.id}
                   onMenu={() => setMenuOpen((current) => (current === row.id ? null : row.id))}
-                  menuRef={menuRef}
+                  onCloseMenu={closeMenu}
                   colSpan={colSpan}
                 />
               ))}
@@ -362,7 +370,7 @@ function FragmentRow({
   onToggle,
   menuOpen,
   onMenu,
-  menuRef,
+  onCloseMenu,
   colSpan,
 }: {
   row: TableRow;
@@ -370,7 +378,7 @@ function FragmentRow({
   onToggle: () => void;
   menuOpen: boolean;
   onMenu: () => void;
-  menuRef: RefObject<HTMLDivElement | null>;
+  onCloseMenu: () => void;
   colSpan: number;
 }) {
   return (
@@ -397,22 +405,12 @@ function FragmentRow({
         ))}
         {row.actions ? (
           <td className="px-4 py-3.5 text-right" onClick={(event) => event.stopPropagation()}>
-            <div ref={menuOpen ? menuRef : undefined} className="relative inline-block">
-              <button
-                type="button"
-                onClick={onMenu}
-                aria-label="Row actions"
-                aria-expanded={menuOpen}
-                className="grid h-8 w-8 place-items-center rounded-[9px] text-muted transition hover:bg-surface-2 hover:text-ink"
-              >
-                <Icon name="more" size={17} />
-              </button>
-              {menuOpen ? (
-                <div className="absolute right-0 top-9 z-20 flex min-w-[120px] flex-col gap-1 rounded-[12px] border border-line bg-surface p-1.5 shadow-raised">
-                  {row.actions}
-                </div>
-              ) : null}
-            </div>
+            <RowActionsMenu
+              actions={row.actions}
+              open={menuOpen}
+              onToggle={onMenu}
+              onClose={onCloseMenu}
+            />
           </td>
         ) : null}
       </tr>
@@ -424,6 +422,138 @@ function FragmentRow({
           </td>
         </tr>
       ) : null}
+    </>
+  );
+}
+
+/**
+ * The row action menu lives in a portal so the table's rounded, scrollable
+ * frame cannot clip it. It is positioned against the trigger and flips above
+ * the trigger when there is not enough room below.
+ */
+function RowActionsMenu({
+  actions,
+  open,
+  onToggle,
+  onClose,
+}: {
+  actions: ReactNode;
+  open: boolean;
+  onToggle: () => void;
+  onClose: () => void;
+}) {
+  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const place = useCallback(() => {
+    const trigger = triggerRef.current;
+    const menu = menuRef.current;
+    if (!trigger || !menu) return;
+
+    const rect = trigger.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+    const gap = 6;
+    const margin = 8;
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+
+    if (
+      rect.bottom < 0 ||
+      rect.top > viewportHeight ||
+      rect.right < 0 ||
+      rect.left > viewportWidth
+    ) {
+      onClose();
+      return;
+    }
+
+    const menuWidth = menuRect.width || 120;
+    const menuHeight = menuRect.height;
+    const maxLeft = Math.max(margin, viewportWidth - menuWidth - margin);
+    const left = Math.min(Math.max(rect.right - menuWidth, margin), maxLeft);
+
+    let top = rect.bottom + gap;
+    if (top + menuHeight > viewportHeight - margin) {
+      const above = rect.top - gap - menuHeight;
+      top = above >= margin ? above : Math.max(margin, viewportHeight - menuHeight - margin);
+    }
+
+    setPosition({ top, left });
+  }, [onClose]);
+
+  useIsomorphicLayoutEffect(() => {
+    if (!open) return;
+
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open, place]);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const onMouseDown = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      onClose();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      onClose();
+      triggerRef.current?.focus();
+    };
+
+    document.addEventListener("mousedown", onMouseDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onMouseDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, onClose]);
+
+  return (
+    <>
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={() => {
+          setPosition(null);
+          onToggle();
+        }}
+        aria-label="Row actions"
+        aria-expanded={open}
+        aria-haspopup="true"
+        className="grid h-8 w-8 place-items-center rounded-[9px] text-muted transition hover:bg-surface-2 hover:text-ink"
+      >
+        <Icon name="more" size={17} />
+      </button>
+      {open && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              ref={menuRef}
+              data-row-actions-menu
+              style={{
+                top: position?.top ?? 0,
+                left: position?.left ?? 0,
+                visibility: position ? "visible" : "hidden",
+              }}
+              onClick={(event) => {
+                if ((event.target as HTMLElement).closest("button:not(:disabled), a")) {
+                  onClose();
+                }
+              }}
+              className="fixed z-40 flex min-w-[120px] max-w-[calc(100vw-16px)] flex-col gap-1 rounded-[12px] border border-line bg-surface p-1.5 shadow-raised"
+            >
+              {actions}
+            </div>,
+            document.body,
+          )
+        : null}
     </>
   );
 }
