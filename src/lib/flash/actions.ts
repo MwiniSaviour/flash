@@ -637,33 +637,47 @@ export async function placeOrder(input: {
     eta_minutes: restaurant.eta_minutes,
     reference,
     placed_at: new Date().toISOString(),
-    order_lines: orderLines,
   });
 
   if (error) return { ok: false, error: "We could not place that order. Try again." };
 
-  const orderIdentity = await currentClerkIdentity();
-  const itemCount = orderLines.reduce((sum, line) => sum + line.quantity, 0);
-  void notifyPurchaseConfirmed({
-    userId,
-    refType: "order",
-    refId: id,
-    reference,
-    total: subtotal - discount + deliveryFee,
-    email: { to: orderIdentity?.email ?? "" },
-  });
-  if (restaurant.owner_user_id) {
-    void notifyVendorNewOrder({
-      ownerUserId: restaurant.owner_user_id,
-      businessId: restaurant.business_id ?? null,
-      orderId: id,
-      restaurant: restaurant.name,
-      itemCount,
-      orderNumber: number,
-    });
+  // PostgREST inserts one resource per request; the lines are their own rows.
+  const { error: linesError } = await client
+    .from("order_lines")
+    .insert(orderLines.map((line) => ({ ...line, order_id: id })));
+
+  if (linesError) {
+    await client.from("orders").delete().eq("id", id);
+    return { ok: false, error: "We could not place that order. Try again." };
   }
 
+  const orderIdentity = await currentClerkIdentity();
+  const itemCount = orderLines.reduce((sum, line) => sum + line.quantity, 0);
   const total = subtotal - discount + deliveryFee;
+
+  const announce = () => {
+    void notifyPurchaseConfirmed({
+      userId,
+      refType: "order",
+      refId: id,
+      reference,
+      total,
+      email: { to: orderIdentity?.email ?? "" },
+    });
+    if (restaurant.owner_user_id) {
+      void notifyVendorNewOrder({
+        ownerUserId: restaurant.owner_user_id,
+        businessId: restaurant.business_id ?? null,
+        orderId: id,
+        restaurant: restaurant.name,
+        itemCount,
+        orderNumber: number,
+      });
+    }
+    revalidatePath("/bookings");
+    revalidatePath("/track");
+    revalidatePath("/orders");
+  };
 
   if (paystackConfigured()) {
     const selfDelivery = fulfilment !== "delivery";
@@ -677,16 +691,28 @@ export async function placeOrder(input: {
         orderId: id,
       });
     } else {
-      const identity = await currentClerkIdentity();
-      const checkout = await startCheckout({
-        kind: "order",
-        userId,
-        email: identity?.email ?? "",
-        itemsCedis: subtotal - discount,
-        deliveryFeeCedis: deliveryFee,
-        selfDelivery,
-        orderId: id,
-      });
+      let checkout: Awaited<ReturnType<typeof startCheckout>>;
+      try {
+        checkout = await startCheckout({
+          kind: "order",
+          userId,
+          email: orderIdentity?.email ?? "",
+          itemsCedis: subtotal - discount,
+          deliveryFeeCedis: deliveryFee,
+          selfDelivery,
+          orderId: id,
+        });
+      } catch {
+        await client
+          .from("payments")
+          .update({ status: "failed" })
+          .eq("order_id", id)
+          .eq("status", "pending");
+        await client.from("orders").delete().eq("id", id);
+        return { ok: false, error: "We could not start the payment. No order was placed." };
+      }
+
+      announce();
       return {
         ok: true,
         data: {
@@ -697,21 +723,19 @@ export async function placeOrder(input: {
           etaMinutes: restaurant.eta_minutes,
           demo: false,
           checkoutUrl: checkout.checkoutUrl,
-        checkout: {
-          reference: checkout.reference,
-          accessCode: checkout.accessCode,
-          amountPesewas: checkout.amountPesewas,
-          email: checkout.email,
-          checkoutUrl: checkout.checkoutUrl,
-        },
+          checkout: {
+            reference: checkout.reference,
+            accessCode: checkout.accessCode,
+            amountPesewas: checkout.amountPesewas,
+            email: checkout.email,
+            checkoutUrl: checkout.checkoutUrl,
+          },
         },
       };
     }
   }
 
-  revalidatePath("/bookings");
-  revalidatePath("/track");
-  revalidatePath("/orders");
+  announce();
 
   return {
     ok: true,
