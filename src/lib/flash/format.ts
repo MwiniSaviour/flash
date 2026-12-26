@@ -64,11 +64,19 @@ export function minutes(minutes: number) {
   return `${minutes} min`;
 }
 
+/** The customer's local calendar day as `yyyy-mm-dd`. */
+export function todayIso(now: Date = new Date()): string {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 /**
- * "Today", "Tomorrow" or "Sat 21 Nov" relative to the demo clock.
- * The demo is anchored so the fixtures never drift between server and client.
+ * "Today", "Tomorrow" or "Sat 21 Nov" relative to the real local day.
+ * Callers with fixture-pinned screens can still pass an explicit day.
  */
-export function relativeDay(iso: string, today = DEMO_TODAY): string {
+export function relativeDay(iso: string, today = todayIso()): string {
   const target = parseDate(iso).getTime();
   const base = parseDate(today).getTime();
   const days = Math.round((target - base) / 86_400_000);
@@ -82,7 +90,7 @@ export function relativeDay(iso: string, today = DEMO_TODAY): string {
   });
 }
 
-/** The demo clock. Fixtures are pinned to it so every render agrees. */
+/** The demo clock for fixture-pinned pricing and admin screens. */
 export const DEMO_TODAY = "2026-11-15";
 
 /** "in 3 days" / "2 hours ago" style stamps for booking timelines. */

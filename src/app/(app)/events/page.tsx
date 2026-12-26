@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 
 import { EventsBrowser } from "@/components/events/EventsBrowser";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { selectEventsForCity } from "@/lib/flash/discovery";
 import { currentCity } from "@/lib/flash/location-server";
-import { filterByCity } from "@/lib/flash/location";
 import { publicReads } from "@/lib/flash/public-reads";
 import { pageSeo } from "@/lib/seo";
 import { breadcrumbNode, collectionNode } from "@/lib/structured-data";
@@ -25,11 +25,12 @@ export const metadata: Metadata = pageSeo({
 
 export default async function EventsPage() {
   const city = await currentCity();
-  const events = filterByCity(
-    await publicReads.upcomingEvents(),
-    city,
-    (event) => event.city || event.neighbourhood,
-  );
+  const [upcoming, past] = await Promise.all([
+    publicReads.upcomingEvents(),
+    publicReads.pastEvents(),
+  ]);
+  const selection = selectEventsForCity(upcoming, past, city);
+  const { events, scope } = selection;
 
   return (
     <>
@@ -54,7 +55,7 @@ export default async function EventsPage() {
           ],
         }}
       />
-      <EventsBrowser events={events} city={city} />
+      <EventsBrowser events={events} city={city} scope={scope} />
     </>
   );
 }

@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 
 import { FoodBrowser } from "@/components/food/FoodBrowser";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { selectRestaurantsForCity } from "@/lib/flash/discovery";
 import { currentCity } from "@/lib/flash/location-server";
-import { filterByCity } from "@/lib/flash/location";
 import { publicReads } from "@/lib/flash/public-reads";
 import { pageSeo } from "@/lib/seo";
 import { breadcrumbNode, collectionNode } from "@/lib/structured-data";
@@ -26,11 +26,8 @@ export const metadata: Metadata = pageSeo({
 
 export default async function FoodPage() {
   const city = await currentCity();
-  const restaurants = filterByCity(
-    await publicReads.restaurants(),
-    city,
-    (restaurant) => restaurant.city || restaurant.neighbourhood,
-  );
+  const selection = selectRestaurantsForCity(await publicReads.restaurants(), city);
+  const { restaurants, scope } = selection;
 
   return (
     <>
@@ -55,7 +52,7 @@ export default async function FoodPage() {
           ],
         }}
       />
-      <FoodBrowser restaurants={restaurants} city={city} />
+      <FoodBrowser restaurants={restaurants} city={city} scope={scope} />
     </>
   );
 }

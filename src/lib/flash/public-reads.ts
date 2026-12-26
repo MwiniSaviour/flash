@@ -6,6 +6,7 @@ import {
   getActiveOrder,
   getCurrentUser,
   getEventBySlug,
+  getPastEvents,
   getSavedPlaces,
   getRestaurantBySlug,
   getRideQuote,
@@ -16,6 +17,7 @@ import {
   listEvents,
   listPastDeliveries,
   listRestaurants,
+  listTickets,
 } from "@/lib/flash/repository";
 import { rideQuote as demoRideQuote } from "@/lib/flash/data/rides";
 
@@ -34,10 +36,12 @@ async function safe<T>(read: () => Promise<T>, fallback: T): Promise<T> {
 
 const readEvents = cache(() => safe(() => listEvents(), []));
 const readUpcoming = cache(() => safe(() => getUpcomingEvents(), []));
+const readPast = cache(() => safe(() => getPastEvents(), []));
 const readTrendingEvents = cache(() => safe(() => getTrendingEvents(100), []));
 const readRestaurants = cache(() => safe(() => listRestaurants(), []));
 const readPromoBanners = cache(() => safe(() => listActivePromoBanners(), []));
 const readQuote = cache(() => safe(() => getRideQuote(), demoRideQuote));
+const readTickets = cache(() => safe(() => listTickets(), []));
 const readUser = cache(() => safe(() => getCurrentUser(), null));
 const readSavedPlaces = cache(() => safe(() => getSavedPlaces(), []));
 const readDeliveries = cache(() => safe(() => listDeliveries(), []));
@@ -56,6 +60,7 @@ const readRestaurant = cache((slug: string) =>
 export const publicReads = {
   events: readEvents,
   upcomingEvents: readUpcoming,
+  pastEvents: readPast,
   trendingEvents: async (limit: number) => (await readTrendingEvents()).slice(0, limit),
   restaurants: readRestaurants,
   promoBanners: readPromoBanners,
@@ -66,6 +71,7 @@ export const publicReads = {
       .slice(0, limit);
   },
   rideQuote: readQuote,
+  tickets: readTickets,
   currentUser: readUser,
   savedPlaces: readSavedPlaces,
   deliveries: readDeliveries,

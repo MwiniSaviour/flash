@@ -7,11 +7,21 @@ import { Icon } from "@/components/flash/Icon";
 import { RestaurantCard, RestaurantListCard } from "@/components/food/RestaurantCards";
 import { EmptyState, ScreenHeader, SectionHeading } from "@/components/flash/ui";
 import { useCart } from "@/lib/cart";
+import type { SelectionScope } from "@/lib/flash/discovery";
 import type { Restaurant } from "@/lib/flash/types";
 import { cn } from "@/lib/utils";
 
 const CUISINES = ["All", "Ghanaian", "Street Food", "Grill", "Seafood", "Continental", "Pizza", "Burgers", "Breakfast"] as const;
 type CuisineFilter = (typeof CUISINES)[number];
+
+function foodSubtitle(city: string | null | undefined, scope: SelectionScope | undefined): string {
+  if (scope === "empty") return "No kitchens listed yet.";
+  if (scope === "nearest" && city) {
+    return `No kitchens in ${city} yet — showing the nearest kitchens.`;
+  }
+  if (city) return `Kitchens delivering in ${city} tonight.`;
+  return "Kitchens that deliver to your door tonight.";
+}
 
 /**
  * Food: the kitchens that can deliver to you now.
@@ -24,9 +34,11 @@ type CuisineFilter = (typeof CUISINES)[number];
 export function FoodBrowser({
   restaurants,
   city,
+  scope,
 }: {
   restaurants: Restaurant[];
   city?: string | null;
+  scope?: SelectionScope;
 }) {
   const cart = useCart();
   const [active, setActive] = useState<CuisineFilter>("All");
@@ -72,7 +84,7 @@ export function FoodBrowser({
     <div className="pb-5">
       <ScreenHeader
         title="Food"
-        subtitle={city ? `Kitchens delivering in ${city} tonight.` : "Kitchens that deliver to your door tonight."}
+        subtitle={foodSubtitle(city, scope)}
         className="pt-2"
       />
 
@@ -123,7 +135,11 @@ export function FoodBrowser({
         })}
       </div>
 
-      {filtering ? (
+      {restaurants.length === 0 ? (
+        <div className="mt-6 px-5">
+          <EmptyState message="No kitchens listed yet." />
+        </div>
+      ) : filtering ? (
         <section className="mt-6">
           <SectionHeading
             title={visible.length === 1 ? "1 kitchen" : `${visible.length} kitchens`}

@@ -6,11 +6,22 @@ import { EventListCard, EventMiniCard } from "@/components/events/EventCards";
 import { FeaturedEventCard } from "@/components/events/FeaturedEventCard";
 import { Icon } from "@/components/flash/Icon";
 import { EmptyState, SectionHeading, ScreenHeader } from "@/components/flash/ui";
+import type { SelectionScope } from "@/lib/flash/discovery";
 import type { Event } from "@/lib/flash/types";
 import { cn } from "@/lib/utils";
 
 const FILTERS = ["All", "Music", "Comedy", "Food & Drink", "Sports", "Wellness", "Party"] as const;
 type Filter = (typeof FILTERS)[number];
+
+function eventsSubtitle(city: string | null | undefined, scope: SelectionScope | undefined): string {
+  if (scope === "empty") return "No events listed yet.";
+  if (scope === "past") return "No upcoming events right now — showing recent past events.";
+  if (scope === "nearest" && city) {
+    return `No upcoming events in ${city} yet — showing the nearest upcoming events.`;
+  }
+  if (city) return `Events, shows and experiences in ${city}.`;
+  return "Events, shows and experiences near you.";
+}
 
 /**
  * Events: search, category chips, one featured event and the upcoming list.
@@ -19,7 +30,15 @@ type Filter = (typeof FILTERS)[number];
  * event, the venue and the neighbourhood — it behaves like the site's search
  * rather than as a decorative input.
  */
-export function EventsBrowser({ events, city }: { events: Event[]; city?: string | null }) {
+export function EventsBrowser({
+  events,
+  city,
+  scope,
+}: {
+  events: Event[];
+  city?: string | null;
+  scope?: SelectionScope;
+}) {
   const [active, setActive] = useState<Filter>("All");
   const [query, setQuery] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
@@ -50,7 +69,7 @@ export function EventsBrowser({ events, city }: { events: Event[]; city?: string
     <div className="pb-5">
       <ScreenHeader
         title="Events"
-        subtitle={city ? `Events, shows and experiences in ${city}.` : "Events, shows and experiences near you."}
+        subtitle={eventsSubtitle(city, scope)}
         className="pt-2"
       />
 
@@ -132,6 +151,8 @@ export function EventsBrowser({ events, city }: { events: Event[]; city?: string
           <div className="mt-3 px-5">
             {featured ? (
               <FeaturedEventCard event={featured} priority />
+            ) : scope === "empty" || events.length === 0 ? (
+              <EmptyState message="No events listed yet." />
             ) : (
               <EmptyState message="No events match that search yet." href="/events" action="Clear search" />
             )}
@@ -140,7 +161,10 @@ export function EventsBrowser({ events, city }: { events: Event[]; city?: string
       </section>
 
       <section className="mt-6">
-        <SectionHeading title="Upcoming Events" className="px-5" />
+        <SectionHeading
+          title={scope === "past" ? "Recent Events" : scope === "nearest" ? "Upcoming Nearby" : "Upcoming Events"}
+          className="px-5"
+        />
         <ul className="mt-3 space-y-2.5 px-5">
           {nearby.map((event) => (
             <li key={event.id}>

@@ -50,6 +50,7 @@ vi.mock("@/lib/flash/location-server", () => ({
 vi.mock("@/lib/flash/public-reads", () => ({
   publicReads: {
     upcomingEvents: async () => [],
+    pastEvents: async () => [],
     restaurants: async () => [],
     savedPlaces: async () => [],
     currentUser: async () => null,

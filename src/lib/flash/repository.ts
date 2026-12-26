@@ -37,6 +37,7 @@ import {
   rideToDelivery,
   rideToPastDelivery,
 } from "./delivery";
+import { todayIso } from "./format";
 import { ensureProfile } from "./profile";
 import { discountLabel } from "./pricing";
 import { rideClassImage } from "./ride-class-images";
@@ -764,7 +765,7 @@ export async function getUpcomingEvents(): Promise<Event[]> {
     client
       .from("events")
       .select("*, event_tiers(*)")
-      .gte("event_date", new Date().toISOString().slice(0, 10))
+      .gte("event_date", todayIso())
       .order("event_date", { ascending: true }),
     publicBusinesses(client),
   ]);
@@ -776,7 +777,26 @@ export async function getUpcomingEvents(): Promise<Event[]> {
     .map((row) => toEvent({ ...row, tiers: row.event_tiers ?? [] }));
 }
 
-/** Trending events, most-booked first. */
+/** Events whose date has passed, most recent first. */
+export async function getPastEvents(): Promise<Event[]> {
+  const client = requireClient();
+  const [{ data, error }, businesses] = await Promise.all([
+    client
+      .from("events")
+      .select("*, event_tiers(*)")
+      .lt("event_date", todayIso())
+      .order("event_date", { ascending: false }),
+    publicBusinesses(client),
+  ]);
+
+  if (error) throw error;
+
+  return ((data ?? []) as EventWithTiersRow[])
+    .filter((row) => isPublicListing(row, businesses, "events"))
+    .map((row) => toEvent({ ...row, tiers: row.event_tiers ?? [] }));
+}
+
+/** Trending events, most-booked first. Past events are never trending. */
 export async function getTrendingEvents(limit = 4): Promise<Event[]> {
   const client = requireClient();
   const [{ data, error }, businesses] = await Promise.all([
@@ -784,6 +804,7 @@ export async function getTrendingEvents(limit = 4): Promise<Event[]> {
       .from("events")
       .select("*, event_tiers(*)")
       .eq("trending", true)
+      .gte("event_date", todayIso())
       .order("going", { ascending: false }),
     publicBusinesses(client),
   ]);

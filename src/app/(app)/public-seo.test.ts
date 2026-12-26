@@ -12,6 +12,7 @@ vi.mock("@/lib/flash/public-reads", () => ({
   publicReads: {
     events: async () => [],
     upcomingEvents: async () => [],
+    pastEvents: async () => [],
     trendingEvents: async () => [],
     restaurants: async () => [],
     promoBanners: async () => [],

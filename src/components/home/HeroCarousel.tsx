@@ -30,9 +30,11 @@ export interface HeroSlide {
 export function HeroCarousel({
   slides,
   interval = 6500,
+  ariaLabel = "Trending near you",
 }: {
   slides: HeroSlide[];
   interval?: number;
+  ariaLabel?: string;
 }) {
   const [, setIndex] = useState(0);
   const scroller = useRef<HTMLDivElement>(null);
@@ -106,6 +108,8 @@ export function HeroCarousel({
     };
   }, [goTo, interval]);
 
+  if (slides.length === 0) return null;
+
   return (
     <div className="relative isolate mx-5 overflow-hidden rounded-[20px] bg-media shadow-card">
       <div
@@ -113,7 +117,7 @@ export function HeroCarousel({
         className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto"
         role="region"
         aria-roledescription="carousel"
-        aria-label="Trending in Wa"
+        aria-label={ariaLabel}
         tabIndex={-1}
       >
         {slides.map((slide, index) => (

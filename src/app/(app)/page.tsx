@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { BrandHeader } from "@/components/flash/BrandHeader";
 import { FlashLogo } from "@/components/flash/FlashLogo";
-import { SectionHeading } from "@/components/flash/ui";
+import { EmptyState, SectionHeading } from "@/components/flash/ui";
 import { EventMiniCard } from "@/components/events/EventCards";
 import { FeaturedEventCard } from "@/components/events/FeaturedEventCard";
 import { RestaurantRailCard } from "@/components/food/RestaurantCards";
@@ -11,8 +11,8 @@ import { HeroCarousel, type HeroSlide } from "@/components/home/HeroCarousel";
 import { UpNextTile } from "@/components/home/UpNextTile";
 import { RideBriefCard } from "@/components/ride/RideBriefCard";
 import { JsonLd } from "@/components/seo/JsonLd";
-import { clock, relativeDay } from "@/lib/flash/format";
-import { filterByCity } from "@/lib/flash/location";
+import { selectEventsForCity, selectRestaurantsForCity } from "@/lib/flash/discovery";
+import { cedis, clock, relativeDay } from "@/lib/flash/format";
 import { currentCity } from "@/lib/flash/location-server";
 import { rideClassImage } from "@/lib/flash/ride-class-images";
 import type { ImageAsset } from "@/lib/flash/types";
@@ -40,30 +40,42 @@ export const metadata: Metadata = {
  */
 export default async function HomePage() {
   const city = await currentCity();
-  const [user, trendingEvents, restaurants, quote, upcoming, trendingRestaurants] = await Promise.all([
+  const [user, upcoming, past, restaurants, quote, tickets] = await Promise.all([
     publicReads.currentUser(),
-    publicReads.trendingEvents(3),
+    publicReads.upcomingEvents(),
+    publicReads.pastEvents(),
     publicReads.restaurants(),
     publicReads.rideQuote(),
-    publicReads.upcomingEvents(),
-    publicReads.trendingRestaurants(2),
+    publicReads.tickets(),
   ]);
 
-  const inCity = <T,>(items: T[], placeOf: (item: T) => string | null) =>
-    filterByCity(items, city, placeOf);
-  const cityEvents = inCity(upcoming, (event) => event.city || event.neighbourhood);
-  const cityTrendingEvents = inCity(trendingEvents, (event) => event.city || event.neighbourhood);
-  const cityRestaurants = inCity(restaurants, (restaurant) => restaurant.city || restaurant.neighbourhood);
-  const cityTrendingFood = inCity(trendingRestaurants, (restaurant) => restaurant.city || restaurant.neighbourhood);
+  const eventSelection = selectEventsForCity(upcoming, past, city);
+  const heroEventSelection = selectEventsForCity(upcoming, past, city, {
+    limit: 3,
+    preferTrending: true,
+  });
+  const restaurantSelection = selectRestaurantsForCity(restaurants, city);
+
+  const cityEvents = eventSelection.events;
+  const cityTrendingEvents = heroEventSelection.events;
+  const cityRestaurants = restaurantSelection.restaurants;
+  const cityTrendingFood = cityRestaurants.slice(0, 2);
   const featured = cityEvents.find((event) => event.featured) ?? cityEvents[0];
   const moreEvents = cityEvents.filter((event) => event.id !== featured?.id).slice(0, 4);
 
-  // Five slides: three trending shows and two trending kitchens.
+  const eventBadge = (event: (typeof cityTrendingEvents)[number]) => {
+    if (heroEventSelection.scope === "past") return "Past event";
+    if (event.trending) return "Trending event";
+    if (heroEventSelection.scope === "nearest") return "Nearest upcoming";
+    return "Upcoming event";
+  };
+
+  // Five slides: three upcoming/trending shows and two kitchens.
   const slides: HeroSlide[] = [
-    ...cityTrendingEvents.slice(0, 3).map((event) => ({
+    ...cityTrendingEvents.map((event) => ({
       id: event.id,
       kind: "event" as const,
-      badge: "Trending event",
+      badge: eventBadge(event),
       title: event.title,
       meta: `${event.neighbourhood} · ${relativeDay(event.date)}, ${clock(event.startTime)}`,
       price: `from GHC${event.priceFrom}`,
@@ -73,7 +85,7 @@ export default async function HomePage() {
     ...cityTrendingFood.map((restaurant) => ({
       id: restaurant.id,
       kind: "food" as const,
-      badge: "Trending food",
+      badge: restaurantSelection.scope === "nearest" ? "Nearby kitchen" : "Trending food",
       title: restaurant.name,
       meta: `${restaurant.neighbourhood} · ${restaurant.etaMinutes} min delivery`,
       price: `delivery GHC${restaurant.deliveryFee}`,
@@ -82,8 +94,26 @@ export default async function HomePage() {
     })),
   ];
 
+  const heroLabel =
+    eventSelection.scope === "past"
+      ? "Recent events and kitchens"
+      : eventSelection.scope === "nearest" && city
+        ? `Upcoming near ${city} and kitchens`
+        : city
+          ? `Trending in ${city}`
+          : "Trending in Ghana";
+
   const nextShow = cityEvents[0];
   const topKitchen = cityRestaurants[0];
+  const rideClass = quote.classes[0];
+  const upcomingTicketEventIds = new Set(upcoming.map((event) => event.id));
+  const upcomingTickets = tickets.filter(
+    (ticket) => ticket.status !== "used" && upcomingTicketEventIds.has(ticket.eventId),
+  );
+  const nextTicketEvent = upcoming.find((event) =>
+    upcomingTickets.some((ticket) => ticket.eventId === event.id),
+  );
+  const ticketCount = upcomingTickets.reduce((total, ticket) => total + ticket.quantity, 0);
 
   const nextTiles: {
     href?: string;
@@ -105,11 +135,13 @@ export default async function HomePage() {
     },
     {
       href: undefined,
-      artwork: rideClassImage("flash-go"),
-      title: "Taxi to Labadi",
-      meta: "12 min away",
-      sub: "Oxford Street → Labadi",
-      booking: { kind: "ride" as const, dropoff: "Fongo Road, Wa" },
+      artwork: rideClass ? rideClassImage(rideClass.id) : rideClassImage(null),
+      title: rideClass ? `${rideClass.name} to ${quote.dropoff}` : `Ride to ${quote.dropoff}`,
+      meta: rideClass
+        ? `${rideClass.etaMinutes} min away · from ${cedis(rideClass.price)}`
+        : `${quote.durationMinutes} min`,
+      sub: `${quote.pickup} → ${quote.dropoff}`,
+      booking: { kind: "ride" as const, dropoff: quote.dropoff },
     },
     {
       href: topKitchen ? `/food/${topKitchen.slug}` : "/food",
@@ -122,16 +154,32 @@ export default async function HomePage() {
       sub: topKitchen ? `${topKitchen.cuisine} · ${topKitchen.neighbourhood}` : "Find a kitchen",
     },
     {
-      href: "/bookings",
-      artwork: {
+      href: tickets.length > 0 ? "/bookings" : "/events",
+      artwork: nextTicketEvent?.image ?? {
         src: "/assets/images/event-concert-crowd.jpg",
         alt: "A festival crowd with raised arms lit by orange stage lights",
       },
       title: "Your tickets",
-      meta: "4 upcoming",
-      sub: "Next: Sunset Live Sessions",
+      meta:
+        ticketCount > 0
+          ? `${ticketCount} ${ticketCount === 1 ? "ticket" : "tickets"} upcoming`
+          : "No upcoming tickets",
+      sub: nextTicketEvent
+        ? `Next: ${nextTicketEvent.title}`
+        : tickets.length > 0
+          ? "View your tickets"
+          : "Find something on",
     },
   ];
+
+  const eventsHeading =
+    eventSelection.scope === "past"
+      ? "Recent Events"
+      : eventSelection.scope === "nearest"
+        ? "Upcoming Nearby"
+        : "Upcoming Events";
+  const foodHeading =
+    restaurantSelection.scope === "nearest" ? "Nearby Kitchens" : "Trending Now";
 
   return (
     <div className="pb-5">
@@ -179,36 +227,54 @@ export default async function HomePage() {
         </header>
       )}
 
-      <HeroCarousel slides={slides} />
+      {slides.length > 0 ? (
+        <HeroCarousel slides={slides} ariaLabel={heroLabel} />
+      ) : (
+        <div className="px-5">
+          <EmptyState message="Nothing is listed yet. Check back soon." />
+        </div>
+      )}
 
       <section className="mt-5">
         <SectionHeading title="Up Next" action="See all" actionHref="/search" className="px-5" />
         <div className="rail-grid no-scrollbar mt-3 gap-3 px-5">
-          {nextTiles.map((tile) => (
-            <UpNextTile key={tile.title} {...tile} />
+          {nextTiles.map((tile, index) => (
+            <UpNextTile key={`${tile.title}-${index}`} {...tile} />
           ))}
         </div>
       </section>
 
       <section className="mt-6">
-        <SectionHeading title="Upcoming Events" action="See all" actionHref="/events" className="px-5" />
+        <SectionHeading title={eventsHeading} action="See all" actionHref="/events" className="px-5" />
         <div className="mt-3 px-5">
-          {featured ? <FeaturedEventCard event={featured} variant="wide" priority /> : null}
+          {featured ? (
+            <FeaturedEventCard event={featured} variant="wide" priority />
+          ) : (
+            <EmptyState message="No events listed yet." />
+          )}
         </div>
-        <div className="rail-grid no-scrollbar mt-4 gap-3 px-5">
-          {moreEvents.map((event) => (
-            <EventMiniCard key={event.id} event={event} />
-          ))}
-        </div>
+        {moreEvents.length > 0 ? (
+          <div className="rail-grid no-scrollbar mt-4 gap-3 px-5">
+            {moreEvents.map((event) => (
+              <EventMiniCard key={event.id} event={event} />
+            ))}
+          </div>
+        ) : null}
       </section>
 
       <section className="mt-6">
-        <SectionHeading title="Trending Now" action="Order food" actionHref="/food" className="px-5" />
-        <div className="rail-grid no-scrollbar mt-3 gap-3 px-5">
-          {cityRestaurants.slice(0, 4).map((restaurant) => (
-            <RestaurantRailCard key={restaurant.id} restaurant={restaurant} />
-          ))}
-        </div>
+        <SectionHeading title={foodHeading} action="Order food" actionHref="/food" className="px-5" />
+        {cityRestaurants.length > 0 ? (
+          <div className="rail-grid no-scrollbar mt-3 gap-3 px-5">
+            {cityRestaurants.slice(0, 4).map((restaurant) => (
+              <RestaurantRailCard key={restaurant.id} restaurant={restaurant} />
+            ))}
+          </div>
+        ) : (
+          <div className="mt-3 px-5">
+            <EmptyState message="No kitchens listed yet." />
+          </div>
+        )}
       </section>
 
       <section className="mt-6">
