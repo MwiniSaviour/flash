@@ -1,14 +1,17 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { Icon } from "@/components/flash/Icon";
+import { OfflineScreen } from "@/components/offline/OfflineScreen";
 
 /**
  * The failure state.
  *
- * A screen that cannot reach the database says so plainly and offers a way
- * back, instead of showing an empty list that looks like an empty account.
+ * When the browser is offline a route failure shows the branded offline
+ * screen (with saved bookings and automatic reconnect). Otherwise the screen
+ * that cannot reach the database says so plainly and offers a way back,
+ * instead of showing an empty list that looks like an empty account.
  */
 export default function Error({
   error,
@@ -17,9 +20,25 @@ export default function Error({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const [offline, setOffline] = useState(false);
+
   useEffect(() => {
     console.error(error);
   }, [error]);
+
+  useEffect(() => {
+    const markOffline = () => {
+      if (navigator.onLine === false) setOffline(true);
+    };
+    const bootTimer = window.setTimeout(markOffline, 0);
+    window.addEventListener("offline", markOffline);
+    return () => {
+      window.clearTimeout(bootTimer);
+      window.removeEventListener("offline", markOffline);
+    };
+  }, []);
+
+  if (offline) return <OfflineScreen />;
 
   return (
     <div className="px-5 pt-8">

@@ -24,6 +24,11 @@ const config: CapacitorConfig = {
     // `*` keeps every http(s) navigation inside the WebView; non-web schemes
     // (tel:, mailto:) still go to the OS because they have no host to match.
     allowNavigation: ["*"],
+    // Bundled branded page shown when the WebView fails to reach the app
+    // (cold start with no connection, server unreachable). `scripts/build-mobile.mjs`
+    // copies public/offline.html into out/ with the app origin injected so the
+    // page can probe and reconnect to the deployed site.
+    errorPath: "offline.html",
   },
 };
 

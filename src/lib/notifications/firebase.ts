@@ -43,7 +43,10 @@ export async function registerFirebasePush(): Promise<boolean> {
   });
 
   try {
-    const registration = await navigator.serviceWorker.register("/firebase-messaging-sw.js");
+    // One root service worker owns the whole scope: it handles offline caching
+    // and renders both web-push and Firebase-shaped push payloads. Registering
+    // firebase-messaging-sw.js here would replace it for the same scope.
+    const registration = await navigator.serviceWorker.register("/sw.js");
     const token = await getToken(messaging, {
       vapidKey,
       serviceWorkerRegistration: registration,

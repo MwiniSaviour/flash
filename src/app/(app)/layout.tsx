@@ -2,6 +2,8 @@ import { BottomNav } from "@/components/flash/BottomNav";
 import { RightRail } from "@/components/flash/RightRail";
 import { SideRail } from "@/components/flash/SideRail";
 import { TopBar } from "@/components/flash/TopBar";
+import { OfflineBanner } from "@/components/offline/OfflineBanner";
+import { OfflineSnapshotWriter } from "@/components/offline/OfflineSnapshotWriter";
 import { CartProvider } from "@/lib/cart";
 import { BookingProvider } from "@/lib/booking";
 import { LocationProvider } from "@/components/flash/LocationProvider";
@@ -58,12 +60,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         rideSuggestions={rideSuggestions}
         rates={settings}
       >
+        <OfflineSnapshotWriter />
         <div className="min-h-dvh">
           <div className="mx-auto flex w-full max-w-[1440px]">
             <SideRail promos={promos} />
 
             <div className="min-w-0 flex-1">
               <TopBar user={user} />
+              <OfflineBanner />
 
               <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6 lg:px-6">
                 <main

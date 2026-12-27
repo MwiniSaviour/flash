@@ -41,6 +41,7 @@ import {
   QrCode,
   Receipt,
   ReceiptText,
+  RotateCw,
   Route,
   Search,
   Send,
@@ -58,6 +59,7 @@ import {
   User,
   UtensilsCrossed,
   Wallet,
+  WifiOff,
   X,
   Zap,
   type LucideIcon,
@@ -139,7 +141,9 @@ export type IconName =
   | "sparkles"
   | "megaphone"
   | "pencil"
-  | "trash";
+  | "trash"
+  | "offline"
+  | "refresh";
 
 const ICONS: Record<IconName, LucideIcon> = {
   home: House,
@@ -208,6 +212,8 @@ const ICONS: Record<IconName, LucideIcon> = {
   megaphone: Megaphone,
   pencil: Pencil,
   trash: Trash2,
+  offline: WifiOff,
+  refresh: RotateCw,
 };
 
 /** Glyphs that take a solid fill when the design calls for an active state. */

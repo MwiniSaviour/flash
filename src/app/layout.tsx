@@ -5,6 +5,7 @@ import "./globals.css";
 
 import { CapacitorBackButton } from "@/components/CapacitorBackButton";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { OfflineBridge } from "@/components/offline/OfflineBridge";
 import { PushRegistrationBridge } from "@/components/flash/PushRegistrationBridge";
 import { ToastProvider } from "@/components/flash/ToastProvider";
 import { SessionProvider } from "@/lib/auth/session";
@@ -111,6 +112,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-dvh bg-paper text-ink antialiased">
         <SessionProvider>
           <ToastProvider>
+            <OfflineBridge />
             <PushRegistrationBridge />
             {children}
           </ToastProvider>
