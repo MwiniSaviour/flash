@@ -2,8 +2,16 @@ import QRCode from "qrcode";
 
 import { FlashLogo } from "@/components/flash/FlashLogo";
 import { Icon } from "@/components/flash/Icon";
-import { cedis, distance, minutes } from "@/lib/flash/format";
-import { deliveryQuote } from "@/lib/flash/pricing";
+import {
+  KITCHEN_TRUST_LABEL,
+  KITCHEN_TRUST_NOTE,
+  hasKitchenRating,
+  kitchenDeliveryNote,
+  kitchenDeliveryValue,
+  kitchenDistanceAway,
+  kitchenEtaLabel,
+  kitchenNeighbourhood,
+} from "@/lib/flash/kitchen-display";
 import type { Restaurant } from "@/lib/flash/types";
 import { deliverySrcSet, deliveryUrl } from "@/lib/media/url";
 
@@ -27,6 +35,9 @@ export async function StorefrontPoster({
     errorCorrectionLevel: "M",
     color: { dark: "#14120f", light: "#ffffff" },
   });
+  const rated = hasKitchenRating(restaurant);
+  const distanceAway = kitchenDistanceAway(restaurant);
+  const deliveryNote = kitchenDeliveryNote(restaurant);
 
   return (
     <article className="poster mx-auto flex w-full max-w-[440px] flex-col overflow-hidden rounded-[20px] border border-line/90 bg-paper shadow-raised">
@@ -59,7 +70,7 @@ export async function StorefrontPoster({
               Ready in
             </dt>
             <dd className="mt-1 text-[17px] font-bold tracking-[-0.02em] text-ink">
-              {minutes(restaurant.etaMinutes)}
+              {kitchenEtaLabel(restaurant)}
             </dd>
           </div>
           <div>
@@ -68,8 +79,11 @@ export async function StorefrontPoster({
               Delivery
             </dt>
             <dd className="mt-1 text-[17px] font-bold tracking-[-0.02em] text-ink">
-              {cedis(deliveryQuote(restaurant))}
+              {kitchenDeliveryValue(restaurant)}
             </dd>
+            {deliveryNote ? (
+              <dd className="mt-0.5 text-[12px] text-muted">{deliveryNote}</dd>
+            ) : null}
           </div>
           <div>
             <dt className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.07em] text-muted">
@@ -77,23 +91,38 @@ export async function StorefrontPoster({
               Where
             </dt>
             <dd className="mt-1 text-[17px] font-bold tracking-[-0.02em] text-ink">
-              {restaurant.neighbourhood}
+              {kitchenNeighbourhood(restaurant)}
             </dd>
-            <dd className="mt-0.5 text-[12px] text-muted">
-              {distance(restaurant.distanceKm)} away
-            </dd>
+            {distanceAway ? (
+              <dd className="mt-0.5 text-[12px] text-muted">{distanceAway}</dd>
+            ) : null}
           </div>
           <div>
             <dt className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.07em] text-muted">
-              <Icon name="star" size={13} className="text-brand" />
-              Rated
+              <Icon
+                name={rated ? "star" : "shield-check"}
+                size={13}
+                className="text-brand"
+              />
+              {rated ? "Rated" : "Reputation"}
             </dt>
-            <dd className="mt-1 text-[17px] font-bold tracking-[-0.02em] text-ink">
-              {restaurant.rating.toFixed(1)}
-            </dd>
-            <dd className="mt-0.5 text-[12px] text-muted">
-              {restaurant.ratingCount.toLocaleString("en-GB")} ratings
-            </dd>
+            {rated ? (
+              <>
+                <dd className="mt-1 text-[17px] font-bold tracking-[-0.02em] text-ink">
+                  {restaurant.rating.toFixed(1)}
+                </dd>
+                <dd className="mt-0.5 text-[12px] text-muted">
+                  {restaurant.ratingCount.toLocaleString("en-GB")} ratings
+                </dd>
+              </>
+            ) : (
+              <>
+                <dd className="mt-1 text-[17px] font-bold tracking-[-0.02em] text-ink">
+                  {KITCHEN_TRUST_LABEL}
+                </dd>
+                <dd className="mt-0.5 text-[12px] text-muted">{KITCHEN_TRUST_NOTE}</dd>
+              </>
+            )}
           </div>
         </dl>
 

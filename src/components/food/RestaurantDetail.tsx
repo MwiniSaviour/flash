@@ -9,10 +9,15 @@ import { Rating, SectionHeading, Tag } from "@/components/flash/ui";
 import { Fact, KitchenBanner } from "@/components/food/KitchenBanner";
 import { MenuItemCard, MenuQuantityStepper } from "@/components/food/MenuItemCards";
 import { useCart } from "@/lib/cart";
-import { cedis, distance, minutes } from "@/lib/flash/format";
+import { cedis } from "@/lib/flash/format";
+import {
+  kitchenDeliveryDetail,
+  kitchenDistanceLabel,
+  kitchenEtaLabel,
+  kitchenPlace,
+} from "@/lib/flash/kitchen-display";
 import {
   activeDiscountPercent,
-  deliveryQuote,
   discountLabel,
   priceAfterDiscount,
 } from "@/lib/flash/pricing";
@@ -105,6 +110,8 @@ export function RestaurantDetail({ restaurant }: { restaurant: Restaurant }) {
     if (line) cart.setQuantity(line.lineId, line.quantity - 1);
   }
 
+  const distanceLabel = kitchenDistanceLabel(restaurant);
+
   return (
     <div className="pb-28">
       <KitchenBanner
@@ -118,11 +125,12 @@ export function RestaurantDetail({ restaurant }: { restaurant: Restaurant }) {
           <Rating key="rating" value={restaurant.rating} count={restaurant.ratingCount} />,
           <span key="eta" className="flex items-center gap-1.5">
             <Fact icon="timer" />
-            {minutes(restaurant.etaMinutes)}
+            {kitchenEtaLabel(restaurant)}
           </span>,
           <span key="place" className="flex items-center gap-1.5">
             <Fact icon="map-pin" />
-            {[restaurant.neighbourhood, restaurant.city].filter(Boolean).join(", ")} · {distance(restaurant.distanceKm)}
+            {kitchenPlace(restaurant)}
+            {distanceLabel ? ` · ${distanceLabel}` : ""}
           </span>,
         ]}
       />
@@ -131,7 +139,7 @@ export function RestaurantDetail({ restaurant }: { restaurant: Restaurant }) {
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-soft">
           <span className="flex items-center gap-1.5 font-semibold text-ink">
             <Icon name="bag" size={15} className="shrink-0 text-brand" />
-            Delivery {cedis(deliveryQuote(restaurant))}
+            {kitchenDeliveryDetail(restaurant)}
           </span>
           <span className="h-[3px] w-[3px] rounded-full bg-muted-soft" />
           <span className="text-muted">Free when you collect it</span>

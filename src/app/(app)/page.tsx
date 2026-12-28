@@ -13,6 +13,11 @@ import { RideBriefCard } from "@/components/ride/RideBriefCard";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { selectEventsForCity, selectRestaurantsForCity } from "@/lib/flash/discovery";
 import { cedis, clock, relativeDay } from "@/lib/flash/format";
+import {
+  kitchenDeliverySummary,
+  kitchenEtaDeliveryLabel,
+  kitchenNeighbourhood,
+} from "@/lib/flash/kitchen-display";
 import { currentCity } from "@/lib/flash/location-server";
 import { rideClassImage } from "@/lib/flash/ride-class-images";
 import type { ImageAsset } from "@/lib/flash/types";
@@ -87,8 +92,8 @@ export default async function HomePage() {
       kind: "food" as const,
       badge: restaurantSelection.scope === "nearest" ? "Nearby kitchen" : "Trending food",
       title: restaurant.name,
-      meta: `${restaurant.neighbourhood} · ${restaurant.etaMinutes} min delivery`,
-      price: `delivery GHC${restaurant.deliveryFee}`,
+      meta: `${kitchenNeighbourhood(restaurant)} · ${kitchenEtaDeliveryLabel(restaurant)}`,
+      price: kitchenDeliverySummary(restaurant),
       image: restaurant.image,
       href: `/food/${restaurant.slug}`,
     })),
@@ -150,8 +155,8 @@ export default async function HomePage() {
         alt: "Fried rice with chicken, sweetcorn and spring onion on a square plate",
       },
       title: topKitchen?.name ?? "Nothing nearby",
-      meta: topKitchen ? `${topKitchen.etaMinutes} min delivery` : "Browse food",
-      sub: topKitchen ? `${topKitchen.cuisine} · ${topKitchen.neighbourhood}` : "Find a kitchen",
+      meta: topKitchen ? kitchenEtaDeliveryLabel(topKitchen) : "Browse food",
+      sub: topKitchen ? `${topKitchen.cuisine} · ${kitchenNeighbourhood(topKitchen)}` : "Find a kitchen",
     },
     {
       href: tickets.length > 0 ? "/bookings" : "/events",

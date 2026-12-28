@@ -10,7 +10,8 @@ import { StickyAction } from "@/components/flash/StickyAction";
 import { Tag } from "@/components/flash/ui";
 import { Fact, KitchenBanner } from "@/components/food/KitchenBanner";
 import { configuredPrice, useCart } from "@/lib/cart";
-import { cedis, minutes } from "@/lib/flash/format";
+import { cedis } from "@/lib/flash/format";
+import { kitchenEtaLabel } from "@/lib/flash/kitchen-display";
 import { activeDiscountPercent, discountLabel, discountOn } from "@/lib/flash/pricing";
 import type { MenuItem, Restaurant } from "@/lib/flash/types";
 import { cn } from "@/lib/utils";
@@ -81,7 +82,7 @@ export function DishOrder({
           </span>,
           <span key="eta" className="flex items-center gap-1.5">
             <Fact icon="timer" />
-            {minutes(restaurant.etaMinutes)}
+            {kitchenEtaLabel(restaurant)}
           </span>,
         ]}
       />

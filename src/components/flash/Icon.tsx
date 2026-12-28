@@ -38,6 +38,7 @@ import {
   Phone,
   Play,
   Plus,
+  Printer,
   QrCode,
   Receipt,
   ReceiptText,
@@ -46,6 +47,7 @@ import {
   Search,
   Send,
   Share2,
+  ShieldCheck,
   SlidersHorizontal,
   Soup,
   Sparkles,
@@ -94,6 +96,8 @@ export type IconName =
   | "arrow-right"
   | "arrow-up-right"
   | "share"
+  | "print"
+  | "shield-check"
   | "heart"
   | "map-pin"
   | "navigation"
@@ -164,6 +168,8 @@ const ICONS: Record<IconName, LucideIcon> = {
   "arrow-right": ArrowRight,
   "arrow-up-right": ArrowUpRight,
   share: Share2,
+  print: Printer,
+  "shield-check": ShieldCheck,
   heart: Heart,
   "map-pin": MapPin,
   navigation: Navigation,
