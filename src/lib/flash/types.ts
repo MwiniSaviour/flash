@@ -224,6 +224,7 @@ export interface Business {
   settlement: SettlementSummary;
   createdAt: string;
   decidedAt?: string;
+  archivedAt?: string;
 }
 
 export interface Restaurant {

@@ -18,6 +18,17 @@ export async function decideApplication(
 
   const client = createAdminClient();
   if (!client) throw new Error("Database is not configured");
+
+  const { data: business, error: readError } = await client
+    .from("businesses")
+    .select("id, archived_at")
+    .eq("id", businessId)
+    .maybeSingle();
+  if (readError) return { ok: false, error: "The decision could not be saved." };
+  if (!business || business.archived_at) {
+    return { ok: false, error: "That business is no longer active." };
+  }
+
   const decidedAt = new Date().toISOString();
 
   const { error } = await client

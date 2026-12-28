@@ -38,6 +38,13 @@ const businesses = [
   { id: "biz-restaurant", user_id: "owner-1", kind: "restaurant", status: "approved" },
   { id: "biz-pending", user_id: "owner-2", kind: "events", status: "pending" },
   { id: "biz-declined", user_id: "owner-3", kind: "restaurant", status: "declined" },
+  {
+    id: "biz-archived",
+    user_id: "owner-4",
+    kind: "events",
+    status: "approved",
+    archived_at: "2026-12-28T10:00:00.000Z",
+  },
 ];
 
 function eventRow(id: string, overrides: Record<string, unknown> = {}) {
@@ -247,6 +254,22 @@ describe("repository catalogue visibility", () => {
     expect(passEvent?.closedAt).toBe("2026-12-20T10:00:00.000Z");
   });
 
+  it("hides archived businesses from discovery but keeps their events resolvable for passes", async () => {
+    state.client = fakeCatalogClient({
+      events: [
+        eventRow("active", { business_id: "biz-events" }),
+        eventRow("archived", { business_id: "biz-archived" }),
+      ],
+    });
+
+    const events = await repository.listEvents();
+    expect(events.map((event) => event.id)).toEqual(["active"]);
+    expect(await repository.getEventBySlug("archived")).toBeUndefined();
+
+    const passEvent = await repository.getEventById("archived");
+    expect(passEvent?.id).toBe("archived");
+  });
+
   it("keeps closed events in the customer's ticket history", async () => {
     const rows = [
       eventRow("closed", {
@@ -289,6 +312,70 @@ describe("repository catalogue visibility", () => {
     expect(ticketQuery).toHaveBeenCalledWith("user_id", "user-1");
     expect(events.map((event) => event.id)).toEqual(["closed", "open"]);
     expect(events[0].closedAt).toBe("2026-12-20T10:00:00.000Z");
+  });
+
+  it("hides archived businesses from the owner's active lists and ownership gates", async () => {
+    auth.userId = "owner-1";
+    state.client = {
+      from: (table: string) => {
+        if (table !== "businesses") throw new Error(`Unexpected table ${table}`);
+        return {
+          select: () => ({
+            eq: () => ({
+              order: async () => ({
+                data: [
+                  {
+                    id: "biz-active",
+                    user_id: "owner-1",
+                    kind: "restaurant",
+                    name: "Active",
+                    email: "",
+                    phone: "",
+                    neighbourhood: "Osu",
+                    city: "Accra",
+                    about: "",
+                    status: "approved",
+                    settlement_bank: null,
+                    settlement_account: null,
+                    settlement_type: null,
+                    transfer_recipient_code: null,
+                    settlement_verified: null,
+                    created_at: "2026-12-01T00:00:00.000Z",
+                    decided_at: null,
+                    archived_at: null,
+                  },
+                  {
+                    id: "biz-retired",
+                    user_id: "owner-1",
+                    kind: "restaurant",
+                    name: "Retired",
+                    email: "",
+                    phone: "",
+                    neighbourhood: "Osu",
+                    city: "Accra",
+                    about: "",
+                    status: "approved",
+                    settlement_bank: null,
+                    settlement_account: null,
+                    settlement_type: null,
+                    transfer_recipient_code: null,
+                    settlement_verified: null,
+                    created_at: "2026-12-01T00:00:00.000Z",
+                    decided_at: null,
+                    archived_at: "2026-12-28T10:00:00.000Z",
+                  },
+                ],
+                error: null,
+              }),
+            }),
+          }),
+        };
+      },
+    };
+
+    const businesses = await repository.listBusinesses();
+    expect(businesses.map((business) => business.id)).toEqual(["biz-active"]);
+    expect(await repository.getOwnedBusiness("biz-retired", "restaurant")).toBeUndefined();
   });
 
   it("returns every publicly eligible kitchen regardless of city and hides unapproved ones", async () => {

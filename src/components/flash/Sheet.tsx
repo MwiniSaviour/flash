@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
 import { Icon } from "@/components/flash/Icon";
@@ -20,20 +20,27 @@ export function Sheet({
   onClose,
   children,
   footer,
+  initialFocusRef,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  initialFocusRef?: RefObject<HTMLElement | null>;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const restoreRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     restoreRef.current = document.activeElement as HTMLElement | null;
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") onCloseRef.current();
     };
 
     document.addEventListener("keydown", onKeyDown);
@@ -41,14 +48,14 @@ export function Sheet({
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
-    panelRef.current?.focus();
+    (initialFocusRef?.current ?? panelRef.current)?.focus();
 
     return () => {
       document.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = previousOverflow;
       restoreRef.current?.focus?.();
     };
-  }, [onClose]);
+  }, [initialFocusRef]);
 
   if (typeof document === "undefined") return null;
 

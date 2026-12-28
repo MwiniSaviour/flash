@@ -29,18 +29,24 @@ import { updateCover } from "./actions";
 const OWNED = "https://res.cloudinary.com/flash-test/image/upload/flash/user-1/cover/kitchen.webp";
 const FOREIGN = "https://res.cloudinary.com/flash-test/image/upload/flash/user-2/cover/kitchen.webp";
 
-function kitchenClient(imageSrc: string) {
+function kitchenClient(imageSrc: string, archivedBusiness = false) {
   return {
-    from: () => ({
+    from: (table: string) => ({
       select: () => ({
         eq: () => ({
           maybeSingle: async () => ({
-            data: {
-              id: "rst-1",
-              seller_user_id: "user-1",
-              owner_user_id: "user-1",
-              image_src: imageSrc,
-            },
+            data:
+              table === "businesses"
+                ? {
+                    archived_at: archivedBusiness ? "2026-12-28T10:00:00.000Z" : null,
+                  }
+                : {
+                    id: "rst-1",
+                    seller_user_id: "user-1",
+                    owner_user_id: "user-1",
+                    image_src: imageSrc,
+                    business_id: "biz-1",
+                  },
             error: null,
           }),
         }),
@@ -83,5 +89,14 @@ describe("updateCover seller image policy", () => {
 
     expect(result).toEqual({ ok: true, data: { imageSrc: OWNED } });
     expect(state.updates).toEqual([{ image_src: OWNED, image_alt: "Kitchen photo" }]);
+  });
+
+  it("refuses to change the cover of an archived business", async () => {
+    state.client = kitchenClient("/assets/images/cover-jollof.jpg", true);
+
+    const result = await updateCover({ restaurantId: "rst-1", imageSrc: OWNED });
+
+    expect(result).toEqual({ ok: false, error: "That kitchen is no longer available." });
+    expect(state.updates).toEqual([]);
   });
 });

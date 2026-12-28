@@ -13,6 +13,9 @@ const state = vi.hoisted(() => ({
   recipientResult: null as { ok: true; recipientCode: string } | { ok: false; message?: string } | null,
   updateWrites: [] as { table: string; payload: Record<string, unknown> }[],
   updateError: null as Error | null,
+  rpcCalls: [] as { name: string; args: Record<string, unknown> }[],
+  rpcResult: null as unknown,
+  rpcError: null as { message: string } | null,
 }));
 
 vi.mock("server-only", () => ({}));
@@ -199,11 +202,20 @@ const writes: [string, () => Promise<unknown>][] = [
     () => actions.decideTicketRequest({ requestId: "req-1", status: "fulfilled" }),
   ],
   ["payCommission", () => actions.payCommission({ paymentId: "pay-1", businessId: "biz-1" })],
+  [
+    "archiveBusinesses",
+    () =>
+      actions.archiveBusinesses({
+        businessIds: ["biz-1"],
+        confirm: true,
+      }),
+  ],
 ];
 
 type QueryChain = {
   eq: () => QueryChain;
   in: () => QueryChain;
+  is: () => QueryChain;
   maybeSingle: () => Promise<{ data: null; error: null }>;
 };
 
@@ -215,6 +227,7 @@ function fakeApplyClient(restaurantError: Error | null = null) {
         const chain: QueryChain = {
           eq: () => chain,
           in: () => chain,
+          is: () => chain,
           maybeSingle: async () => ({ data: null, error: null }),
         };
         return chain;
@@ -347,6 +360,75 @@ describe("applyForBusiness", () => {
       error: "We could not send your application. Try again.",
     });
     expect(inserted).toEqual([]);
+  });
+});
+
+describe("archiveBusinesses", () => {
+  beforeEach(() => {
+    state.client = null;
+    state.rpcCalls = [];
+    state.rpcResult = null;
+    state.rpcError = null;
+  });
+
+  function rpcClient() {
+    return {
+      rpc: async (name: string, args: Record<string, unknown>) => {
+        state.rpcCalls.push({ name, args });
+        return { data: state.rpcResult, error: state.rpcError };
+      },
+    };
+  }
+
+  it("requires explicit confirmation before touching the database", async () => {
+    state.client = rpcClient();
+
+    const result = await actions.archiveBusinesses({
+      businessIds: ["biz-1"],
+      confirm: false,
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Confirm that you want to delete this business.",
+    });
+    expect(state.rpcCalls).toEqual([]);
+  });
+
+  it("archives deduplicated owned businesses through one atomic RPC", async () => {
+    state.client = rpcClient();
+    state.rpcResult = { archivedIds: ["biz-1", "biz-2"], remaining: 0 };
+
+    const result = await actions.archiveBusinesses({
+      businessIds: ["biz-1", "biz-2", "biz-1", " "],
+      confirm: true,
+    });
+
+    expect(result).toEqual({
+      ok: true,
+      data: { archivedIds: ["biz-1", "biz-2"], remaining: 0 },
+    });
+    expect(state.rpcCalls).toEqual([
+      {
+        name: "archive_businesses",
+        args: { p_business_ids: ["biz-1", "biz-2"], p_owner_user_id: "user-1" },
+      },
+    ]);
+  });
+
+  it("surfaces an ownership failure without claiming success", async () => {
+    state.client = rpcClient();
+    state.rpcError = { message: "That business is not yours to manage." };
+
+    const result = await actions.archiveBusinesses({
+      businessIds: ["biz-other"],
+      confirm: true,
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "That business is not yours to manage.",
+    });
   });
 });
 

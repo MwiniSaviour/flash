@@ -70,7 +70,7 @@ export async function saveProduct(
   if (id) {
     const { data: existing, error: readError } = await client
       .from(table)
-      .select("owner_user_id, image_src, image_alt")
+      .select("owner_user_id, image_src, image_alt, business_id")
       .eq("id", id)
       .maybeSingle();
     if (readError) return { ok: false, error: "That product could not be loaded." };
@@ -78,6 +78,18 @@ export async function saveProduct(
 
     if (role !== "admin" && existing.owner_user_id !== userId) {
       return { ok: false, error: "Not your product." };
+    }
+
+    if (existing.business_id) {
+      const { data: business, error: businessError } = await client
+        .from("businesses")
+        .select("archived_at")
+        .eq("id", existing.business_id)
+        .maybeSingle();
+      if (businessError) return { ok: false, error: "That product could not be loaded." };
+      if (business?.archived_at) {
+        return { ok: false, error: "That business has been deleted." };
+      }
     }
 
     if (chosen) {

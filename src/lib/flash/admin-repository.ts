@@ -85,7 +85,10 @@ export async function getAdminOverview(days: number): Promise<AdminOverview> {
 
   const [profiles, businessRows, orderRows, ticketRows, paymentRows] = await Promise.all([
     client.from("profiles").select("id, created_at, role"),
-    client.from("businesses").select("id, name, kind, status, created_at, decided_at"),
+    client
+      .from("businesses")
+      .select("id, name, kind, status, created_at, decided_at")
+      .is("archived_at", null),
     client.from("orders").select("id, number, status, subtotal, discount, delivery_fee, placed_at"),
     client.from("tickets").select("id, reference, tier_name, quantity, status, purchased_at"),
     client.from("payments").select("amount_pesewas, commission_pesewas, status"),
@@ -150,6 +153,7 @@ export async function listApplications(): Promise<AdminApplication[]> {
   const { data, error } = await client
     .from("businesses")
     .select("id, name, kind, status, neighbourhood, created_at, decided_at")
+    .is("archived_at", null)
     .order("created_at", { ascending: false });
 
   if (error) throw error;

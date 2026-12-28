@@ -72,6 +72,11 @@ vi.mock("@/components/dashboard/SellerProducts", () => ({
 vi.mock("@/components/dashboard/NotificationInbox", () => ({
   NotificationInbox: () => <div data-testid="inbox" />,
 }));
+vi.mock("@/components/dashboard/BusinessDeleteManager", () => ({
+  BusinessDeleteManager: ({ businesses }: { businesses: Business[] }) => (
+    <div data-testid="delete-manager" data-count={businesses.length} />
+  ),
+}));
 vi.mock("@/lib/notifications/inbox", () => ({
   getBusinessNotifications: async () => [],
 }));
@@ -92,6 +97,7 @@ vi.mock("@/lib/flash/repository", () => ({
 }));
 
 import DashboardPage from "./page";
+import BusinessesPage from "./businesses/page";
 import ProductsPage from "./products/page";
 import BusinessNotificationsPage from "./notifications/page";
 import RestaurantConsoleIndex from "./restaurant/page";
@@ -186,6 +192,15 @@ describe("console route guards", () => {
     const productsLink = screen.getByRole("link", { name: "My products" });
     expect(productsLink.getAttribute("href")).toBe("/dashboard/products");
     expect(screen.getByRole("link", { name: "Run another kind of business" })).toBeTruthy();
+  });
+
+  it("renders the businesses manager for a driver-only account without redirecting", async () => {
+    state.businesses = [driver];
+    render(await BusinessesPage());
+
+    expect(screen.getByTestId("topbar").getAttribute("data-businesses")).toBe("1");
+    expect(screen.getByTestId("delete-manager").getAttribute("data-count")).toBe("1");
+    expect(redirect).not.toHaveBeenCalled();
   });
 
   it("keeps the products gate and redirects zero or one consoles before rendering", async () => {

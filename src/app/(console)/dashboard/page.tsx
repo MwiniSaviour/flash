@@ -7,6 +7,7 @@ import { ConsoleTopbar } from "@/components/dashboard/ConsoleTopbar";
 import { Icon } from "@/components/flash/Icon";
 import { EmptyState } from "@/components/flash/ui";
 import {
+  CONSOLE_BUSINESSES_HREF,
   CONSOLE_HUB_HREF,
   CONSOLE_PRODUCTS_HREF,
   consoleEntryHref,
@@ -62,13 +63,23 @@ export default async function DashboardPage() {
               {businesses.length ? "What you run" : "Run something on ScalDive"}
             </h1>
           </div>
-          <Link
-            href={CONSOLE_PRODUCTS_HREF}
-            className="mt-0.5 inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-[12.5px] font-bold text-ink transition hover:border-line-strong"
-          >
-            <Icon name="store" size={15} className="text-icon-idle" />
-            My products
-          </Link>
+          <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
+            <Link
+              href={CONSOLE_PRODUCTS_HREF}
+              className="mt-0.5 inline-flex h-10 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-[12.5px] font-bold text-ink transition hover:border-line-strong"
+            >
+              <Icon name="store" size={15} className="text-icon-idle" />
+              My products
+            </Link>
+            <Link
+              href={CONSOLE_BUSINESSES_HREF}
+              aria-label="Manage businesses"
+              className="mt-0.5 inline-flex h-10 items-center gap-1.5 rounded-full border border-line bg-surface px-3.5 text-[12.5px] font-bold text-ink transition hover:border-line-strong"
+            >
+              <Icon name="settings" size={15} className="text-icon-idle" />
+              Manage
+            </Link>
+          </div>
         </header>
 
         {pending.length ? (

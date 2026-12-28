@@ -183,7 +183,7 @@ describe("BusinessSwitcher", () => {
 });
 
 describe("ConsoleTopbar", () => {
-  it("places the compact switcher before the notification bell and profile", async () => {
+  it("places the compact switcher before manage, notifications and profile", async () => {
     navigation.pathname = "/dashboard/restaurant/kitchen-1";
     const { container } = render(
       await ConsoleTopbar({
@@ -196,15 +196,17 @@ describe("ConsoleTopbar", () => {
     );
 
     const switcher = screen.getByRole("navigation", { name: "Switch business" });
+    const manage = screen.getByRole("link", { name: "Manage businesses" });
     const bell = screen.getByRole("link", { name: "Notifications" });
     const profile = screen.getByTestId("profile");
     const ordered = Array.from(
       container.querySelectorAll(
-        "nav[aria-label='Switch business'], a[aria-label^='Notifications'], [data-testid='profile']",
+        "nav[aria-label='Switch business'], a[aria-label='Manage businesses'], a[aria-label^='Notifications'], [data-testid='profile']",
       ),
     );
     const actions = container.querySelector("[data-console-actions]");
-    expect(ordered).toEqual([switcher, bell, profile]);
+    expect(ordered).toEqual([switcher, manage, bell, profile]);
+    expect(manage.getAttribute("href")).toBe("/dashboard/businesses");
     expect(actions).not.toBeNull();
     expect(actions?.className).toContain("contents");
     expect(actions?.className).toContain("lg:flex");

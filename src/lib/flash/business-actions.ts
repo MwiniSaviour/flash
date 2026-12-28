@@ -111,6 +111,7 @@ export async function applyForBusiness(
     .eq("user_id", userId)
     .eq("kind", input.kind)
     .in("status", ["pending", "approved"])
+    .is("archived_at", null)
     .maybeSingle();
 
   if (existingError) throw existingError;
@@ -1678,6 +1679,74 @@ export async function payCommission(input: {
   if (!result.ok) return { ok: false, error: result.error ?? "Payment could not start." };
 
   return { ok: true, data: { checkoutUrl: result.checkoutUrl } };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Archiving                                                                   */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Archive owned businesses without deleting their history.
+ *
+ * Orders, tickets, products and settlement rows stay attached to the business;
+ * public discovery and the owner's consoles simply stop listing it. The
+ * database function checks ownership and closes any linked events atomically.
+ */
+export async function archiveBusinesses(input: {
+  businessIds: string[];
+  confirm: boolean;
+}): Promise<BusinessResult<{ archivedIds: string[]; remaining: number }>> {
+  if (input.confirm !== true) {
+    return { ok: false, error: "Confirm that you want to delete this business." };
+  }
+
+  const businessIds = [
+    ...new Set(input.businessIds.map((id) => id.trim()).filter(Boolean)),
+  ];
+  if (businessIds.length === 0) {
+    return { ok: false, error: "Choose a business to delete." };
+  }
+
+  const userId = await currentUserId();
+  if (!userId) return { ok: false, error: "Sign in to manage your business." };
+
+  const client = createAdminClient();
+  if (!client) throw new Error("Database is not configured");
+
+  const { data, error } = await client.rpc("archive_businesses", {
+    p_business_ids: businessIds,
+    p_owner_user_id: userId,
+  });
+
+  if (error) {
+    return {
+      ok: false,
+      error: error.message || "We could not delete that business. Try again.",
+    };
+  }
+
+  const result = (data ?? {}) as { archivedIds?: unknown; remaining?: unknown };
+  const archivedIds = Array.isArray(result.archivedIds)
+    ? result.archivedIds.filter((id): id is string => typeof id === "string")
+    : [];
+  const remaining =
+    typeof result.remaining === "number" && Number.isFinite(result.remaining)
+      ? result.remaining
+      : 0;
+
+  revalidatePath("/dashboard");
+  revalidatePath("/dashboard/businesses");
+  revalidatePath("/dashboard/notifications");
+  revalidatePath("/dashboard/restaurant");
+  revalidatePath("/dashboard/events");
+  revalidatePath("/business/apply");
+  revalidatePath("/");
+  revalidatePath("/food");
+  revalidatePath("/events");
+  revalidatePath("/search");
+  revalidatePath("/sitemap.xml");
+
+  return { ok: true, data: { archivedIds, remaining } };
 }
 
 /* -------------------------------------------------------------------------- */

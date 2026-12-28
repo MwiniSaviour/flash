@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   paystackConfigured: vi.fn(() => true),
   startCheckout: vi.fn(),
   revalidatePath: vi.fn(),
+  archivedBusiness: false,
   client: null as unknown,
 }));
 
@@ -64,7 +65,7 @@ const RESTAURANT = {
   eta_minutes: 28,
   discount_percent: 0,
   owner_user_id: "owner-1",
-  business_id: null,
+  business_id: "biz-1",
 };
 
 const MENU_ITEMS = [
@@ -95,7 +96,13 @@ function createClient() {
                       ? { id: "user-1", name: "Ama", email: "customer@example.test" }
                       : table === "restaurants"
                         ? RESTAURANT
-                        : null,
+                        : table === "businesses"
+                          ? {
+                              archived_at: mocks.archivedBusiness
+                                ? "2026-12-28T10:00:00.000Z"
+                                : null,
+                            }
+                          : null,
                   error: null,
                 }),
               };
@@ -155,6 +162,7 @@ beforeEach(() => {
   mocks.linesError = null;
   mocks.paystackConfigured.mockReturnValue(true);
   mocks.revalidatePath.mockReset();
+  mocks.archivedBusiness = false;
   mocks.startCheckout.mockReset();
   mocks.startCheckout.mockResolvedValue({
     reference: "SD-PAY-1",
@@ -197,6 +205,18 @@ describe("placeOrder PostgREST writes", () => {
       expect.objectContaining({ kind: "order", orderId: result.data.id }),
     );
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/bookings");
+  });
+
+  it("rejects an archived kitchen before writing the order", async () => {
+    mocks.archivedBusiness = true;
+    mocks.client = createClient();
+
+    await expect(placeOrder(INPUT)).resolves.toEqual({
+      ok: false,
+      error: "That kitchen is no longer available.",
+    });
+    expect(mocks.writes).toEqual([]);
+    expect(mocks.startCheckout).not.toHaveBeenCalled();
   });
 
   it("removes the order when the lines cannot be saved", async () => {

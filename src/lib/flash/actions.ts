@@ -60,6 +60,20 @@ export type ActionResult<T> =
   | { ok: true; data: T; demo?: boolean }
   | { ok: false; error: string };
 
+async function isArchivedBusiness(
+  client: AdminClient,
+  businessId?: string | null,
+): Promise<boolean> {
+  if (!businessId) return false;
+  const { data, error } = await client
+    .from("businesses")
+    .select("archived_at")
+    .eq("id", businessId)
+    .maybeSingle();
+  if (error) throw error;
+  return Boolean((data as { archived_at?: string | null } | null)?.archived_at);
+}
+
 export type CheckoutIntent = {
   reference: string;
   accessCode: string | null;
@@ -308,6 +322,9 @@ export async function bookTicket(input: {
   if (tierEventRow?.closed_at) {
     return { ok: false, error: "That event has closed." };
   }
+  if (await isArchivedBusiness(client, tierEventRow?.business_id)) {
+    return { ok: false, error: "That event is no longer available." };
+  }
   if (tier.sales_closed || (!tier.unlimited && tier.available < quantity)) {
     return { ok: false, error: "Ticket sales for this tier are closed." };
   }
@@ -465,12 +482,15 @@ export async function requestTickets(input: {
 
   const { data: event, error: eventError } = await client
     .from("events")
-    .select("closed_at")
+    .select("closed_at, business_id")
     .eq("id", input.eventId)
     .maybeSingle();
   if (eventError) throw eventError;
   if (!event || event.closed_at) {
     return { ok: false, error: "That event has closed." };
+  }
+  if (await isArchivedBusiness(client, event.business_id)) {
+    return { ok: false, error: "That event is no longer available." };
   }
 
   const { data: existing } = userId
@@ -566,6 +586,9 @@ export async function placeOrder(input: {
 
   if (restaurantError) throw restaurantError;
   if (!restaurant) return { ok: false, error: "That kitchen is no longer available." };
+  if (await isArchivedBusiness(client, restaurant.business_id)) {
+    return { ok: false, error: "That kitchen is no longer available." };
+  }
 
   const ids = lines.map((line) => line.menuItemId);
   const { data: items, error: itemsError } = await client
@@ -960,7 +983,7 @@ export async function updateCover(input: {
 
   const { data: kitchen, error: kitchenError } = await client
     .from("restaurants")
-    .select("id, seller_user_id, owner_user_id, image_src")
+    .select("id, seller_user_id, owner_user_id, image_src, business_id")
     .eq("id", input.restaurantId)
     .maybeSingle();
 
@@ -970,6 +993,9 @@ export async function updateCover(input: {
     assertSellerOwns((kitchen as { seller_user_id?: string | null }).seller_user_id ?? kitchen.owner_user_id, userId, "business_owner");
   } catch {
     return { ok: false, error: "That kitchen is not yours to change." };
+  }
+  if (await isArchivedBusiness(client, kitchen.business_id)) {
+    return { ok: false, error: "That kitchen is no longer available." };
   }
 
   try {
@@ -1275,10 +1301,17 @@ export async function bookTicketBatch(input: {
       .eq("id", line.tierId)
       .maybeSingle();
 
-    const lineEvent = tier?.events as unknown as { closed_at?: string | null } | null;
+    const lineEvent = tier?.events as unknown as {
+      closed_at?: string | null;
+      business_id?: string | null;
+    } | null;
     if (tier && lineEvent?.closed_at) {
       for (const ticketId of made) await client.rpc("release_ticket", { p_ticket_id: ticketId });
       return { ok: false, error: "That event has closed." };
+    }
+    if (await isArchivedBusiness(client, lineEvent?.business_id)) {
+      for (const ticketId of made) await client.rpc("release_ticket", { p_ticket_id: ticketId });
+      return { ok: false, error: "That event is no longer available." };
     }
     if (
       !tier ||

@@ -333,6 +333,7 @@ export type VisibilityBusiness = {
   user_id: string;
   kind: string;
   status: string;
+  archived_at?: string | null;
 };
 
 export type VisibilityListing = {
@@ -394,13 +395,34 @@ export function isPublicListing(
   );
 }
 
-async function publicBusinesses(client: AdminClient): Promise<VisibilityBusiness[]> {
+async function publicBusinesses(
+  client: AdminClient,
+  options: { includeArchived?: boolean } = {},
+): Promise<VisibilityBusiness[]> {
   const { data, error } = await client
     .from("businesses")
-    .select("id, user_id, kind, status");
+    .select("id, user_id, kind, status, archived_at");
 
   if (error) throw error;
-  return (data ?? []) as VisibilityBusiness[];
+  const rows = (data ?? []) as VisibilityBusiness[];
+  return options.includeArchived ? rows : rows.filter((business) => !business.archived_at);
+}
+
+async function archivedBusinessIdsForOwner(
+  client: AdminClient,
+  userId: string,
+): Promise<Set<string>> {
+  const { data, error } = await client
+    .from("businesses")
+    .select("id, archived_at")
+    .eq("user_id", userId);
+
+  if (error) throw error;
+  return new Set(
+    ((data ?? []) as { id: string; archived_at?: string | null }[])
+      .filter((row) => row.archived_at)
+      .map((row) => row.id),
+  );
 }
 
 async function liveEvents(client: AdminClient): Promise<Event[]> {
@@ -747,14 +769,15 @@ export async function getEventById(id: string): Promise<Event | undefined> {
       .select("*, event_tiers(*)")
       .eq("id", id)
       .maybeSingle(),
-    publicBusinesses(client),
+    publicBusinesses(client, { includeArchived: true }),
   ]);
 
   if (error) throw error;
   if (!data) return undefined;
 
   const row = data as EventWithTiersRow;
-  // Ticket passes resolve by id after an event is closed; discovery uses slug.
+  // Ticket passes resolve by id after an event is closed or its business is
+  // archived; discovery uses slug and the active-business list.
   if (!isPublicListing(row, businesses, "events")) return undefined;
   return toEvent({ ...row, tiers: row.event_tiers ?? [] });
 }
@@ -1104,17 +1127,20 @@ export async function listMyKitchens(): Promise<Restaurant[]> {
   const userId = await currentUserId();
   if (!userId) return [];
 
-  const { data, error } = await client
-    .from("restaurants")
-    .select("*, menu_items(*, menu_item_sizes(*), menu_item_toppings(*))")
-    .eq("owner_user_id", userId)
-    .order("name", { ascending: true });
+  const [{ data, error }, archivedIds] = await Promise.all([
+    client
+      .from("restaurants")
+      .select("*, menu_items(*, menu_item_sizes(*), menu_item_toppings(*))")
+      .eq("owner_user_id", userId)
+      .order("name", { ascending: true }),
+    archivedBusinessIdsForOwner(client, userId),
+  ]);
 
   if (error) throw error;
 
-  return ((data ?? []) as RestaurantWithMenuRow[]).map((row) =>
-    toRestaurant(toRestaurantRecord(row)),
-  );
+  return ((data ?? []) as RestaurantWithMenuRow[])
+    .filter((row) => !row.business_id || !archivedIds.has(row.business_id))
+    .map((row) => toRestaurant(toRestaurantRecord(row)));
 }
 
 /**
@@ -1127,6 +1153,7 @@ export async function listKitchen(businessId: string): Promise<Restaurant | unde
   const client = requireClient();
   const userId = await currentUserId();
   if (!userId) return undefined;
+  if (!(await getOwnedBusiness(businessId, "restaurant"))) return undefined;
 
   const { data, error } = await client
     .from("restaurants")
@@ -1158,10 +1185,11 @@ function toBusiness(row: BusinessRow): Business {
     settlement: settlementSummaryFromRow(row),
     createdAt: row.created_at,
     decidedAt: row.decided_at ?? undefined,
+    archivedAt: row.archived_at ?? undefined,
   };
 }
 
-/** Every business the signed-in account has applied for or runs. */
+/** Every active business the signed-in account has applied for or runs. */
 export async function listBusinesses(): Promise<Business[]> {
   const client = requireClient();
   const userId = await currentUserId();
@@ -1174,7 +1202,9 @@ export async function listBusinesses(): Promise<Business[]> {
     .order("created_at", { ascending: false });
 
   if (error) throw error;
-  return ((data ?? []) as BusinessRow[]).map(toBusiness);
+  return ((data ?? []) as BusinessRow[])
+    .filter((row) => !row.archived_at)
+    .map(toBusiness);
 }
 
 /**
@@ -1217,17 +1247,20 @@ export async function listMyEvents(): Promise<Event[]> {
   const userId = await currentUserId();
   if (!userId) return [];
 
-  const { data, error } = await client
-    .from("events")
-    .select("*, event_tiers(*)")
-    .eq("owner_user_id", userId)
-    .order("event_date", { ascending: true });
+  const [{ data, error }, archivedIds] = await Promise.all([
+    client
+      .from("events")
+      .select("*, event_tiers(*)")
+      .eq("owner_user_id", userId)
+      .order("event_date", { ascending: true }),
+    archivedBusinessIdsForOwner(client, userId),
+  ]);
 
   if (error) throw error;
 
-  return ((data ?? []) as EventWithTiersRow[]).map((row) =>
-    toEvent({ ...row, tiers: row.event_tiers ?? [] }),
-  );
+  return ((data ?? []) as EventWithTiersRow[])
+    .filter((row) => !row.business_id || !archivedIds.has(row.business_id))
+    .map((row) => toEvent({ ...row, tiers: row.event_tiers ?? [] }));
 }
 
 /** The events one business promotes, not the whole account's. */
@@ -1235,6 +1268,7 @@ export async function listEventsForBusiness(businessId: string): Promise<Event[]
   const client = requireClient();
   const userId = await currentUserId();
   if (!userId) return [];
+  if (!(await getOwnedBusiness(businessId, "events"))) return [];
 
   const { data, error } = await client
     .from("events")

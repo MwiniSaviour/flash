@@ -4,7 +4,7 @@ import { ProfileControl } from "@/components/auth/ProfileControl";
 import { Icon } from "@/components/flash/Icon";
 import { publicReads } from "@/lib/flash/public-reads";
 import { getBusinessUnreadCount } from "@/lib/notifications/inbox";
-import type { ConsoleKind } from "@/lib/flash/console";
+import { CONSOLE_BUSINESSES_HREF, type ConsoleKind } from "@/lib/flash/console";
 import type { Business, FlashUser } from "@/lib/flash/types";
 
 import { BusinessSwitcher } from "./BusinessSwitcher";
@@ -78,6 +78,13 @@ export async function ConsoleTopbar({
         />
 
         <div className="flex shrink-0 items-center gap-1.5">
+          <Link
+            href={CONSOLE_BUSINESSES_HREF}
+            aria-label="Manage businesses"
+            className="grid h-11 w-11 place-items-center rounded-full border border-line bg-surface text-icon-idle transition hover:border-line-strong lg:h-9 lg:w-9"
+          >
+            <Icon name="store" size={18} />
+          </Link>
           <Link
             href="/dashboard/notifications"
             aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}

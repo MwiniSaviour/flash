@@ -53,6 +53,7 @@ export interface BusinessRow {
   settlement_verified: boolean | null;
   created_at: string;
   decided_at: string | null;
+  archived_at?: string | null;
 }
 
 export interface EventRow {

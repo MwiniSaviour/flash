@@ -54,6 +54,7 @@ export const CONSOLE_LABEL: Record<ConsoleKind, string> = {
 const CONSOLE_KINDS: ConsoleKind[] = ["restaurant", "events"];
 export const CONSOLE_APPLY_HREF = "/business/apply";
 export const CONSOLE_HUB_HREF = "/dashboard";
+export const CONSOLE_BUSINESSES_HREF = "/dashboard/businesses";
 export const CONSOLE_PRODUCTS_HREF = "/dashboard/products";
 
 /** A business that has a console at all. Drivers do not. */

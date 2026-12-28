@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
   owner: "user-1",
   existingImageSrc: "" as string,
   approvedBusiness: true,
+  archivedBusiness: false,
   tables: [] as string[],
   inserts: [] as { table: string; payload: Record<string, unknown> }[],
   updates: [] as { patch: Record<string, unknown>; id: string }[],
@@ -34,11 +35,19 @@ vi.mock("@/lib/supabase/admin", () => ({
       select: () => ({
         eq: () => ({
           maybeSingle: async () => ({
-            data: {
-              owner_user_id: state.owner,
-              image_src: state.existingImageSrc,
-              image_alt: "Existing photo",
-            },
+            data:
+              table === "businesses"
+                ? {
+                    archived_at: state.archivedBusiness
+                      ? "2026-12-28T10:00:00.000Z"
+                      : null,
+                  }
+                : {
+                    owner_user_id: state.owner,
+                    image_src: state.existingImageSrc,
+                    image_alt: "Existing photo",
+                    business_id: "biz-1",
+                  },
             error: null,
           }),
         }),
@@ -70,6 +79,7 @@ beforeEach(() => {
   state.owner = "user-1";
   state.existingImageSrc = "" as string;
   state.approvedBusiness = true;
+  state.archivedBusiness = false;
   state.tables = [];
   state.inserts = [];
   state.updates = [];
@@ -98,6 +108,15 @@ describe("saveProduct", () => {
 
     expect(result).toEqual({ ok: true, id: "rst-1" });
     expect(state.updates).toHaveLength(1);
+  });
+
+  it("rejects editing a product whose business was archived", async () => {
+    state.archivedBusiness = true;
+
+    const result = await saveProduct("restaurant", values);
+
+    expect(result).toEqual({ ok: false, error: "That business has been deleted." });
+    expect(state.updates).toEqual([]);
   });
 
   it("still rejects a customer editing someone else's product", async () => {
