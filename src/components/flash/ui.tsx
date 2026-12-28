@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { KITCHEN_TRUST_LABEL } from "@/lib/flash/kitchen-display";
 import { cn } from "@/lib/utils";
 import { Icon, type IconName } from "./Icon";
 import { deliveryUrl } from "@/lib/media/url";
@@ -354,11 +355,24 @@ export function Rating({
   count?: number;
   className?: string;
 }) {
+  const rated = value > 0 && (count === undefined || count > 0);
+
   return (
     <span className={cn("inline-flex items-center gap-1 text-[12px] font-semibold text-ink", className)}>
-      <Icon name="star" size={12} filled className="text-brand" />
-      {value.toFixed(1)}
-      {count ? <span className="font-medium text-muted">({count.toLocaleString("en-GB")})</span> : null}
+      {rated ? (
+        <>
+          <Icon name="star" size={12} filled className="shrink-0 text-brand" />
+          {value.toFixed(1)}
+          {count ? (
+            <span className="font-medium text-muted">({count.toLocaleString("en-GB")})</span>
+          ) : null}
+        </>
+      ) : (
+        <>
+          <Icon name="shield-check" size={12} className="shrink-0 text-brand-ink" />
+          {KITCHEN_TRUST_LABEL}
+        </>
+      )}
     </span>
   );
 }

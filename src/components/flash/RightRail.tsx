@@ -2,7 +2,8 @@ import Link from "next/link";
 
 import { SectionHeading } from "@/components/flash/ui";
 import { selectEventsForCity, selectRestaurantsForCity } from "@/lib/flash/discovery";
-import { cedis, clock, distance, relativeDay } from "@/lib/flash/format";
+import { cedis, clock, relativeDay } from "@/lib/flash/format";
+import { kitchenCity, kitchenDistanceLabel, kitchenEtaLabel } from "@/lib/flash/kitchen-display";
 import { currentCity } from "@/lib/flash/location-server";
 import { publicReads } from "@/lib/flash/public-reads";
 import { deliverySrcSet, deliveryUrl } from "@/lib/media/url";
@@ -138,11 +139,11 @@ export async function RightRail() {
                       {restaurant.name}
                     </span>
                     <span className="mt-0.5 block truncate text-[12px] text-muted">
-                      {restaurant.cuisine} · {restaurant.etaMinutes} min
+                      {restaurant.cuisine} · {kitchenEtaLabel(restaurant)}
                     </span>
                   </span>
                   <span className="shrink-0 text-[12px] font-semibold text-muted">
-                    {distance(restaurant.distanceKm)}
+                    {kitchenDistanceLabel(restaurant) ?? kitchenCity(restaurant)}
                   </span>
                 </Link>
               </li>

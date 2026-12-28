@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { ConsoleHeader } from "@/components/dashboard/ConsoleHeader";
 import { CoverPicker } from "@/components/dashboard/CoverPicker";
+import { StorefrontActions } from "@/components/dashboard/StorefrontActions";
 import { StorefrontPoster } from "@/components/dashboard/StorefrontPoster";
 import { EmptyState } from "@/components/flash/ui";
 import { getEnv, hasCloudinaryEnv } from "@/lib/env";
@@ -28,6 +29,7 @@ export default async function RestaurantStorefrontPage({
   }
 
   const url = `${getEnv().siteUrl}/food/${kitchen.slug}`;
+  const slug = encodeURIComponent(kitchen.slug);
 
   return (
     <>
@@ -35,7 +37,7 @@ export default async function RestaurantStorefrontPage({
         title="Storefront"
         description="The photograph customers see first, and the poster you print."
       />
-      <div className="mt-6">
+      <div className="no-print mt-6">
         <CoverPicker
           userId={kitchen.ownerId ?? ""}
           kitchen={kitchen}
@@ -45,6 +47,12 @@ export default async function RestaurantStorefrontPage({
       <div className="mt-6">
         <StorefrontPoster restaurant={kitchen} url={url} />
       </div>
+      <StorefrontActions
+        name={kitchen.name}
+        url={url}
+        posterHref={`/api/storefront/${slug}/poster`}
+        fileName={`${kitchen.slug}-scaldive-flyer.png`}
+      />
     </>
   );
 }

@@ -18,6 +18,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 import type { ConsoleKind } from "./console";
 import { FREE_TICKET_TYPE, isEventCategory, isEventTicketType } from "./event-options";
+import { NEW_KITCHEN_ETA_MINUTES } from "./kitchen-display";
 import { assertSellerOwns } from "./ownership";
 import { ensureProfile } from "./profile";
 import { getApprovedBusiness, getOwnedBusiness } from "./repository";
@@ -164,7 +165,7 @@ export async function applyForBusiness(
       rating: 0,
       rating_count: 0,
       delivery_fee: 0,
-      eta_minutes: 30,
+      eta_minutes: NEW_KITCHEN_ETA_MINUTES,
       distance_km: 0,
       owner_user_id: userId,
       seller_user_id: userId,

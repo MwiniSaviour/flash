@@ -2,8 +2,12 @@ import Link from "next/link";
 
 import { Icon } from "@/components/flash/Icon";
 import { Rating } from "@/components/flash/ui";
-import { cedis, distance, minutes } from "@/lib/flash/format";
-import { deliveryQuote } from "@/lib/flash/pricing";
+import {
+  kitchenDeliverySummary,
+  kitchenDistanceLabel,
+  kitchenEtaLabel,
+  kitchenPlace,
+} from "@/lib/flash/kitchen-display";
 import type { Restaurant } from "@/lib/flash/types";
 import { deliverySrcSet, deliveryUrl } from "@/lib/media/url";
 
@@ -49,17 +53,17 @@ export function RestaurantCard({ restaurant }: { restaurant: Restaurant }) {
         {restaurant.name}
       </span>
       <span className="mt-1 block truncate text-[12.5px] text-muted">
-        {restaurant.cuisine} · {[restaurant.neighbourhood, restaurant.city].filter(Boolean).join(", ")}
+        {restaurant.cuisine} · {kitchenPlace(restaurant)}
       </span>
 
       <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
         <span className="flex items-center gap-1 font-semibold text-brand-ink">
           <Icon name="bag" size={13} className="shrink-0" />
-          {cedis(deliveryQuote(restaurant))} delivery
+          {kitchenDeliverySummary(restaurant)}
         </span>
         <span className="flex items-center gap-1 text-muted">
           <Icon name="timer" size={13} className="shrink-0 text-muted-soft" />
-          {minutes(restaurant.etaMinutes)}
+          {kitchenEtaLabel(restaurant)}
         </span>
       </span>
     </Link>
@@ -96,7 +100,7 @@ export function RestaurantRailCard({ restaurant }: { restaurant: Restaurant }) {
       <span className="mt-1 flex items-center gap-1.5 text-[11.5px] text-muted">
         <Rating value={restaurant.rating} />
         <span className="h-[3px] w-[3px] rounded-full bg-muted-soft" />
-        <span>{restaurant.etaMinutes} min</span>
+        <span>{kitchenEtaLabel(restaurant)}</span>
       </span>
     </Link>
   );
@@ -104,6 +108,8 @@ export function RestaurantRailCard({ restaurant }: { restaurant: Restaurant }) {
 
 /** The browse row: artwork, the kitchen's own words, and what it costs to get there. */
 export function RestaurantListCard({ restaurant }: { restaurant: Restaurant }) {
+  const distanceLabel = kitchenDistanceLabel(restaurant);
+
   return (
     <Link
       href={`/food/${restaurant.slug}`}
@@ -132,9 +138,9 @@ export function RestaurantListCard({ restaurant }: { restaurant: Restaurant }) {
           <span className="h-[3px] w-[3px] rounded-full bg-muted-soft" />
           <span>{restaurant.cuisine}</span>
           <span className="h-[3px] w-[3px] rounded-full bg-muted-soft" />
-          <span>{[restaurant.neighbourhood, restaurant.city].filter(Boolean).join(", ")}</span>
+          <span>{kitchenPlace(restaurant)}</span>
           <span className="h-[3px] w-[3px] rounded-full bg-muted-soft" />
-          <span>{restaurant.etaMinutes} min</span>
+          <span>{kitchenEtaLabel(restaurant)}</span>
         </span>
 
         {/* The badge sits under the name, never beside it: a long badge beside
@@ -147,7 +153,8 @@ export function RestaurantListCard({ restaurant }: { restaurant: Restaurant }) {
           ) : null}
           <span className="flex items-center gap-1 text-[12px] text-muted">
             <Icon name="bag" size={13} className="text-muted-soft" />
-            {cedis(restaurant.deliveryFee)} delivery · {distance(restaurant.distanceKm)}
+            {kitchenDeliverySummary(restaurant)}
+            {distanceLabel ? ` · ${distanceLabel}` : ""}
           </span>
         </span>
       </span>
