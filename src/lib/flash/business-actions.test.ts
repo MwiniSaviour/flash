@@ -16,6 +16,11 @@ const state = vi.hoisted(() => ({
   rpcCalls: [] as { name: string; args: Record<string, unknown> }[],
   rpcResult: null as unknown,
   rpcError: null as { message: string } | null,
+  imageCommits: [] as {
+    newPublicId: string | null;
+    uploadedPublicId?: string | null;
+    previousPublicId?: string | null;
+  }[],
 }));
 
 vi.mock("server-only", () => ({}));
@@ -55,7 +60,18 @@ vi.mock("./sellers", () => ({
 }));
 vi.mock("@/lib/media/cloudinary", () => ({
   destroyImage: async () => {},
-  commitImageWrite: async ({ write }: { write: () => Promise<unknown> }) => write(),
+  commitImageWrite: async ({
+    write,
+    ...input
+  }: {
+    write: () => Promise<unknown>;
+    newPublicId: string | null;
+    uploadedPublicId?: string | null;
+    previousPublicId?: string | null;
+  }) => {
+    state.imageCommits.push(input);
+    return write();
+  },
 }));
 vi.mock("@/lib/payments/paystack", () => ({
   listPaystackBanks: async () => ({ banks: [], momo: [] }),
@@ -72,6 +88,10 @@ import * as actions from "./business-actions";
 
 const DISH = "https://res.cloudinary.com/flash-test/image/upload/flash/user-1/dish/dish.webp";
 const POSTER = "https://res.cloudinary.com/flash-test/image/upload/flash/user-1/poster/poster.webp";
+const SHARED_DISH =
+  "https://res.cloudinary.com/flash-test/image/upload/flash/products/t1odx4ljlmz5kzpve4cx.webp";
+const SHARED_POSTER =
+  "https://res.cloudinary.com/flash-test/image/upload/flash/products/event-jazz.webp";
 
 const writes: [string, () => Promise<unknown>][] = [
   [
@@ -562,6 +582,7 @@ describe("seller image rules on catalog writes", () => {
   beforeEach(() => {
     state.client = null;
     state.writes = [];
+    state.imageCommits = [];
   });
 
   it("requires an owned upload when publishing a dish", async () => {
@@ -690,6 +711,34 @@ describe("seller image rules on catalog writes", () => {
     expect(updates.find((u) => u.table === "menu_items")?.payload.image_src).toBe(DISH);
   });
 
+  it("does not destroy a shared catalogue photo when a dish gets its first owned upload", async () => {
+    const { client, updates } = fakeEditClient({
+      image_src: SHARED_DISH,
+      image_alt: "Jollof",
+      restaurants: {
+        seller_user_id: "user-1",
+        owner_user_id: "user-1",
+        business_id: "biz-1",
+        slug: "ama-kitchen",
+      },
+    });
+    state.client = client;
+
+    const result = await actions.updateMenuItem({
+      businessId: "biz-1",
+      menuItemId: "mi-1",
+      name: "Dish",
+      description: "",
+      tags: "",
+      price: 10,
+      imageSrc: DISH,
+    });
+
+    expect(result).toEqual({ ok: true, data: { id: "mi-1" } });
+    expect(updates.find((u) => u.table === "menu_items")?.payload.image_src).toBe(DISH);
+    expect(state.imageCommits.at(-1)?.previousPublicId).toBeNull();
+  });
+
   it("blocks editing an event that still carries a legacy stock poster", async () => {
     const { client, updates } = fakeEditClient({
       image_src: "/assets/images/event-jazz.jpg",
@@ -746,6 +795,36 @@ describe("seller image rules on catalog writes", () => {
       neighbourhood: "Osu",
       city: "Accra",
     });
+  });
+
+  it("does not destroy a shared catalogue poster when an event gets its first owned upload", async () => {
+    const { client, updates } = fakeEditClient({
+      id: "evt-1",
+      image_src: SHARED_POSTER,
+      image_alt: "Poster",
+      seller_user_id: "user-1",
+      owner_user_id: "user-1",
+      business_id: "biz-1",
+      slug: "jazz-night",
+    });
+    state.client = client;
+
+    const result = await actions.updateEvent({
+      businessId: "biz-1",
+      eventId: "evt-1",
+      title: "Show",
+      venue: "Venue",
+      neighbourhood: "Osu",
+      city: "Accra",
+      date: "2026-12-01",
+      startTime: "19:00",
+      endTime: "22:00",
+      imageSrc: POSTER,
+    });
+
+    expect(result).toEqual({ ok: true, data: { id: "evt-1" } });
+    expect(updates.find((u) => u.table === "events")?.payload.image_src).toBe(POSTER);
+    expect(state.imageCommits.at(-1)?.previousPublicId).toBeNull();
   });
 
   it("requires a city when updating an event", async () => {

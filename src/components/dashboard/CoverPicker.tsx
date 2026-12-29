@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { Icon } from "@/components/flash/Icon";
@@ -29,6 +30,7 @@ export function CoverPicker({
   const [cover, setCover] = useState(() => sellerFormImage(kitchen.image.src, userId));
   const [saved, setSaved] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const router = useRouter();
   const notify = useToast();
 
   const preview = sellerDisplayImage(
@@ -54,6 +56,7 @@ export function CoverPicker({
       }
 
       setSaved(true);
+      router.refresh();
       setTimeout(() => setSaved(false), 2500);
     });
   }

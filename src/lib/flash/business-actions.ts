@@ -6,6 +6,7 @@ import { currentClerkIdentity, currentUserId, grantBusinessOwnerRole } from "@/l
 import { commitImageWrite, destroyImage } from "@/lib/media/cloudinary";
 import {
   isOwnedSellerImage,
+  ownedSellerPublicId,
   requireOwnedSellerImage,
   sellerImageAlt,
   SELLER_IMAGE_REQUIRED_ERROR,
@@ -1163,8 +1164,9 @@ export async function updateMenuItem(input: {
   if (!image.ok) return { ok: false, error: image.error };
 
   const uploaded = image.isNew ? publicIdFromUrl(image.src) : null;
-  const previousPublicId = publicIdFromUrl(
+  const previousPublicId = ownedSellerPublicId(
     typeof item.image_src === "string" ? item.image_src : "",
+    gate.userId,
   );
   try {
     await commitImageWrite({
@@ -1315,7 +1317,7 @@ export async function updateEvent(input: {
     await commitImageWrite({
       newPublicId: publicIdFromUrl(image.src),
       uploadedPublicId: image.isNew ? publicIdFromUrl(image.src) : null,
-      previousPublicId: publicIdFromUrl(event.image_src ?? ""),
+      previousPublicId: ownedSellerPublicId(event.image_src, gate.userId),
       write: async () => {
         const patch: Record<string, unknown> = {
           title,

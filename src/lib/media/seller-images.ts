@@ -62,6 +62,19 @@ export function isOwnedSellerImage(
   return SELLER_UPLOAD_FOLDERS.includes(kind as (typeof SELLER_UPLOAD_FOLDERS)[number]);
 }
 
+/**
+ * The Cloudinary public id an account owns, or null when the stored image is a
+ * shared catalogue asset or belongs to someone else. Only owned assets may be
+ * cleaned up after a seller replaces an image.
+ */
+export function ownedSellerPublicId(
+  src: string | null | undefined,
+  userId: string,
+): string | null {
+  if (!isOwnedSellerImage(src, userId)) return null;
+  return publicIdFromUrl(src!.trim());
+}
+
 export function requireOwnedSellerImage(
   src: string | null | undefined,
   userId: string,

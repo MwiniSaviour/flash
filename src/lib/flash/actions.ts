@@ -16,7 +16,11 @@ import {
 } from "@/lib/dispatch/types";
 import { getEnv } from "@/lib/env";
 import { commitImageWrite } from "@/lib/media/cloudinary";
-import { requireOwnedSellerImage, sellerImageAlt } from "@/lib/media/seller-images";
+import {
+  ownedSellerPublicId,
+  requireOwnedSellerImage,
+  sellerImageAlt,
+} from "@/lib/media/seller-images";
 import { publicIdFromUrl } from "@/lib/media/url";
 import { newDatedReference } from "@/lib/references";
 import { paystackConfigured } from "@/lib/payments/paystack";
@@ -983,7 +987,7 @@ export async function updateCover(input: {
 
   const { data: kitchen, error: kitchenError } = await client
     .from("restaurants")
-    .select("id, seller_user_id, owner_user_id, image_src, business_id")
+    .select("id, slug, seller_user_id, owner_user_id, image_src, business_id")
     .eq("id", input.restaurantId)
     .maybeSingle();
 
@@ -1002,7 +1006,7 @@ export async function updateCover(input: {
     await commitImageWrite({
       newPublicId: publicIdFromUrl(cover.src),
       uploadedPublicId: cover.src !== kitchen.image_src ? publicIdFromUrl(cover.src) : null,
-      previousPublicId: publicIdFromUrl(kitchen.image_src ?? ""),
+      previousPublicId: ownedSellerPublicId(kitchen.image_src, userId),
       write: async () => {
         const { error } = await client
           .from("restaurants")
@@ -1016,7 +1020,9 @@ export async function updateCover(input: {
   }
 
   revalidatePath("/dashboard");
+  revalidatePath(`/dashboard/restaurant/${kitchen.business_id}/storefront`);
   revalidatePath("/food");
+  revalidatePath(`/food/${kitchen.slug}`);
 
   return { ok: true, data: { imageSrc: cover.src } };
 }
