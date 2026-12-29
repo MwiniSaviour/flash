@@ -214,3 +214,6 @@ impeccable detect --json .
   fixture data, not a production copy. Never reuse production tokens.
 - Shared VPS note: Docker build cache is capped at 10GB via
   `/etc/docker/daemon.json`; keep big regenerable caches pruned.
+- **Outstanding:** production VPS migrations from commit `fc79db1` still need
+  applying before seller withdrawals work on production. See
+  `docs/outstanding.md` for the exact migrations and deploy command.
