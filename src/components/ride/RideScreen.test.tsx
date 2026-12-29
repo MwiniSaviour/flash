@@ -39,6 +39,15 @@ afterEach(() => {
 });
 
 describe("RideScreen destination suggestions", () => {
+  it("opens the booking sheet from the empty active-ride card", () => {
+    render(<RideScreen activeRide={undefined} user={user} suggestedDestinations={[]} />);
+
+    const cta = screen.getByRole("button", { name: /Book a ride/i });
+    fireEvent.click(cta);
+
+    expect(mocks.open).toHaveBeenCalledWith({ kind: "ride" });
+  });
+
   it("hides destination shortcuts until a place has been booked more than three times", () => {
     render(<RideScreen activeRide={undefined} user={user} suggestedDestinations={[]} />);
 

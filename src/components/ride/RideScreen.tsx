@@ -56,7 +56,7 @@ export function RideScreen({
             <NoData
               message="You have no ride in progress. Book one and its live tracking will appear here."
               action="Book a ride"
-              href="/ride"
+              onAction={() => open({ kind: "ride" })}
             />
           </div>
         )}

@@ -14,12 +14,14 @@ export function NoData({
   message,
   action,
   href,
+  onAction,
   className,
 }: {
   title?: string;
   message: string;
   action?: string;
   href?: string;
+  onAction?: () => void;
   className?: string;
 }) {
   return (
@@ -40,7 +42,16 @@ export function NoData({
       <h2 className="mt-3 text-[17px] font-bold tracking-[-0.02em] text-ink">{title}</h2>
       <p className="mx-auto mt-1.5 max-w-[36ch] text-[13px] leading-relaxed text-muted">{message}</p>
 
-      {action && href ? (
+      {action && onAction ? (
+        <button
+          type="button"
+          onClick={onAction}
+          className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-brand-solid px-4 py-2 text-[13px] font-bold text-white transition hover:bg-brand-solid-hover active:bg-brand-solid-pressed"
+        >
+          {action}
+          <Icon name="chevron-right" size={14} />
+        </button>
+      ) : action && href ? (
         <Link
           href={href}
           className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-brand-solid px-4 py-2 text-[13px] font-bold text-white transition hover:bg-brand-solid-hover"

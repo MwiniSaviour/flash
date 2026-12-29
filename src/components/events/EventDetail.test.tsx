@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { ReactNode } from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
@@ -100,5 +100,17 @@ describe("EventDetail", () => {
     expect(screen.getByText("Unlimited tickets")).toBeTruthy();
     expect(screen.queryByText("Sold out")).toBeNull();
     expect(screen.queryByText("Ask for a place")).toBeNull();
+  });
+
+  it("labels the sticky action Get ticket for one ticket and Get tickets for several", () => {
+    render(<EventDetail event={event} />);
+
+    const add = screen.getByRole("button", { name: "One more General Admission ticket" });
+    fireEvent.click(add);
+    expect(screen.getByRole("button", { name: /Get ticket$/i })).toBeTruthy();
+
+    fireEvent.click(add);
+    expect(screen.getByRole("button", { name: /Get tickets/i })).toBeTruthy();
+    expect(screen.queryByText("Proceed to checkout")).toBeNull();
   });
 });

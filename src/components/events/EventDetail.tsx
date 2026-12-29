@@ -225,7 +225,7 @@ export function EventDetail({ event }: { event: Event }) {
             disabled={count === 0}
             className="ml-auto inline-flex h-[48px] flex-1 items-center justify-center gap-2 rounded-[12px] bg-brand-solid text-[15px] font-bold text-white shadow-brand transition hover:bg-brand-solid-hover disabled:opacity-50 lg:max-w-[320px]"
           >
-            Proceed to checkout
+            {count === 1 ? "Get ticket" : "Get tickets"}
             <Icon name="arrow-right" size={16} />
           </button>
         </SignInGate>
