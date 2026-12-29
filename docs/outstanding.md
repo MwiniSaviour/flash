@@ -1,21 +1,22 @@
-# Outstanding deployment work
+# Deployment work
 
-## Apply two new migrations on the production VPS
+## Applied: ticket guards, seller withdrawals and RPC hardening (2026-12-29)
 
-Commit `fc79db1` ("fix: free tickets, seller withdrawals, offline old data and payment guards") added two additive migrations that are **not yet applied** to the production Postgres stack on `72.62.158.102`:
+The three migrations from commit `fc79db1` and the follow-up RPC hardening were applied to both the production `flash` database and `flash_staging` on the VPS (`72.62.158.102`):
 
-- `supabase/migrations/20261228120000_ticket_payment_guards.sql` — enforces tier price/status consistency in `reserve_ticket` and stops `release_ticket` from reopening closed sales.
-- `supabase/migrations/20261228130000_seller_withdrawals.sql` — adds `payouts.business_id` with backfill, and the `claim_seller_payouts`, `restore_seller_payouts`, `complete_seller_payouts` and `seller_withdrawal_summary` RPCs.
+- `supabase/migrations/20261228120000_ticket_payment_guards.sql` - enforces tier price/status consistency in `reserve_ticket` and stops `release_ticket` from reopening closed sales.
+- `supabase/migrations/20261228130000_seller_withdrawals.sql` - adds `payouts.business_id` with backfill, and the `claim_seller_payouts`, `restore_seller_payouts`, `complete_seller_payouts` and `seller_withdrawal_summary` RPCs.
+- `supabase/migrations/20261229130000_ticket_and_withdrawal_rpc_hardening.sql` - keeps the unlimited-tier semantics from `20261226170000` in `reserve_ticket`/`release_ticket` and removes the default PUBLIC/anon/authenticated execute grants from all six ticket and withdrawal RPCs, granting only `service_role`.
 
-**Impact until applied:** the deployed Vercel app serves the new UI, but the seller "Withdraw" action calls `rpc("seller_withdrawal_summary")` and `rpc("claim_seller_payouts")`, so the Payments console will show "We could not load your payout balance" and withdrawals will fail. The database-side ticket guards are also inactive.
+Backups were verified with `pg_restore --list` before applying:
 
-**How to apply** (on a machine with the VPS deploy key `~/.ssh/deploy_key`):
+- Production: `/opt/flash/backups/flash-20261229T085319Z.dump`
+- Staging: `/opt/flash/backups/flash_staging-20261229T084817Z.dump`
 
-```bash
-scp -i ~/.ssh/deploy_key -r ops/flash supabase root@72.62.158.102:/opt/
-ssh -i ~/.ssh/deploy_key root@72.62.158.102 "bash /opt/flash/deploy.sh"
-```
+Verification completed:
 
-`ops/flash/deploy.sh` applies every `*.sql` in filename order, reloads the PostgREST schema (`notify pgrst, 'reload schema'`), and then loads `seed.sql`. The `~/.ssh/scalmint_deploy` key available on the Termux host was denied by `root@72.62.158.102`, so this step could not be completed from here.
+- Both databases have `payouts.business_id`, and all six RPCs report `anon=false`, `service=true`.
+- PostgREST schema reloaded with `notify pgrst, 'reload schema'`; unauthenticated RPC calls return `401`.
+- Transactional rollback checks on staging and production confirmed finite-tier decrement/restore, closed-sale preservation, unchanged unlimited inventory, and price-mismatch rejection.
 
-Verify afterwards: `GET /dashboard/<businessId>/settlement` loads the balance and the "Withdraw" button; `npm run db:check` remains green.
+Do not run `ops/flash/deploy.sh` for follow-up migrations: it replays every top-level `*.sql` in `/opt/flash` and then loads `seed.sql`. The documented `scp -r ops/flash supabase ...:/opt/` also places new migrations under `/opt/supabase/migrations`, where the script does not look. For targeted follow-ups, copy the migration to `/opt/flash`, back up the database, and apply only that file with `psql -v ON_ERROR_STOP=1 --single-transaction`.
