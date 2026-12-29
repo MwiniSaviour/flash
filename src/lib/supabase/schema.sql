@@ -1,7 +1,7 @@
 -- Flash schema.
 --
 -- GENERATED FILE — do not edit.
--- Source: supabase/migrations (26 migrations)
+-- Source: supabase/migrations (28 migrations)
 -- Refresh: npm run db:schema
 --
 -- supabase/migrations/20261116115441_init.sql
@@ -1829,3 +1829,326 @@ $$;
 
 revoke all on function public.archive_businesses(text[], text) from public, anon, authenticated;
 grant execute on function public.archive_businesses(text[], text) to service_role;
+
+-- supabase/migrations/20261228120000_ticket_payment_guards.sql
+-- Flash — server-enforced ticket payment guards.
+--
+-- The booking actions re-read the tier price from the database, but the
+-- reserve_ticket RPC accepts price and status from its caller. Enforce the
+-- invariant at the database boundary too: a free tier is confirmed, a paid
+-- tier is pending until Paystack verifies a matching charge, and the recorded
+-- price always equals the tier's stored price.
+
+create or replace function public.reserve_ticket(
+  p_tier_id text,
+  p_user_id text,
+  p_ticket_id text,
+  p_reference text,
+  p_quantity integer,
+  p_unit_price_pesewas integer,
+  p_commission_pesewas integer,
+  p_status text
+) returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_tier public.event_tiers%rowtype;
+  v_ticket jsonb;
+  v_expected_pesewas integer;
+begin
+  select * into v_tier from public.event_tiers where id = p_tier_id for update;
+
+  if not found then
+    raise exception 'That ticket tier is no longer available.';
+  end if;
+
+  if v_tier.sales_closed then
+    raise exception 'Ticket sales for this tier are closed.';
+  end if;
+
+  if p_quantity is null or p_quantity < 1 or p_quantity > 10 then
+    raise exception 'Choose between 1 and 10 tickets.';
+  end if;
+
+  if v_tier.available < p_quantity then
+    raise exception 'Only % tickets are left.', v_tier.available;
+  end if;
+
+  -- price is stored in whole cedis; the charge must match it exactly.
+  v_expected_pesewas := v_tier.price * 100;
+  if p_unit_price_pesewas is distinct from v_expected_pesewas then
+    raise exception 'Ticket price does not match the tier.';
+  end if;
+
+  if p_commission_pesewas is null or p_commission_pesewas < 0 then
+    raise exception 'Invalid ticket commission.';
+  end if;
+
+  -- Only a genuinely free tier may be confirmed at reservation time.
+  if v_expected_pesewas = 0 and p_status <> 'confirmed' then
+    raise exception 'Free tickets must be confirmed.';
+  end if;
+  if v_expected_pesewas > 0 and p_status <> 'pending' then
+    raise exception 'Paid tickets cannot be confirmed before payment.';
+  end if;
+
+  update public.event_tiers
+    set available = available - p_quantity
+    where id = p_tier_id;
+
+  update public.events
+    set going = going + p_quantity
+    where id = v_tier.event_id;
+
+  insert into public.tickets (
+    id, user_id, event_id, tier_id, tier_name, quantity, status, reference,
+    purchased_at, unit_price_pesewas, commission_pesewas
+  ) values (
+    p_ticket_id, p_user_id, v_tier.event_id, v_tier.id, v_tier.name,
+    p_quantity, p_status, p_reference, now(), p_unit_price_pesewas,
+    p_commission_pesewas
+  )
+  returning to_jsonb(public.tickets.*) into v_ticket;
+
+  return v_ticket;
+end;
+$$;
+
+-- Releasing a failed payment returns inventory without reopening sales that a
+-- planner closed in the meantime.
+create or replace function public.release_ticket(p_ticket_id text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_ticket public.tickets%rowtype;
+begin
+  select * into v_ticket from public.tickets where id = p_ticket_id for update;
+  if not found or v_ticket.status <> 'pending' then return; end if;
+
+  update public.event_tiers
+    set available = available + v_ticket.quantity
+    where id = v_ticket.tier_id;
+
+  update public.events
+    set going = greatest(0, going - v_ticket.quantity)
+    where id = v_ticket.event_id;
+
+  delete from public.tickets where id = p_ticket_id;
+end;
+$$;
+
+-- supabase/migrations/20261228130000_seller_withdrawals.sql
+-- Flash — seller-initiated withdrawals from the console Payments page.
+--
+-- Payout rows carry the business they came from so a withdrawal is scoped to
+-- one business's own sales, never another business of the same owner and never
+-- a driver payout. Claiming the rows is one locked write: it verifies the
+-- owner, the verified payout recipient, and the expected balance before moving
+-- pending rows to processing, so two concurrent clicks cannot pay twice.
+
+alter table public.payouts
+  add column business_id text references public.businesses (id) on delete set null;
+
+create index payouts_business_status_idx
+  on public.payouts (business_id, kind, status);
+
+-- Backfill existing seller payouts from their linked order or ticket.
+update public.payouts as p
+  set business_id = r.business_id
+  from public.payments as pay
+  join public.orders as o on o.id = pay.order_id
+  join public.restaurants as r on r.id = o.restaurant_id
+ where p.payment_id = pay.id
+   and p.business_id is null;
+
+update public.payouts as p
+  set business_id = e.business_id
+  from public.payments as pay
+  join public.tickets as t on t.id = pay.ticket_id
+  join public.events as e on e.id = t.event_id
+ where p.payment_id = pay.id
+   and p.business_id is null;
+
+-- Atomically lock and claim every pending seller payout for one business.
+create or replace function public.claim_seller_payouts(
+  p_business_id text,
+  p_user_id text,
+  p_expected_amount_pesewas integer
+) returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_business public.businesses%rowtype;
+  v_ids text[];
+  v_amount bigint;
+begin
+  select * into v_business
+    from public.businesses
+   where id = p_business_id
+     and user_id = p_user_id
+     for update;
+
+  if not found then
+    raise exception 'That business is not yours to withdraw from.';
+  end if;
+
+  if v_business.status <> 'approved' then
+    raise exception 'Your application must be approved before you can withdraw.';
+  end if;
+
+  if not coalesce(v_business.settlement_verified, false)
+     or nullif(btrim(coalesce(v_business.transfer_recipient_code, '')), '') is null then
+    raise exception 'Verify a payout account before withdrawing.';
+  end if;
+
+  select coalesce(array_agg(id order by created_at, id), '{}'::text[]),
+         coalesce(sum(amount_pesewas), 0)::bigint
+    into v_ids, v_amount
+    from public.payouts
+   where business_id = p_business_id
+     and kind = 'seller'
+     and status = 'pending'
+     and user_id = p_user_id;
+
+  if v_amount < 100 then
+    raise exception 'The minimum withdrawal is GHC1.';
+  end if;
+
+  if v_amount <> coalesce(p_expected_amount_pesewas, -1)::bigint then
+    raise exception 'The available balance changed. Refresh and try again.';
+  end if;
+
+  update public.payouts
+     set status = 'processing'
+   where id = any(v_ids)
+     and status = 'pending'
+     and kind = 'seller';
+
+  return jsonb_build_object(
+    'amount_pesewas', v_amount,
+    'payout_ids', to_jsonb(v_ids),
+    'count', coalesce(array_length(v_ids, 1), 0)
+  );
+end;
+$$;
+
+-- A failed transfer returns the claimed rows to the withdrawable balance.
+create or replace function public.restore_seller_payouts(
+  p_payout_ids text[],
+  p_reason text
+) returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if p_payout_ids is null or array_length(p_payout_ids, 1) is null then
+    return;
+  end if;
+
+  update public.payouts
+     set status = 'pending',
+         reason = left(coalesce(p_reason, ''), 200)
+   where id = any(p_payout_ids)
+     and status = 'processing'
+     and kind = 'seller';
+end;
+$$;
+
+-- A successful transfer marks the claimed rows paid.
+create or replace function public.complete_seller_payouts(
+  p_payout_ids text[],
+  p_transfer_code text,
+  p_recipient_code text
+) returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if p_payout_ids is null or array_length(p_payout_ids, 1) is null then
+    return;
+  end if;
+
+  update public.payouts
+     set status = 'paid',
+         transfer_code = coalesce(p_transfer_code, ''),
+         recipient_code = coalesce(p_recipient_code, ''),
+         paid_at = now(),
+         reason = 'Seller withdrawal'
+   where id = any(p_payout_ids)
+     and status = 'processing'
+     and kind = 'seller';
+end;
+$$;
+
+-- Exact totals over all payout rows plus a bounded recent list for the screen.
+create or replace function public.seller_withdrawal_summary(
+  p_business_id text,
+  p_user_id text
+) returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_business public.businesses%rowtype;
+  v_available bigint;
+  v_processing bigint;
+  v_paid bigint;
+  v_recent jsonb;
+begin
+  select * into v_business
+    from public.businesses
+   where id = p_business_id
+     and user_id = p_user_id;
+
+  if not found then
+    raise exception 'That business is not yours to view.';
+  end if;
+
+  select
+    coalesce(sum(amount_pesewas) filter (where status = 'pending'), 0),
+    coalesce(sum(amount_pesewas) filter (where status = 'processing'), 0),
+    coalesce(sum(amount_pesewas) filter (where status = 'paid'), 0)
+    into v_available, v_processing, v_paid
+    from public.payouts
+   where business_id = p_business_id
+     and kind = 'seller'
+     and user_id = p_user_id;
+
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at desc), '[]'::jsonb)
+    into v_recent
+    from (
+      select id, amount_pesewas, status, reason, created_at, paid_at
+        from public.payouts
+       where business_id = p_business_id
+         and kind = 'seller'
+         and user_id = p_user_id
+       order by created_at desc
+       limit 8
+    ) as x;
+
+  return jsonb_build_object(
+    'available_pesewas', v_available,
+    'processing_pesewas', v_processing,
+    'paid_pesewas', v_paid,
+    'ready', coalesce(v_business.settlement_verified, false)
+             and nullif(btrim(coalesce(v_business.transfer_recipient_code, '')), '') is not null,
+    'recent', v_recent
+  );
+end;
+$$;
+
+grant execute on function public.claim_seller_payouts(text, text, integer) to service_role;
+grant execute on function public.restore_seller_payouts(text[], text) to service_role;
+grant execute on function public.complete_seller_payouts(text[], text, text) to service_role;
+grant execute on function public.seller_withdrawal_summary(text, text) to service_role;

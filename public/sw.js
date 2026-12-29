@@ -2,12 +2,14 @@
  * ScalDive service worker.
  *
  * Two jobs:
- *   1. keep the installed app usable without a connection — shell fallback,
- *      visited pages, RSC payloads and static assets;
+ *   1. keep the installed app usable without a connection — visited pages,
+ *      RSC payloads and static assets;
  *   2. deliver web push notifications.
  *
  * Caching policy:
- *   - navigations: network-first, saved page, then the cached offline page;
+ *   - navigations: network-first, then the visited page, then the last saved
+ *     page (old data). The branded offline page belongs to the driver app only;
+ *     here the slim OfflineBanner says "Offline — showing old data";
  *   - RSC requests: network-first keyed by path (ignoring `_rsc`), so client
  *     navigations to visited routes still work offline;
  *   - static assets (`/_next/static/`, `/assets/`, icons): cache-first;
@@ -16,7 +18,7 @@
  *
  * Bump SW_VERSION whenever the caching rules change.
  */
-const SW_VERSION = "v1";
+const SW_VERSION = "v2";
 const CACHE_PREFIX = "scaldive-";
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${SW_VERSION}`;
 const PAGE_CACHE = `${CACHE_PREFIX}pages-${SW_VERSION}`;
@@ -25,57 +27,13 @@ const STATIC_CACHE = `${CACHE_PREFIX}static-${SW_VERSION}`;
 const OWN_CACHES = [SHELL_CACHE, PAGE_CACHE, RSC_CACHE, STATIC_CACHE];
 const PRIVATE_CACHES = [PAGE_CACHE, RSC_CACHE];
 
-const SHELL_ASSETS = ["/offline.html", "/icon.svg"];
-const OFFLINE_PATH = "/offline.html";
+const SHELL_ASSETS = ["/icon.svg"];
 const PAGE_LIMIT = 24;
 const RSC_LIMIT = 48;
 const STATIC_LIMIT = 120;
 
 const PRIVATE_PREFIXES = ["/admin", "/dashboard", "/api", "/sign-in", "/sign-up"];
 const PRIVATE_SEGMENTS = ["checkout"];
-
-const FALLBACK_HTML = `<!doctype html>
-<html lang="en-GH">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#f7f5f1" />
-    <title>You're offline · ScalDive</title>
-    <style>
-      body {
-        margin: 0;
-        min-height: 100dvh;
-        display: grid;
-        place-items: center;
-        padding: 24px;
-        background: #f7f5f1;
-        color: #14120f;
-        font-family: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-        text-align: center;
-      }
-      h1 { margin: 0 0 8px; font-size: 24px; letter-spacing: -0.03em; }
-      p { margin: 0 0 20px; max-width: 34ch; color: #6c665f; line-height: 1.55; font-size: 14px; }
-      button {
-        min-height: 48px;
-        padding: 0 20px;
-        border: 0;
-        border-radius: 12px;
-        background: #d63f08;
-        color: #fff;
-        font: inherit;
-        font-weight: 700;
-        cursor: pointer;
-      }
-    </style>
-  </head>
-  <body>
-    <main>
-      <h1>You're offline</h1>
-      <p>ScalDive needs a connection to load this page. The app will reconnect automatically when you're back online.</p>
-      <button type="button" onclick="location.reload()">Reload ScalDive</button>
-    </main>
-  </body>
-</html>`;
 
 function isPrivatePath(pathname) {
   if (
@@ -139,18 +97,15 @@ async function trimCache(cacheName, limit) {
   await Promise.all(excess.map((key) => cache.delete(key)));
 }
 
-async function offlineResponse() {
+async function lastSavedPage() {
   try {
-    const shell = await caches.open(SHELL_CACHE);
-    const cached = await shell.match(OFFLINE_PATH);
-    if (cached) return cached;
+    const cache = await caches.open(PAGE_CACHE);
+    const keys = await cache.keys();
+    if (keys.length === 0) return null;
+    return (await cache.match(keys[keys.length - 1])) ?? null;
   } catch {
-    /* fall through to the inline document */
+    return null;
   }
-  return new Response(FALLBACK_HTML, {
-    status: 200,
-    headers: { "content-type": "text/html; charset=utf-8" },
-  });
 }
 
 /* -------------------------------------------------------------------------- */
@@ -211,13 +166,20 @@ function handleNavigation(event, request, cacheable) {
           const cache = await caches.open(PAGE_CACHE);
           const cached =
             (await cache.match(pageKey)) ||
-            (await cache.match(pageKey, { ignoreSearch: true }));
+            (await cache.match(pageKey, { ignoreSearch: true })) ||
+            (await lastSavedPage());
           if (cached) return cached;
         } catch {
-          /* fall through to the offline page */
+          /* fall through to the neutral response */
         }
       }
-      return offlineResponse();
+      return new Response("No saved data available yet.", {
+        status: 503,
+        headers: {
+          "content-type": "text/plain; charset=utf-8",
+          "cache-control": "no-store",
+        },
+      });
     }),
   );
 }

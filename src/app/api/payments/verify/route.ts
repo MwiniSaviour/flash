@@ -40,7 +40,7 @@ export async function GET(request: Request) {
 
   if (!payment) return NextResponse.json({ status: "unknown" }, { status: 404 });
 
-  if (verified.amountPesewas !== null && verified.amountPesewas !== payment.amount_pesewas) {
+  if (verified.amountPesewas === null || verified.amountPesewas !== payment.amount_pesewas) {
     return NextResponse.json({ status: "amount-mismatch" }, { status: 409 });
   }
 

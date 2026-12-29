@@ -7,26 +7,12 @@ import { fileURLToPath } from "node:url";
  *
  * The Android project loads the deployed app through `server.url` in
  * capacitor.config.ts, so the native shell only needs an entry document for
- * `cap sync` plus the bundled offline page that Capacitor shows through
- * `server.errorPath` when the WebView cannot reach the deployment.
+ * `cap sync`. Offline, the service worker serves the last saved page and the
+ * in-app banner reads "Offline — showing old data"; the branded offline page
+ * belongs to the driver app alone.
  */
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.join(root, "out");
-
-const live = process.env.FLASH_CAP_LIVE;
-const appOrigin = live ? new URL(`http://${live}`).origin : "https://scaldive.scalmint.com";
-const originMarker = '<meta name="scaldive-app-origin" content="" />';
-
-const offlineSource = fs.readFileSync(path.join(root, "public", "offline.html"), "utf8");
-if (!offlineSource.includes(originMarker)) {
-  throw new Error(
-    "public/offline.html must keep the scaldive-app-origin meta placeholder for the Capacitor bundle",
-  );
-}
-const offlineHtml = offlineSource.replace(
-  originMarker,
-  `<meta name="scaldive-app-origin" content="${appOrigin}" />`,
-);
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
@@ -45,7 +31,4 @@ fs.writeFileSync(
 </html>
 `,
 );
-fs.writeFileSync(path.join(out, "offline.html"), offlineHtml);
-
 console.log(`Capacitor shell entry written to ${path.join(out, "index.html")}`);
-console.log(`Capacitor offline page written to ${path.join(out, "offline.html")} (${appOrigin})`);

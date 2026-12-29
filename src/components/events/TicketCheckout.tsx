@@ -5,7 +5,12 @@ import { useState, useTransition } from "react";
 
 import { SignInGate } from "@/components/auth/SignInGate";
 import { Icon } from "@/components/flash/Icon";
-import { PaymentMethods, PaymentNote, type PaymentMethodId } from "@/components/flash/PaymentMethods";
+import {
+  FreeTicketBanner,
+  PaymentMethods,
+  PaymentNote,
+  type PaymentMethodId,
+} from "@/components/flash/PaymentMethods";
 import { useToast } from "@/components/flash/ToastProvider";
 import { DateBadge } from "@/components/flash/ui";
 import { bookTicket } from "@/lib/flash/actions";
@@ -42,6 +47,12 @@ export function TicketCheckout({
   const total = subtotal;
   const isFree = total === 0;
 
+  function actionLabel() {
+    if (isPending) return isFree ? "Getting your ticket." : "Holding your ticket.";
+    if (isFree) return quantity === 1 ? "Get ticket" : "Get tickets";
+    return `Pay ${cedis(total)}`;
+  }
+
   function confirm() {
     startTransition(async () => {
       const result = await bookTicket({
@@ -53,6 +64,11 @@ export function TicketCheckout({
 
       if (!result.ok) {
         notify(result.error);
+        return;
+      }
+
+      if (!isFree && !result.data.checkout) {
+        notify("We could not start the payment. Please try again.");
         return;
       }
 
@@ -187,9 +203,7 @@ export function TicketCheckout({
 
       <div className="mt-6 px-5">
         {isFree ? (
-          <p className="text-[13px] leading-relaxed text-muted">
-            This event is free. Your place is confirmed when you reserve it.
-          </p>
+          <FreeTicketBanner />
         ) : (
           <>
             <PaymentMethods value={method} onChange={setMethod} allowCash={false} />
@@ -200,7 +214,7 @@ export function TicketCheckout({
 
       <div className="mt-6 px-5">
         <SignInGate
-          label="Sign in to pay"
+          label={isFree ? "Sign in to get your ticket" : "Sign in to pay"}
           className="flex h-[50px] w-full items-center justify-center rounded-[12px] bg-brand-solid text-[15px] font-bold text-white shadow-brand transition hover:bg-brand-solid-hover"
         >
           <button
@@ -209,7 +223,7 @@ export function TicketCheckout({
             disabled={isPending}
             className="flex h-[50px] w-full items-center justify-center gap-2 rounded-[12px] bg-brand-solid text-[15px] font-bold text-white shadow-brand transition hover:bg-brand-solid-hover active:bg-brand-solid-pressed disabled:opacity-80"
           >
-            {isPending ? "Holding your ticket." : `Pay ${cedis(total)}`}
+            {actionLabel()}
             <Icon name="arrow-right" size={16} />
           </button>
         </SignInGate>

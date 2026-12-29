@@ -107,6 +107,21 @@ export function PaymentMethods({
   );
 }
 
+/** Shown in place of the payment picker when tickets cost nothing. */
+export function FreeTicketBanner() {
+  return (
+    <div className="rounded-[14px] border border-success/25 bg-success-soft p-3.5">
+      <p className="flex items-center gap-2 text-[14px] font-bold text-success-ink">
+        <Icon name="ticket-stub" size={17} />
+        Free ticket — no payment needed
+      </p>
+      <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
+        Grab your place and we&apos;ll add the ticket straight to your wallet.
+      </p>
+    </div>
+  );
+}
+
 /** Kept as a no-op so existing call sites remain valid. */
 export function PaymentNote() {
   return null;

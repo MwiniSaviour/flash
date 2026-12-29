@@ -297,6 +297,9 @@ export async function bookTicket(input: {
 
   const userId = await currentUserId();
   if (!userId) return { ok: false, error: "Sign in to book a ticket." };
+  if (input.paymentMethod === "cash") {
+    return { ok: false, error: "Tickets are paid online only." };
+  }
 
   if (!client) throw new Error("Database is not configured");
 
@@ -333,6 +336,13 @@ export async function bookTicket(input: {
   const reference = mintReference();
   const unitPricePesewas = Math.max(0, Math.round(tier.price * 100));
   const isFree = unitPricePesewas === 0;
+
+  // A paid tier must never be reserved and reported as booked when the payment
+  // provider is unavailable; that would hand out a free ticket for a paid event.
+  if (!isFree && !paystackConfigured()) {
+    return { ok: false, error: "Payments are not configured right now. Please try again later." };
+  }
+
   const settings = await platformSettings();
   const ticketCommission = computeTicketCommission({
     unitPricePesewas,
@@ -407,48 +417,38 @@ export async function bookTicket(input: {
   }
 
   if (!isFree && paystackConfigured()) {
-    if (input.paymentMethod === "cash") {
-      await recordCashCommission({
-        userId,
-        itemsCedis: total,
-        deliveryFeeCedis: 0,
-        selfDelivery: false,
-        ticketId: id,
-      });
-    } else {
-      const checkout = await startCheckout({
-        kind: "ticket",
-        userId,
-        email: identity?.email ?? "",
-        itemsCedis: total,
-        deliveryFeeCedis: 0,
-        selfDelivery: false,
-        ticketId: id,
-      });
+    const checkout = await startCheckout({
+      kind: "ticket",
+      userId,
+      email: identity?.email ?? "",
+      itemsCedis: total,
+      deliveryFeeCedis: 0,
+      selfDelivery: false,
+      ticketId: id,
+    });
 
-      if (!checkout.checkoutUrl) {
-        await client.rpc("release_ticket", { p_ticket_id: id });
-        return { ok: false, error: "We could not start the payment." };
-      }
-
-      return {
-        ok: true,
-        data: {
-          id,
-          reference,
-          total,
-          demo: false,
-          checkoutUrl: checkout.checkoutUrl,
-          checkout: {
-            reference: checkout.reference,
-            accessCode: checkout.accessCode,
-            amountPesewas: checkout.amountPesewas,
-            email: checkout.email,
-            checkoutUrl: checkout.checkoutUrl,
-          },
-        },
-      };
+    if (!checkout.checkoutUrl) {
+      await client.rpc("release_ticket", { p_ticket_id: id });
+      return { ok: false, error: "We could not start the payment." };
     }
+
+    return {
+      ok: true,
+      data: {
+        id,
+        reference,
+        total,
+        demo: false,
+        checkoutUrl: checkout.checkoutUrl,
+        checkout: {
+          reference: checkout.reference,
+          accessCode: checkout.accessCode,
+          amountPesewas: checkout.amountPesewas,
+          email: checkout.email,
+          checkoutUrl: checkout.checkoutUrl,
+        },
+      },
+    };
   }
 
   revalidatePath("/bookings");
@@ -1277,6 +1277,9 @@ export async function bookTicketBatch(input: {
     .filter((line) => line.quantity > 0);
 
   if (lines.length === 0) return { ok: false, error: "Choose at least one ticket." };
+  if (input.paymentMethod === "cash") {
+    return { ok: false, error: "Tickets are paid online only." };
+  }
 
   const client = createAdminClient();
   const userId = await currentUserId();
@@ -1323,6 +1326,12 @@ export async function bookTicketBatch(input: {
     }
 
     const unit = Math.max(0, Math.round(tier.price * 100));
+    // Never reserve a paid ticket when the payment provider is unavailable;
+    // that would leave an unpaid pending ticket or a false success.
+    if (unit > 0 && !paystackConfigured()) {
+      for (const ticketId of made) await client.rpc("release_ticket", { p_ticket_id: ticketId });
+      return { ok: false, error: "Payments are not configured right now. Please try again later." };
+    }
     const commission = computeTicketCommission({
       unitPricePesewas: unit,
       quantity: line.quantity,
@@ -1395,7 +1404,12 @@ export async function bookTicketBatch(input: {
   let checkoutUrl: string | null = null;
   let checkoutIntent: CheckoutIntent | null = null;
 
-  if (total > 0 && paystackConfigured() && input.paymentMethod !== "cash") {
+  if (total > 0 && !paystackConfigured()) {
+    for (const ticketId of made) await client.rpc("release_ticket", { p_ticket_id: ticketId });
+    return { ok: false, error: "Payments are not configured right now. Please try again later." };
+  }
+
+  if (total > 0) {
     const checkout = await startCheckout({
       kind: "ticket",
       userId,
@@ -1405,6 +1419,15 @@ export async function bookTicketBatch(input: {
       selfDelivery: false,
       ticketId: made[0] ?? undefined,
     });
+    // Link every ticket in the basket to the single checkout reference so a
+    // verified charge confirms all of them, not only the first.
+    if (checkout.reference) {
+      await client
+        .from("tickets")
+        .update({ payment_reference: checkout.reference })
+        .in("id", made)
+        .eq("status", "pending");
+    }
     checkoutUrl = checkout.checkoutUrl;
     checkoutIntent = {
       reference: checkout.reference,

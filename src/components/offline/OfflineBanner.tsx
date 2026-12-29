@@ -92,7 +92,7 @@ export function OfflineBanner() {
     >
       <p className="flex min-w-0 items-center gap-2 text-[12.5px] font-semibold leading-snug">
         <Icon name="offline" size={15} className="shrink-0 text-warning" />
-        <span className="truncate">Offline — showing saved data</span>
+        <span className="truncate">Offline — showing old data</span>
       </p>
       <button
         type="button"

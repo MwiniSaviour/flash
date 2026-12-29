@@ -85,13 +85,6 @@ class FakeCache {
 }
 
 function defaultResponse(url: URL, input: FetchInput): Response {
-  if (url.pathname === "/offline.html") {
-    return new Response("<!doctype html><html>offline-shell</html>", {
-      status: 200,
-      headers: { "content-type": "text/html; charset=utf-8" },
-    });
-  }
-
   if (typeof input !== "string" && input.url) {
     const request = input as Partial<WorkerRequest>;
     const headers = request.headers;
@@ -261,16 +254,14 @@ describe("service worker offline caching", () => {
     vi.restoreAllMocks();
   });
 
-  it("precaches the offline shell on install and claims clients on activate", async () => {
+  it("precaches only the app icon on install and claims clients on activate", async () => {
     const worker = createWorker();
 
     await worker.dispatchLifecycle("install");
 
     expect(worker.self.skipWaiting).toHaveBeenCalled();
-    const shell = await worker.caches.open("scaldive-shell-v1");
-    const offline = await shell.match("/offline.html");
-    expect(offline).toBeDefined();
-    expect(await offline!.text()).toContain("offline-shell");
+    const shell = await worker.caches.open("scaldive-shell-v2");
+    expect(await shell.match("/offline.html")).toBeUndefined();
     expect(await shell.match("/icon.svg")).toBeDefined();
 
     await worker.caches.open("scaldive-pages-v0");
@@ -282,7 +273,7 @@ describe("service worker offline caching", () => {
     const names = worker.cacheNames();
     expect(names).not.toContain("scaldive-pages-v0");
     expect(names).toContain("unrelated-cache");
-    expect(names).toContain("scaldive-shell-v1");
+    expect(names).toContain("scaldive-shell-v2");
   });
 
   it("serves a visited page from cache when the network is gone", async () => {
@@ -298,22 +289,26 @@ describe("service worker offline caching", () => {
     expect(await offline!.text()).toContain("page:/events");
   });
 
-  it("falls back to the cached offline page for an unvisited route", async () => {
+  it("shows the last saved page (old data) for an unvisited route instead of an offline page", async () => {
     const worker = createWorker();
-    await worker.dispatchLifecycle("install");
+    await worker.dispatchFetch(worker.navigation("/events"));
     worker.setOnline(false);
 
     const response = await worker.dispatchFetch(worker.navigation("/bookings?tab=upcoming"));
-    expect(await response!.text()).toContain("offline-shell");
+    expect(response?.status).toBe(200);
+    const body = await response!.text();
+    expect(body).toContain("page:/events");
+    expect(body).not.toContain("offline-shell");
   });
 
-  it("returns a branded inline fallback when the shell cache is empty", async () => {
+  it("returns a neutral 503 when no page has been saved yet", async () => {
     const worker = createWorker();
     worker.setOnline(false);
 
     const response = await worker.dispatchFetch(worker.navigation("/events"));
-    expect(response?.headers.get("content-type")).toContain("text/html");
-    expect(await response!.text()).toContain("Reload ScalDive");
+    expect(response?.status).toBe(503);
+    expect(response?.headers.get("content-type")).toContain("text/plain");
+    expect(await response!.text()).not.toContain("Reload ScalDive");
   });
 
   it("matches a cached page when only the query string differs", async () => {
@@ -326,7 +321,7 @@ describe("service worker offline caching", () => {
   });
 
   it.each(["/admin", "/admin/banners", "/dashboard", "/dashboard/events", "/food/checkout", "/sign-in"])(
-    "never caches the private route %s but still offers the offline page",
+    "never caches the private route %s and never serves an offline page",
     async (privatePath) => {
       const worker = createWorker();
       await worker.dispatchLifecycle("install");
@@ -334,12 +329,13 @@ describe("service worker offline caching", () => {
       const online = await worker.dispatchFetch(worker.navigation(privatePath));
       expect(await online!.text()).toContain(`page:${privatePath}`);
 
-      const pages = await worker.caches.open("scaldive-pages-v1");
+      const pages = await worker.caches.open("scaldive-pages-v2");
       expect(await pages.match(`${ORIGIN}${privatePath}`)).toBeUndefined();
 
       worker.setOnline(false);
       const offline = await worker.dispatchFetch(worker.navigation(privatePath));
-      expect(await offline!.text()).toContain("offline-shell");
+      expect(offline?.status).toBe(503);
+      expect(await offline!.text()).not.toContain("offline-shell");
     },
   );
 
@@ -365,7 +361,7 @@ describe("service worker offline caching", () => {
     expect(response).toBeNull();
     expect(worker.fetchCalls()).toBe(0);
 
-    const cache = await worker.caches.open("scaldive-rsc-v1");
+    const cache = await worker.caches.open("scaldive-rsc-v2");
     expect(await cache.match(`${ORIGIN}/dashboard/events`)).toBeUndefined();
   });
 
@@ -417,7 +413,7 @@ describe("service worker offline caching", () => {
       await worker.dispatchFetch(worker.navigation(`/page-${index}`));
     }
 
-    const pages = await worker.caches.open("scaldive-pages-v1");
+    const pages = await worker.caches.open("scaldive-pages-v2");
     const keys = await pages.keys();
     expect(keys).toHaveLength(24);
     expect(keys.map((key) => new URL(key.url).pathname)).toEqual(
@@ -439,17 +435,17 @@ describe("service worker offline caching", () => {
 
     expect(messages).toEqual([{ ok: true }]);
     const names = worker.cacheNames();
-    expect(names).toContain("scaldive-shell-v1");
-    expect(names).toContain("scaldive-static-v1");
-    expect(names).not.toContain("scaldive-pages-v1");
-    expect(names).not.toContain("scaldive-rsc-v1");
+    expect(names).toContain("scaldive-shell-v2");
+    expect(names).toContain("scaldive-static-v2");
+    expect(names).not.toContain("scaldive-pages-v2");
+    expect(names).not.toContain("scaldive-rsc-v2");
   });
 
   it("accepts the clear message as a plain string too", async () => {
     const worker = createWorker();
     await worker.dispatchFetch(worker.navigation("/events"));
     await worker.dispatchMessage("CLEAR_PRIVATE_CACHES");
-    expect(worker.cacheNames()).not.toContain("scaldive-pages-v1");
+    expect(worker.cacheNames()).not.toContain("scaldive-pages-v2");
   });
 
   it("shows ScalDive web-push notifications", async () => {

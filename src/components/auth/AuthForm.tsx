@@ -229,7 +229,7 @@ export function AuthForm({
                       data-field="name"
                       value={name}
                       onChange={(event) => setName(event.target.value)}
-                      placeholder="Saviour Mwini"
+                      placeholder="Enter your name"
                       autoComplete="name"
                       required
                       className={INPUT}

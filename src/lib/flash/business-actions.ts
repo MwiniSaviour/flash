@@ -12,7 +12,12 @@ import {
   type SellerImageContext,
 } from "@/lib/media/seller-images";
 import { publicIdFromUrl } from "@/lib/media/url";
-import { createTransferRecipient, listPaystackBanks } from "@/lib/payments/paystack";
+import {
+  createTransferRecipient,
+  listPaystackBanks,
+  paystackConfigured,
+  requestTransfer,
+} from "@/lib/payments/paystack";
 import { startCommissionCheckout } from "@/lib/payments/service";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -949,7 +954,7 @@ export async function confirmTicket(input: {
 
   const { data: ticket, error: ticketError } = await client
     .from("tickets")
-    .select("id, status, event_id, events!inner(seller_user_id, owner_user_id)")
+    .select("id, status, event_id, quantity, unit_price_pesewas, payment_reference, events!inner(seller_user_id, owner_user_id)")
     .eq("id", input.ticketId)
     .maybeSingle();
 
@@ -965,10 +970,28 @@ export async function confirmTicket(input: {
     return { ok: false, error: "That ticket is not yours to confirm." };
   }
 
+  if (ticket.unit_price_pesewas > 0) {
+    const paymentQuery = ticket.payment_reference
+      ? client
+          .from("payments")
+          .select("amount_pesewas, status")
+          .eq("reference", ticket.payment_reference)
+      : client.from("payments").select("amount_pesewas, status").eq("ticket_id", ticket.id);
+    const { data: payments } = await paymentQuery.in("status", ["success", "cash"]);
+
+    const paid = (payments ?? []).some(
+      (payment) => payment.amount_pesewas >= ticket.unit_price_pesewas * ticket.quantity,
+    );
+    if (!paid) {
+      return { ok: false, error: "This ticket has not been paid for yet." };
+    }
+  }
+
   const { error } = await client
     .from("tickets")
     .update({ status: "confirmed" })
-    .eq("id", input.ticketId);
+    .eq("id", input.ticketId)
+    .eq("status", "pending");
 
   if (error) return { ok: false, error: "We could not confirm that ticket." };
 
@@ -1603,6 +1626,154 @@ export async function saveSettlementDetails(input: {
   return { ok: true, data: { settlement: settlementSummaryFromRow(saved) } };
 }
 
+export type SellerPayoutEntry = {
+  id: string;
+  amountPesewas: number;
+  status: "pending" | "processing" | "paid" | "failed";
+  reason: string;
+  createdAt: string;
+  paidAt: string | null;
+};
+
+export type SellerWithdrawal = {
+  availablePesewas: number;
+  processingPesewas: number;
+  paidPesewas: number;
+  ready: boolean;
+  recent: SellerPayoutEntry[];
+};
+
+type SellerSummaryRow = {
+  available_pesewas: number | string;
+  processing_pesewas: number | string;
+  paid_pesewas: number | string;
+  ready: boolean;
+  recent: {
+    id: string;
+    amount_pesewas: number | string;
+    status: SellerPayoutEntry["status"];
+    reason: string;
+    created_at: string;
+    paid_at: string | null;
+  }[];
+};
+
+function toSellerWithdrawal(row: SellerSummaryRow): SellerWithdrawal {
+  return {
+    availablePesewas: Number(row.available_pesewas ?? 0),
+    processingPesewas: Number(row.processing_pesewas ?? 0),
+    paidPesewas: Number(row.paid_pesewas ?? 0),
+    ready: Boolean(row.ready),
+    recent: (row.recent ?? []).map((entry) => ({
+      id: entry.id,
+      amountPesewas: Number(entry.amount_pesewas ?? 0),
+      status: entry.status,
+      reason: entry.reason ?? "",
+      createdAt: entry.created_at,
+      paidAt: entry.paid_at ?? null,
+    })),
+  };
+}
+
+/** A business's exact withdrawable balance and recent payout states. */
+export async function getSellerWithdrawal(input: {
+  kind: ConsoleKind;
+  businessId: string;
+}): Promise<BusinessResult<SellerWithdrawal>> {
+  const gate = await requireApproved(input.kind, input.businessId);
+  if ("error" in gate) return { ok: false, error: gate.error };
+
+  const client = createAdminClient();
+  if (!client) throw new Error("Database is not configured");
+
+  const { data, error } = await client.rpc("seller_withdrawal_summary", {
+    p_business_id: input.businessId,
+    p_user_id: gate.userId,
+  });
+  if (error) throw error;
+
+  return { ok: true, data: toSellerWithdrawal(data as unknown as SellerSummaryRow) };
+}
+
+/**
+ * Withdraws every pending seller payout for one approved business.
+ *
+ * The database claims the exact expected balance in one locked write before
+ * Paystack is called, so two simultaneous clicks cannot transfer twice and a
+ * failed transfer returns the balance to pending for a safe retry.
+ */
+export async function withdrawSellerBalance(input: {
+  kind: ConsoleKind;
+  businessId: string;
+  expectedAmountPesewas: number;
+}): Promise<BusinessResult<{ amountPesewas: number; transferCode: string | null }>> {
+  const gate = await requireApproved(input.kind, input.businessId);
+  if ("error" in gate) return { ok: false, error: gate.error };
+
+  if (!paystackConfigured()) {
+    return { ok: false, error: "Payouts are not configured right now. Please try again later." };
+  }
+
+  const expected = Number(input.expectedAmountPesewas);
+  if (!Number.isInteger(expected) || expected < 100) {
+    return { ok: false, error: "The minimum withdrawal is GHC1." };
+  }
+
+  const client = createAdminClient();
+  if (!client) throw new Error("Database is not configured");
+
+  const { data: claimed, error: claimError } = await client.rpc("claim_seller_payouts", {
+    p_business_id: input.businessId,
+    p_user_id: gate.userId,
+    p_expected_amount_pesewas: expected,
+  });
+  if (claimError) {
+    return { ok: false, error: claimError.message || "We could not claim your balance." };
+  }
+
+  const amountPesewas = Number((claimed as { amount_pesewas: number }).amount_pesewas);
+  const payoutIds = (claimed as { payout_ids: string[] }).payout_ids ?? [];
+
+  const { data: business } = await client
+    .from("businesses")
+    .select("transfer_recipient_code, name")
+    .eq("id", input.businessId)
+    .eq("user_id", gate.userId)
+    .maybeSingle();
+
+  const recipient = business?.transfer_recipient_code;
+  if (!recipient) {
+    await client.rpc("restore_seller_payouts", {
+      p_payout_ids: payoutIds,
+      p_reason: "Payout account missing",
+    });
+    return { ok: false, error: "Verify a payout account before withdrawing." };
+  }
+
+  const transfer = await requestTransfer({
+    recipient,
+    amountPesewas,
+    reason: `Seller payout — ${business?.name ?? "ScalDive"}`,
+  });
+
+  if (!transfer.ok) {
+    await client.rpc("restore_seller_payouts", {
+      p_payout_ids: payoutIds,
+      p_reason: transfer.message || "Transfer failed",
+    });
+    return { ok: false, error: transfer.message || "We could not send that withdrawal. Please try again." };
+  }
+
+  await client.rpc("complete_seller_payouts", {
+    p_payout_ids: payoutIds,
+    p_transfer_code: transfer.transferCode ?? "",
+    p_recipient_code: recipient,
+  });
+
+  revalidateConsole(input.kind, input.businessId);
+  return { ok: true, data: { amountPesewas, transferCode: transfer.transferCode ?? null } };
+}
+
 /* -------------------------------------------------------------------------- */
 /* Sold-out requests and commission                                           */
 /* -------------------------------------------------------------------------- */
@@ -1764,7 +1935,10 @@ function revalidateConsole(kind: BusinessKind, businessId?: string): void {
   const base = kind === "events" ? "/dashboard/events" : "/dashboard/restaurant";
   revalidatePath("/dashboard");
   revalidatePath(base);
-  if (businessId) revalidatePath(`${base}/${businessId}`);
+  if (businessId) {
+    revalidatePath(`${base}/${businessId}`);
+    revalidatePath(`${base}/${businessId}/settlement`);
+  }
 }
 
 async function ownedKitchen(

@@ -138,6 +138,54 @@ export async function fulfilPayment(payload: PaystackWebhookPayload): Promise<bo
     return false;
   }
 
+  type PendingTicket = {
+    id: string;
+    user_id: string;
+    quantity: number;
+    unit_price_pesewas: number;
+  };
+
+  let ticketsToConfirm: PendingTicket[] = [];
+
+  if (payment.kind === "ticket") {
+    // A single Paystack charge can cover a whole basket: every pending ticket
+    // carrying this payment reference must be covered by the verified amount
+    // and belong to the customer who was charged.
+    const [{ data: linked }, ticketResult] = await Promise.all([
+      client
+        .from("tickets")
+        .select("id, user_id, quantity, unit_price_pesewas")
+        .eq("payment_reference", reference)
+        .eq("status", "pending"),
+      payment.ticket_id
+        ? client
+            .from("tickets")
+            .select("id, user_id, quantity, unit_price_pesewas")
+            .eq("id", payment.ticket_id)
+            .eq("status", "pending")
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+
+    const byId = new Map<string, PendingTicket>();
+    for (const ticket of [...(linked ?? []), ...(ticketResult.data ? [ticketResult.data] : [])]) {
+      byId.set(ticket.id, ticket as PendingTicket);
+    }
+    ticketsToConfirm = [...byId.values()];
+
+    const owed = ticketsToConfirm.reduce(
+      (sum, ticket) => sum + Number(ticket.unit_price_pesewas) * Number(ticket.quantity),
+      0,
+    );
+
+    if (
+      ticketsToConfirm.some((ticket) => ticket.user_id !== payment.user_id) ||
+      owed > payment.amount_pesewas
+    ) {
+      return false;
+    }
+  }
+
   const { error: paidError } = await client
     .from("payments")
     .update({ status: "success", paid_at: new Date().toISOString() })
@@ -155,7 +203,7 @@ export async function fulfilPayment(payload: PaystackWebhookPayload): Promise<bo
       .eq("id", payment.order_id);
   }
 
-  if (payment.ticket_id) {
+  if (ticketsToConfirm.length > 0) {
     await client
       .from("tickets")
       .update({
@@ -163,7 +211,11 @@ export async function fulfilPayment(payload: PaystackWebhookPayload): Promise<bo
         commission_pesewas: payment.commission_pesewas,
         status: "confirmed",
       })
-      .eq("id", payment.ticket_id);
+      .in(
+        "id",
+        ticketsToConfirm.map((ticket) => ticket.id),
+      )
+      .eq("status", "pending");
   }
 
   const refType = payment.order_id
@@ -202,7 +254,7 @@ export async function fulfilPayment(payload: PaystackWebhookPayload): Promise<bo
     const { data: kitchen } = order
       ? await client
           .from("restaurants")
-          .select("owner_user_id")
+          .select("owner_user_id, business_id")
           .eq("id", order.restaurant_id)
           .maybeSingle()
       : { data: null };
@@ -218,7 +270,7 @@ export async function fulfilPayment(payload: PaystackWebhookPayload): Promise<bo
     const { data: event } = ticket
       ? await client
           .from("events")
-          .select("owner_user_id")
+          .select("owner_user_id, business_id")
           .eq("id", ticket.event_id)
           .maybeSingle()
       : { data: null };
@@ -226,6 +278,7 @@ export async function fulfilPayment(payload: PaystackWebhookPayload): Promise<bo
     await client.from("payouts").insert({
       id: `pay_seller_${payment.id}`,
       payment_id: payment.id,
+      business_id: kitchen?.business_id ?? event?.business_id ?? null,
       user_id:
         kitchen?.owner_user_id ?? event?.owner_user_id ?? payment.payer_user_id ?? payment.user_id,
       kind: "seller",

@@ -59,6 +59,8 @@ vi.mock("@/lib/media/cloudinary", () => ({
 }));
 vi.mock("@/lib/payments/paystack", () => ({
   listPaystackBanks: async () => ({ banks: [], momo: [] }),
+  paystackConfigured: () => true,
+  requestTransfer: vi.fn(async () => ({ ok: true, transferCode: "TRF-1" })),
   createTransferRecipient: async (input: unknown) => {
     state.recipientInputs.push(input);
     return state.recipientResult ?? { ok: true, recipientCode: "REC-1" };
@@ -208,6 +210,15 @@ const writes: [string, () => Promise<unknown>][] = [
       actions.archiveBusinesses({
         businessIds: ["biz-1"],
         confirm: true,
+      }),
+  ],
+  [
+    "withdrawSellerBalance",
+    () =>
+      actions.withdrawSellerBalance({
+        kind: "restaurant",
+        businessId: "biz-1",
+        expectedAmountPesewas: 500,
       }),
   ],
 ];
@@ -1390,3 +1401,192 @@ function fakeEditClient(row: Record<string, unknown>) {
   };
   return { client, updates };
 }
+
+describe("seller withdrawals", () => {
+  beforeEach(() => {
+    state.client = null;
+    state.writes = [];
+    state.gateCalls = [];
+    state.missingBusiness = false;
+  });
+
+  function withdrawalClient(options?: {
+    claim?: { amount_pesewas: number; payout_ids: string[] } | null;
+    claimError?: Error | null;
+    recipient?: string | null;
+  }) {
+    const rpcs: { name: string; params: Record<string, unknown> }[] = [];
+    const client = {
+      rpc: async (name: string, params: Record<string, unknown>) => {
+        rpcs.push({ name, params });
+        if (name === "claim_seller_payouts") {
+          return { data: options?.claim ?? null, error: options?.claimError ?? null };
+        }
+        return { data: null, error: null };
+      },
+      from: (table: string) => ({
+        select: () => {
+          const chain = {
+            eq: () => chain,
+            maybeSingle: async () => ({
+              data:
+                table === "businesses"
+                  ? {
+                      transfer_recipient_code: options?.recipient ?? "REC-1",
+                      name: "Ama's Kitchen",
+                    }
+                  : null,
+              error: null,
+            }),
+          };
+          return chain;
+        },
+      }),
+    };
+    return { client, rpcs };
+  }
+
+  it("reports the exact summary scoped to the approved business", async () => {
+    const { client, rpcs } = withdrawalClient();
+    const summary = {
+      available_pesewas: 1500,
+      processing_pesewas: 200,
+      paid_pesewas: 4000,
+      ready: true,
+      recent: [
+        {
+          id: "p-1",
+          amount_pesewas: 1500,
+          status: "pending",
+          reason: "Settlement from a paid purchase",
+          created_at: "2026-12-28T10:00:00.000Z",
+          paid_at: null,
+        },
+      ],
+    };
+    (client as unknown as { rpc: (name: string, params: Record<string, unknown>) => Promise<unknown> }).rpc =
+      async (name, params) => {
+        rpcs.push({ name, params });
+        return { data: summary, error: null };
+      };
+    state.client = client;
+
+    const result = await actions.getSellerWithdrawal({ kind: "restaurant", businessId: "biz-1" });
+
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        availablePesewas: 1500,
+        processingPesewas: 200,
+        paidPesewas: 4000,
+        ready: true,
+        recent: [
+          {
+            id: "p-1",
+            amountPesewas: 1500,
+            status: "pending",
+            reason: "Settlement from a paid purchase",
+            createdAt: "2026-12-28T10:00:00.000Z",
+            paidAt: null,
+          },
+        ],
+      },
+    });
+    expect(rpcs).toEqual([
+      {
+        name: "seller_withdrawal_summary",
+        params: { p_business_id: "biz-1", p_user_id: "user-1" },
+      },
+    ]);
+  });
+
+  it("claims, transfers and completes a withdrawal", async () => {
+    const { client, rpcs } = withdrawalClient({
+      claim: { amount_pesewas: 1500, payout_ids: ["p-1", "p-2"] },
+    });
+    state.client = client;
+
+    const result = await actions.withdrawSellerBalance({
+      kind: "restaurant",
+      businessId: "biz-1",
+      expectedAmountPesewas: 1500,
+    });
+
+    expect(result).toEqual({
+      ok: true,
+      data: { amountPesewas: 1500, transferCode: "TRF-1" },
+    });
+    expect(rpcs.map((entry) => entry.name)).toEqual([
+      "claim_seller_payouts",
+      "complete_seller_payouts",
+    ]);
+    expect(rpcs[0].params).toEqual({
+      p_business_id: "biz-1",
+      p_user_id: "user-1",
+      p_expected_amount_pesewas: 1500,
+    });
+  });
+
+  it("restores the claimed balance when the transfer fails", async () => {
+    const { client, rpcs } = withdrawalClient({
+      claim: { amount_pesewas: 1500, payout_ids: ["p-1"] },
+    });
+    const { requestTransfer } = await import("@/lib/payments/paystack");
+    vi.mocked(requestTransfer).mockResolvedValueOnce({
+      ok: false,
+      message: "Bank unavailable",
+      transferCode: null,
+      status: "failed",
+    });
+    state.client = client;
+
+    const result = await actions.withdrawSellerBalance({
+      kind: "restaurant",
+      businessId: "biz-1",
+      expectedAmountPesewas: 1500,
+    });
+
+    expect(result).toEqual({ ok: false, error: "Bank unavailable" });
+    expect(rpcs.map((entry) => entry.name)).toEqual([
+      "claim_seller_payouts",
+      "restore_seller_payouts",
+    ]);
+    expect(rpcs[1].params).toEqual({
+      p_payout_ids: ["p-1"],
+      p_reason: "Bank unavailable",
+    });
+  });
+
+  it("refuses a stale expected balance before claiming anything", async () => {
+    const { client, rpcs } = withdrawalClient({
+      claimError: new Error("The available balance changed. Refresh and try again."),
+    });
+    state.client = client;
+
+    const result = await actions.withdrawSellerBalance({
+      kind: "restaurant",
+      businessId: "biz-1",
+      expectedAmountPesewas: 1000,
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "The available balance changed. Refresh and try again.",
+    });
+    expect(rpcs.map((entry) => entry.name)).toEqual(["claim_seller_payouts"]);
+  });
+
+  it("does not claim below the minimum withdrawal", async () => {
+    const { client, rpcs } = withdrawalClient();
+    state.client = client;
+
+    const result = await actions.withdrawSellerBalance({
+      kind: "restaurant",
+      businessId: "biz-1",
+      expectedAmountPesewas: 50,
+    });
+
+    expect(result).toEqual({ ok: false, error: "The minimum withdrawal is GHC1." });
+    expect(rpcs).toEqual([]);
+  });
+});

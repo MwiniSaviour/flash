@@ -5,12 +5,17 @@ import { useState, useTransition } from "react";
 
 import { SignInGate } from "@/components/auth/SignInGate";
 import { Icon } from "@/components/flash/Icon";
-import { PaymentMethods, PaymentNote, type PaymentMethodId } from "@/components/flash/PaymentMethods";
+import {
+  FreeTicketBanner,
+  PaymentMethods,
+  PaymentNote,
+  type PaymentMethodId,
+} from "@/components/flash/PaymentMethods";
 import { useToast } from "@/components/flash/ToastProvider";
 import { useCart } from "@/lib/cart";
 import { bookTicketBatch } from "@/lib/flash/actions";
 import { payWithIntent } from "@/lib/payments/inline";
-import { cedis } from "@/lib/flash/format";
+import { cedis, priceLabel } from "@/lib/flash/format";
 import { deliverySrcSet, deliveryUrl } from "@/lib/media/url";
 
 /** The ticket basket: every chosen tier, with its own quantity. */
@@ -23,6 +28,14 @@ export function EventsCheckout() {
 
   const lines = cart.lines.filter((line) => line.kind === "ticket" && line.tierId);
   const total = lines.reduce((sum, line) => sum + line.price * line.quantity, 0);
+  const ticketCount = lines.reduce((sum, line) => sum + line.quantity, 0);
+  const isFree = total <= 0;
+
+  function actionLabel() {
+    if (isPending) return isFree ? "Getting your tickets." : "Holding your tickets.";
+    if (isFree) return ticketCount === 1 ? "Get ticket" : "Get tickets";
+    return `Pay ${cedis(total)}`;
+  }
 
   function checkout() {
     startTransition(async () => {
@@ -33,6 +46,11 @@ export function EventsCheckout() {
 
       if (!result.ok) {
         notify(result.error);
+        return;
+      }
+
+      if (!isFree && !result.data.checkout) {
+        notify("We could not start the payment. Please try again.");
         return;
       }
 
@@ -137,24 +155,30 @@ export function EventsCheckout() {
                   </button>
                 </div>
                 <p className="w-16 shrink-0 text-right text-[13px] font-bold text-ink">
-                  {cedis(line.price * line.quantity)}
+                  {priceLabel(line.price * line.quantity)}
                 </p>
               </li>
             ))}
           </ul>
 
           <div className="mt-6">
-            <PaymentMethods value={method} onChange={setMethod} allowCash={false} />
-            <PaymentNote />
+            {isFree ? (
+              <FreeTicketBanner />
+            ) : (
+              <>
+                <PaymentMethods value={method} onChange={setMethod} allowCash={false} />
+                <PaymentNote />
+              </>
+            )}
           </div>
 
           <div className="mt-6 flex items-center justify-between border-t border-line pt-4">
             <span className="text-[14px] font-semibold text-muted">Total</span>
-            <span className="text-[20px] font-bold tracking-[-0.02em] text-ink">{cedis(total)}</span>
+            <span className="text-[20px] font-bold tracking-[-0.02em] text-ink">{priceLabel(total)}</span>
           </div>
 
           <SignInGate
-            label="Sign in to pay"
+            label={isFree ? "Sign in to get your tickets" : "Sign in to pay"}
             className="mt-4 flex h-[50px] w-full items-center justify-center rounded-[12px] bg-brand-solid text-[15px] font-bold text-white shadow-brand"
           >
             <button
@@ -163,7 +187,7 @@ export function EventsCheckout() {
               disabled={isPending}
               className="mt-4 flex h-[50px] w-full items-center justify-center gap-2 rounded-[12px] bg-brand-solid text-[15px] font-bold text-white shadow-brand disabled:opacity-60"
             >
-              {isPending ? "Holding your tickets." : `Pay ${cedis(total)}`}
+              {actionLabel()}
               <Icon name="arrow-right" size={16} />
             </button>
           </SignInGate>
