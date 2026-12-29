@@ -49,7 +49,8 @@ export async function StorefrontPoster({
           sizes="440px"
           alt={restaurant.image.alt}
           className="h-full w-full object-cover"
-          decoding="async"
+          loading="eager"
+          decoding="sync"
         />
         <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
 

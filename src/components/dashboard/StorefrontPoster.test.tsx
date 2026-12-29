@@ -54,6 +54,14 @@ describe("StorefrontPoster", () => {
     expect(poster.textContent).not.toContain("30 min");
   });
 
+  it("decodes the poster photo synchronously for print", async () => {
+    await renderPoster(baseKitchen);
+
+    expect(screen.getByRole("img", { name: "A plate of fried rice" }).getAttribute("decoding")).toBe(
+      "sync",
+    );
+  });
+
   it("keeps real stats once the kitchen has them", async () => {
     await renderPoster({
       ...baseKitchen,
