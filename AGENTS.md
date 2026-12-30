@@ -56,6 +56,7 @@ npm test           # vitest run
 npm run db:seed    # regenerate supabase/seed.sql from the fixtures
 npm run db:schema  # mirror the latest migration into src/lib/supabase/schema.sql
 npm run db:check   # prove the seed still matches the migration
+npm run db:test    # upgrade a legacy fixture (needs MIGRATION_TEST_DATABASE_URL on local disposable Postgres)
 ```
 
 `apps/mobile` is the Capacitor app (Vite + React), kept for the native port.
@@ -170,6 +171,7 @@ npm run check
 npm test
 npm run build
 npm run db:check
+npm run db:test
 npm run media:check
 ```
 

@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   currentUserId: vi.fn(),
   requireAdmin: vi.fn(),
   createAdminClient: vi.fn(),
+  claimImageUpload: vi.fn(),
+  mediaUpdate: vi.fn(),
   hasCloudinaryEnv: true,
   cloudName: "flash-test",
   cloudinaryFolder: "flash",
@@ -72,6 +74,21 @@ beforeEach(() => {
   mocks.requireAdmin.mockResolvedValue({ id: "admin-1", role: "admin" });
   mocks.upload.mockResolvedValue(ownedResult());
   mocks.destroy.mockResolvedValue(undefined);
+  mocks.claimImageUpload.mockResolvedValue({ data: true, error: null });
+  mocks.mediaUpdate.mockResolvedValue({ error: null });
+  mocks.createAdminClient.mockReturnValue({
+    rpc: mocks.claimImageUpload,
+    from: () => ({
+      update: (payload: unknown) => {
+        mocks.mediaUpdate(payload);
+        return {
+          eq: () => ({
+            eq: async () => ({ error: null }),
+          }),
+        };
+      },
+    }),
+  });
 });
 
 describe("uploadImageAction boundary", () => {
@@ -81,7 +98,7 @@ describe("uploadImageAction boundary", () => {
     bytes[1] = 0xd8;
     bytes[2] = 0xff;
 
-    const result = await uploadImageAction(form(bytes), "cover");
+    const result = await uploadImageAction(form(bytes), "cover", "biz-1");
 
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toMatch(/8 MB/);
@@ -90,7 +107,7 @@ describe("uploadImageAction boundary", () => {
   });
 
   it("rejects a byte/MIME mismatch before any provider call", async () => {
-    const result = await uploadImageAction(form(Buffer.from("<svg onload=alert(1)>")), "dish");
+    const result = await uploadImageAction(form(Buffer.from("<svg onload=alert(1)>")), "dish", "biz-1");
 
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toMatch(/JPEG, PNG, WebP, AVIF or HEIC/);
@@ -100,7 +117,7 @@ describe("uploadImageAction boundary", () => {
   it("rejects missing credentials before reading the session or calling the provider", async () => {
     mocks.hasCloudinaryEnv = false;
 
-    const result = await uploadImageAction(form(jpegBytes()), "cover");
+    const result = await uploadImageAction(form(jpegBytes()), "cover", "biz-1");
 
     expect(result).toMatchObject({ ok: false, demo: true });
     if (!result.ok) {
@@ -112,7 +129,7 @@ describe("uploadImageAction boundary", () => {
   });
 
   it("uploads with the exact incoming transform, webp and never f_auto", async () => {
-    const result = await uploadImageAction(form(jpegBytes()), "cover");
+    const result = await uploadImageAction(form(jpegBytes()), "cover", "biz-1");
 
     expect(result.ok).toBe(true);
     expect(mocks.upload).toHaveBeenCalledTimes(1);
@@ -136,7 +153,21 @@ describe("uploadImageAction boundary", () => {
     expect(options.transformation).toEqual(INCOMING_TRANSFORM);
     expect(options.transformation).not.toHaveProperty("fetch_format");
     expect(JSON.stringify(options)).not.toContain("f_auto");
-    expect(mocks.createAdminClient).not.toHaveBeenCalled();
+    expect(mocks.claimImageUpload).toHaveBeenCalledWith(
+      "claim_image_upload",
+      expect.objectContaining({
+        p_user_id: "user-1",
+        p_business_id: "biz-1",
+        p_kind: "cover",
+      }),
+    );
+    expect(mocks.mediaUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: "stored",
+        public_id: "flash/user-1/cover/abc",
+        url: ownedResult().secure_url,
+      }),
+    );
 
     if (result.ok) {
       expect(result.data.url).toBe(ownedResult().secure_url);
@@ -148,11 +179,13 @@ describe("uploadImageAction boundary", () => {
   it("destroys and rejects an asset returned outside the signed-in uploader's folder", async () => {
     mocks.upload.mockResolvedValue(ownedResult("user-2"));
 
-    const result = await uploadImageAction(form(jpegBytes()), "cover");
+    const result = await uploadImageAction(form(jpegBytes()), "cover", "biz-1");
 
     expect(result.ok).toBe(false);
     expect(mocks.destroy).toHaveBeenCalledWith("flash/user-2/cover/abc", { invalidate: true });
-    expect(mocks.createAdminClient).not.toHaveBeenCalled();
+    expect(mocks.mediaUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "discarded" }),
+    );
   });
 
   it("destroys and rejects a stored master that was not converted to webp", async () => {
@@ -163,11 +196,49 @@ describe("uploadImageAction boundary", () => {
       secure_url: result.secure_url.replace(/\.webp$/, ".jpg"),
     });
 
-    const upload = await uploadImageAction(form(jpegBytes()), "cover");
+    const upload = await uploadImageAction(form(jpegBytes()), "cover", "biz-1");
 
     expect(upload.ok).toBe(false);
     expect(mocks.destroy).toHaveBeenCalledWith("flash/user-1/cover/abc", { invalidate: true });
-    expect(mocks.createAdminClient).not.toHaveBeenCalled();
+    expect(mocks.mediaUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "discarded" }),
+    );
+  });
+
+  it("refuses a seller upload without a business before touching the provider", async () => {
+    const result = await uploadImageAction(form(jpegBytes()), "cover");
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Choose your business before uploading a photo.",
+    });
+    expect(mocks.claimImageUpload).not.toHaveBeenCalled();
+    expect(mocks.upload).not.toHaveBeenCalled();
+  });
+
+  it("refuses an upload when the business claim rejects ownership or quota", async () => {
+    mocks.claimImageUpload.mockResolvedValue({ data: false, error: null });
+
+    const result = await uploadImageAction(form(jpegBytes()), "dish", "biz-other");
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/upload limit|cannot accept photos/i);
+    expect(mocks.claimImageUpload).toHaveBeenCalledWith(
+      "claim_image_upload",
+      expect.objectContaining({ p_business_id: "biz-other", p_kind: "dish" }),
+    );
+    expect(mocks.upload).not.toHaveBeenCalled();
+  });
+
+  it("discards the reserved quota when the provider upload fails", async () => {
+    mocks.upload.mockRejectedValue(new Error("provider down"));
+
+    const result = await uploadImageAction(form(jpegBytes()), "poster", "biz-events");
+
+    expect(result.ok).toBe(false);
+    expect(mocks.mediaUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "discarded" }),
+    );
   });
 });
 

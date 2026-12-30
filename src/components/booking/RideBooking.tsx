@@ -22,13 +22,15 @@ import {
   defaultRideClass,
 } from "@/lib/flash/data/rides";
 import { cedis, distance } from "@/lib/flash/format";
-import { estimateMinutes, haversineKm, type GeoPoint } from "@/lib/flash/geo";
+import type { GeoPoint } from "@/lib/flash/geo";
 import { searchPlaces } from "@/lib/flash/places";
 import { rideFareCedis, type TransportRates } from "@/lib/flash/pricing";
 import { rideClassImage } from "@/lib/flash/ride-class-images";
 
 import type { RideClass, RideQuote, SavedPlace } from "@/lib/flash/types";
 import { cn } from "@/lib/utils";
+
+import { useTripQuote } from "./useTripQuote";
 
 /**
  * Book a ride.
@@ -69,12 +71,11 @@ export function RideBooking({
   const [isPending, startTransition] = useTransition();
   const notify = useToast();
 
-  const distanceKm =
-    pickupPoint && dropoffPoint
-      ? Math.round(haversineKm(pickupPoint, dropoffPoint) * 10) / 10
-      : quote.distanceKm;
-  const durationMinutes = estimateMinutes(distanceKm);
-  const hasDistance = Boolean(pickupPoint && dropoffPoint);
+  const tripQuote = useTripQuote(pickup, dropoff);
+  const hasAddresses = Boolean(pickup.trim() && dropoff.trim());
+  const routeReady = tripQuote.status === "ready";
+  const distanceKm = routeReady ? tripQuote.distanceKm : 0;
+  const durationMinutes = routeReady ? tripQuote.durationMinutes : 0;
   const fareFor = (item: RideClass, partySize = passengers) =>
     rideFareCedis(item.id, distanceKm, rates, partySize);
 
@@ -230,7 +231,6 @@ export function RideBooking({
             <p className="mt-1 text-[14px] font-semibold text-ink">{dropoff}</p>
             <p className="mt-2 text-[12px] text-muted">
               {distance(distanceKm)} · about {durationMinutes} min
-              {pickupPoint && dropoffPoint ? "" : " · estimate from the demo route"}
             </p>
             {pickupPoint && dropoffPoint ? (
               <LiveMap from={pickupPoint} to={dropoffPoint} className="mt-3 h-40 w-full rounded-[12px]" />
@@ -286,7 +286,7 @@ export function RideBooking({
               {selected.name} · {passengers === 1 ? "1 passenger" : `${passengers} passengers`}
             </p>
             <p className="text-[17px] font-bold tracking-[-0.02em] text-ink">
-              {hasDistance ? cedis(fareFor(selected)) : "--"}
+              {routeReady ? cedis(fareFor(selected)) : "--"}
             </p>
           </div>
           <SignInGate
@@ -296,14 +296,18 @@ export function RideBooking({
             <button
               type="button"
               onClick={request}
-              disabled={!hasDistance || searching || isPending}
+              disabled={!routeReady || searching || isPending}
               className="ml-auto inline-flex h-[48px] flex-1 items-center justify-center gap-2 rounded-[12px] bg-brand-solid text-[15px] font-bold text-white shadow-brand transition hover:bg-brand-solid-hover active:bg-brand-solid-pressed disabled:opacity-80"
             >
-              {!hasDistance
+              {!hasAddresses
                 ? "Add pick-up & drop-off"
-                : searching || isPending
-                  ? "Finding a rider."
-                  : `Request ${selected.name}`}
+                : tripQuote.status === "loading"
+                  ? "Checking fare"
+                  : tripQuote.status === "error"
+                    ? "Route unavailable"
+                    : searching || isPending
+                      ? "Finding a rider."
+                      : `Request ${selected.name}`}
               {searching || isPending ? (
                 <Icon name="timer" size={16} />
               ) : (
@@ -401,9 +405,13 @@ export function RideBooking({
 
         <div className="mt-2 flex items-center gap-2 text-[12.5px] text-muted">
           <Icon name="route" size={15} className="text-muted-soft" />
-          {hasDistance
+          {routeReady
             ? `${distance(distanceKm)} · about ${durationMinutes} minutes · fare includes the distance`
-            : "Add a pick-up and drop-off to see the fare"}
+            : tripQuote.status === "error"
+              ? tripQuote.error
+              : hasAddresses
+                ? "Checking the route and fare…"
+                : "Add a pick-up and drop-off to see the fare"}
         </div>
 
         <ul className="mt-3 space-y-2.5">
@@ -464,10 +472,10 @@ export function RideBooking({
 
                   <span className="shrink-0 text-right">
                     <span className="block text-[15px] font-bold tracking-[-0.01em] text-ink">
-                      {hasDistance ? cedis(fareFor(item)) : "--"}
+                      {routeReady ? cedis(fareFor(item)) : "--"}
                     </span>
                     <span className="mt-0.5 block text-[11.5px] text-muted">
-                      {hasDistance ? `${durationMinutes} min` : "--"}
+                      {routeReady ? `${durationMinutes} min` : "--"}
                     </span>
                   </span>
                 </button>

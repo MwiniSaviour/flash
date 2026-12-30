@@ -7,7 +7,7 @@ import { Icon } from "@/components/flash/Icon";
 import type { Schedule } from "@/components/flash/SchedulePicker";
 import { LocationFields } from "@/components/flash/LocationFields";
 import { LiveMap } from "@/components/flash/LiveMap";
-import { estimateMinutes, haversineKm, type GeoPoint } from "@/lib/flash/geo";
+import type { GeoPoint } from "@/lib/flash/geo";
 import { SchedulePicker, scheduleInstant, scheduleLabel } from "@/components/flash/SchedulePicker";
 import { SegmentedControl } from "@/components/flash/SegmentedControl";
 import { Sheet } from "@/components/flash/Sheet";
@@ -19,7 +19,6 @@ import { sendParcel } from "@/lib/flash/actions";
 import { payWithIntent } from "@/lib/payments/inline";
 import {
   MAX_PARCELS,
-  parcelQuote,
   parcelSizes,
   parcelTypes,
   quoteParcel,
@@ -31,6 +30,8 @@ import { searchPlaces } from "@/lib/flash/places";
 import { parcelFareCedis, type TransportRates } from "@/lib/flash/pricing";
 import type { SavedPlace } from "@/lib/flash/types";
 import { cn } from "@/lib/utils";
+
+import { useTripQuote } from "./useTripQuote";
 
 /**
  * Send a parcel.
@@ -63,16 +64,19 @@ export function ParcelBooking({
   const [phone, setPhone] = useState("");
   const [details, setDetails] = useState("");
   const [method, setMethod] = useState<PaymentMethodId>("momo");
-  const [sent, setSent] = useState<{ trackingNumber: string; demo: boolean } | null>(null);
+  const [sent, setSent] = useState<{
+    trackingNumber: string;
+    demo: boolean;
+    price: number;
+  } | null>(null);
   const [isPending, startTransition] = useTransition();
   const notify = useToast();
 
-  const distanceKm =
-    pickupPoint && dropoffPoint
-      ? Math.round(haversineKm(pickupPoint, dropoffPoint) * 10) / 10
-      : parcelQuote.distanceKm;
-  const durationMinutes = estimateMinutes(distanceKm, 24);
-  const hasDistance = Boolean(pickupPoint && dropoffPoint);
+  const tripQuote = useTripQuote(pickup, dropoff);
+  const hasAddresses = Boolean(pickup.trim() && dropoff.trim());
+  const routeReady = tripQuote.status === "ready";
+  const distanceKm = routeReady ? tripQuote.distanceKm : 0;
+  const durationMinutes = routeReady ? tripQuote.durationMinutes : 0;
   const quote = quoteParcel(type, size, distanceKm, rates);
   const sizeMultiplier = parcelSizes.find((entry) => entry.id === size)?.multiplier ?? 1;
   // Every parcel is charged on its own, so the count is what moves the price.
@@ -136,7 +140,11 @@ export function ParcelBooking({
       }
 
       const complete = () => {
-        setSent({ trackingNumber: result.data.trackingNumber, demo: result.data.demo });
+        setSent({
+          trackingNumber: result.data.trackingNumber,
+          demo: result.data.demo,
+          price: result.data.price,
+        });
       };
 
       if (result.data.checkout) {
@@ -210,7 +218,7 @@ export function ParcelBooking({
             </div>
             <div className="mt-1.5 flex items-center justify-between gap-3">
               <span className="text-[12px] text-muted">Price</span>
-              <span className="text-[12.5px] font-semibold text-ink">{cedis(total)}</span>
+              <span className="text-[12.5px] font-semibold text-ink">{cedis(sent.price)}</span>
             </div>
           </div>
 
@@ -243,7 +251,7 @@ export function ParcelBooking({
               {type.name} · {quantity === 1 ? "1 parcel" : `${quantity} parcels`}
             </p>
             <p className="text-[17px] font-bold tracking-[-0.02em] text-ink">
-              {hasDistance ? cedis(total) : "--"}
+              {routeReady ? cedis(total) : "--"}
             </p>
           </div>
           <SignInGate
@@ -253,14 +261,18 @@ export function ParcelBooking({
             <button
               type="button"
               onClick={dispatch}
-              disabled={!hasDistance || isPending}
+              disabled={!routeReady || isPending}
               className="ml-auto inline-flex h-[48px] flex-1 items-center justify-center gap-2 rounded-[12px] bg-brand-solid text-[15px] font-bold text-white shadow-brand transition hover:bg-brand-solid-hover active:bg-brand-solid-pressed disabled:opacity-80"
             >
-              {!hasDistance
+              {!hasAddresses
                 ? "Add pick-up & drop-off"
-                : isPending
-                  ? "Booking a courier."
-                  : "Send parcel"}
+                : tripQuote.status === "loading"
+                  ? "Checking fare"
+                  : tripQuote.status === "error"
+                    ? "Route unavailable"
+                    : isPending
+                      ? "Booking a courier."
+                      : "Send parcel"}
               <Icon name="arrow-right" size={16} />
             </button>
           </SignInGate>
@@ -298,6 +310,11 @@ export function ParcelBooking({
       {dropoffLookup === "unresolved" ? (
         <p role="alert" className="mt-2 text-[12.5px] text-brand-ink">
           We could not find that saved destination. Search for it above and pick a match.
+        </p>
+      ) : null}
+      {tripQuote.status === "error" ? (
+        <p role="alert" className="mt-2 text-[12.5px] text-brand-ink">
+          {tripQuote.error}
         </p>
       ) : null}
 
@@ -378,7 +395,7 @@ export function ParcelBooking({
 
                   <span className="shrink-0 text-right">
                     <span className="block text-[14px] font-bold text-ink">
-                      {hasDistance
+                      {routeReady
                         ? cedis(parcelFareCedis(item.fareFactor, sizeMultiplier, distanceKm, rates))
                         : "--"}
                       {quantity > 1 ? (
@@ -386,7 +403,7 @@ export function ParcelBooking({
                       ) : null}
                     </span>
                     <span className="mt-0.5 block text-[11.5px] text-muted">
-                      {hasDistance ? `${durationMinutes} min` : "--"}
+                      {routeReady ? `${durationMinutes} min` : "--"}
                     </span>
                   </span>
                 </button>
@@ -455,18 +472,26 @@ export function ParcelBooking({
               tone={schedule.mode === "later" ? "warning" : "success"}
               icon={schedule.mode === "later" ? "calendar" : "clock"}
             >
-              {schedule.mode === "later" ? "Scheduled" : `${quote.etaMinutes} min`}
+              {schedule.mode === "later" ? "Scheduled" : routeReady ? `${quote.etaMinutes} min` : "--"}
             </StatusBadge>
           </div>
 
           <div className="mt-3 flex items-center justify-between gap-3 border-t border-line/80 pt-3">
             <span className="flex items-center gap-1.5 text-[12.5px] text-muted">
               <Icon name="route" size={14} className="text-muted-soft" />
-              {distance(quote.distanceKm)} · {quote.durationMinutes} min
+              {routeReady
+                ? `${distance(distanceKm)} · ${durationMinutes} min`
+                : tripQuote.status === "error"
+                  ? tripQuote.error
+                  : hasAddresses
+                    ? "Checking the route and fare…"
+                    : "Add pick-up and drop-off"}
             </span>
             <span className="text-right">
-              <span className="block text-[15px] font-bold text-ink">{cedis(total)}</span>
-              {quantity > 1 ? (
+              <span className="block text-[15px] font-bold text-ink">
+                {routeReady ? cedis(total) : "--"}
+              </span>
+              {routeReady && quantity > 1 ? (
                 <span className="mt-0.5 block text-[11.5px] text-muted">
                   {quantity} × {cedis(quote.price)}
                 </span>

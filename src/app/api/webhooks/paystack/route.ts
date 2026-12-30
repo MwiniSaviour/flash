@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 import { getEnv } from "@/lib/env";
 import { verifyHubSignature } from "@/lib/payments/hub-signature";
-import { fulfilPayment } from "@/lib/payments/service";
+import { fulfilPayment, reconcilePayoutTransfer } from "@/lib/payments/service";
 import {
   paystackConfigured,
   paystackKey,
@@ -79,17 +79,16 @@ export async function POST(request: Request) {
         .from("paystack_events")
         .update({ status: fulfilled ? "processed" : "ignored" })
         .eq("id", eventId);
-    } else if (payload.event === "transfer.success" || payload.event === "transfer.failed") {
-      const code = payload.data?.transfer_code ?? "";
-      if (code) {
-        await client
-          .from("payouts")
-          .update({
-            status: payload.event === "transfer.success" ? "paid" : "failed",
-            paid_at: payload.event === "transfer.success" ? new Date().toISOString() : null,
-          })
-          .eq("transfer_code", code);
-      }
+    } else if (
+      payload.event === "transfer.success" ||
+      payload.event === "transfer.failed" ||
+      payload.event === "transfer.reversed"
+    ) {
+      await reconcilePayoutTransfer({
+        event: payload.event,
+        transferCode: payload.data?.transfer_code,
+        reference: payload.data?.reference,
+      });
       await client.from("paystack_events").update({ status: "processed" }).eq("id", eventId);
     } else {
       await client.from("paystack_events").update({ status: "ignored" }).eq("id", eventId);

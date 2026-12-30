@@ -85,12 +85,14 @@ export function SellerProducts({
   restaurants,
   kinds,
   eventsBusinessId = "",
+  restaurantBusinessId = "",
 }: {
   userId: string;
   events: Event[];
   restaurants: Restaurant[];
   kinds: ConsoleKind[];
   eventsBusinessId?: string;
+  restaurantBusinessId?: string;
 }) {
   const router = useRouter();
   const tabs = PRODUCT_TABS.filter((tab) => kinds.includes(tab.owned));
@@ -224,6 +226,14 @@ export function SellerProducts({
       {editing ? (
         <RecordDrawer
           userId={userId}
+          businessId={
+            kind === "event"
+              ? editing.id
+                ? (events.find((event) => event.id === String(editing.id))?.businessId ??
+                  eventsBusinessId)
+                : eventsBusinessId
+              : restaurantBusinessId
+          }
           title={
             editing.id
               ? kind === "event"

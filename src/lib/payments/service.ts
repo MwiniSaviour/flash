@@ -31,6 +31,17 @@ export type CheckoutStart = {
   demo: boolean;
 };
 
+export type TicketPaymentLine = {
+  ticketId: string;
+  eventId?: string | null;
+  sellerUserId?: string | null;
+  businessId?: string | null;
+  quantity: number;
+  unitPricePesewas: number;
+  commissionPesewas: number;
+  sellerNetPesewas: number;
+};
+
 function pesewas(cedis: number): number {
   return Math.max(0, Math.round(cedis * 100));
 }
@@ -47,6 +58,8 @@ export async function startCheckout(input: {
   ticketId?: string;
   rideId?: string;
   parcelId?: string;
+  businessId?: string | null;
+  ticketLines?: TicketPaymentLine[];
 }): Promise<CheckoutStart> {
   if (!paystackConfigured()) {
     return { reference: "", checkoutUrl: null, accessCode: null, amountPesewas: 0, email: "", demo: true };
@@ -55,14 +68,19 @@ export async function startCheckout(input: {
   const client = createAdminClient();
   if (!client) throw new Error("Database is not configured");
 
-  const commission = computeCommission({
-    itemsPesewas: pesewas(input.itemsCedis),
-    deliveryFeePesewas: pesewas(input.deliveryFeeCedis),
-    selfDelivery: input.selfDelivery,
-    settings: await platformSettings(),
-  });
+  const ticketLines = (input.ticketLines ?? []).filter((line) => line.quantity > 0);
+  const commission =
+    input.kind === "ticket" && ticketLines.length > 0
+      ? commissionFromTicketLines(ticketLines)
+      : computeCommission({
+          itemsPesewas: pesewas(input.itemsCedis),
+          deliveryFeePesewas: pesewas(input.deliveryFeeCedis),
+          selfDelivery: input.selfDelivery,
+          settings: await platformSettings(),
+        });
 
   const reference = newReference();
+  const firstTicketId = ticketLines[0]?.ticketId ?? input.ticketId ?? null;
 
   const { error } = await client.from("payments").insert({
     id: reference,
@@ -76,12 +94,35 @@ export async function startCheckout(input: {
     seller_net_pesewas: commission.sellerNetPesewas,
     driver_pesewas: commission.driverPesewas,
     order_id: input.orderId ?? null,
-    ticket_id: input.ticketId ?? null,
+    ticket_id: firstTicketId,
     ride_id: input.rideId ?? null,
     parcel_id: input.parcelId ?? null,
+    business_id: input.businessId ?? null,
   });
 
   if (error) throw error;
+
+  if (input.kind === "ticket" && ticketLines.length > 0) {
+    const { error: linesError } = await client.from("payment_ticket_lines").insert(
+      ticketLines.map((line) => ({
+        payment_id: reference,
+        ticket_id: line.ticketId,
+        event_id: line.eventId ?? null,
+        business_id: line.businessId ?? null,
+        seller_user_id: line.sellerUserId ?? null,
+        quantity: line.quantity,
+        unit_price_pesewas: line.unitPricePesewas,
+        line_total_pesewas: line.unitPricePesewas * line.quantity,
+        commission_pesewas: line.commissionPesewas,
+        seller_net_pesewas: line.sellerNetPesewas,
+      })),
+    );
+
+    if (linesError) {
+      await client.from("payments").update({ status: "failed" }).eq("id", reference);
+      throw linesError;
+    }
+  }
 
   const result = await initPaystackTransaction({
     amountPesewas: commission.totalChargedPesewas,
@@ -106,6 +147,30 @@ export async function startCheckout(input: {
   };
 }
 
+function commissionFromTicketLines(lines: TicketPaymentLine[]) {
+  const items = lines.reduce(
+    (total, line) => total + Math.max(0, Math.round(line.unitPricePesewas)) * line.quantity,
+    0,
+  );
+  const goodsPesewas = lines.reduce(
+    (total, line) => total + Math.max(0, Math.round(line.commissionPesewas)),
+    0,
+  );
+  const sellerNetPesewas = lines.reduce(
+    (total, line) => total + Math.max(0, Math.round(line.sellerNetPesewas)),
+    0,
+  );
+
+  return {
+    goodsPesewas,
+    deliveryPesewas: 0,
+    totalPesewas: goodsPesewas,
+    sellerNetPesewas,
+    driverPesewas: 0,
+    totalChargedPesewas: items,
+  };
+}
+
 /**
  * Marks a verified charge as paid and creates the held payout rows.
  * Idempotent: a second webhook delivery does nothing.
@@ -126,7 +191,12 @@ export async function fulfilPayment(payload: PaystackWebhookPayload): Promise<bo
     .maybeSingle();
 
   if (error) throw error;
-  if (!payment || payment.status === "success") return false;
+  if (!payment) return false;
+
+  if (payment.status === "success") {
+    if (!payment.order_id) await releaseTicketSellerPayouts(client, payment.id);
+    return false;
+  }
 
   // Never trust the webhook alone: verify against Paystack and check the amount.
   const verified = await verifyPaystackTransaction(reference);
@@ -138,84 +208,22 @@ export async function fulfilPayment(payload: PaystackWebhookPayload): Promise<bo
     return false;
   }
 
-  type PendingTicket = {
-    id: string;
-    user_id: string;
-    quantity: number;
-    unit_price_pesewas: number;
+  const { data: fulfilment, error: fulfilError } = await client.rpc("fulfil_payment", {
+    p_reference: reference,
+  });
+  if (fulfilError) throw fulfilError;
+
+  const result = (fulfilment ?? {}) as {
+    fulfilled?: boolean;
+    reason?: string;
+    payment_id?: string;
   };
 
-  let ticketsToConfirm: PendingTicket[] = [];
-
-  if (payment.kind === "ticket") {
-    // A single Paystack charge can cover a whole basket: every pending ticket
-    // carrying this payment reference must be covered by the verified amount
-    // and belong to the customer who was charged.
-    const [{ data: linked }, ticketResult] = await Promise.all([
-      client
-        .from("tickets")
-        .select("id, user_id, quantity, unit_price_pesewas")
-        .eq("payment_reference", reference)
-        .eq("status", "pending"),
-      payment.ticket_id
-        ? client
-            .from("tickets")
-            .select("id, user_id, quantity, unit_price_pesewas")
-            .eq("id", payment.ticket_id)
-            .eq("status", "pending")
-            .maybeSingle()
-        : Promise.resolve({ data: null }),
-    ]);
-
-    const byId = new Map<string, PendingTicket>();
-    for (const ticket of [...(linked ?? []), ...(ticketResult.data ? [ticketResult.data] : [])]) {
-      byId.set(ticket.id, ticket as PendingTicket);
+  if (!result.fulfilled) {
+    if (result.reason === "already_paid" && !payment.order_id) {
+      await releaseTicketSellerPayouts(client, result.payment_id ?? payment.id);
     }
-    ticketsToConfirm = [...byId.values()];
-
-    const owed = ticketsToConfirm.reduce(
-      (sum, ticket) => sum + Number(ticket.unit_price_pesewas) * Number(ticket.quantity),
-      0,
-    );
-
-    if (
-      ticketsToConfirm.some((ticket) => ticket.user_id !== payment.user_id) ||
-      owed > payment.amount_pesewas
-    ) {
-      return false;
-    }
-  }
-
-  const { error: paidError } = await client
-    .from("payments")
-    .update({ status: "success", paid_at: new Date().toISOString() })
-    .eq("id", payment.id);
-
-  if (paidError) throw paidError;
-
-  if (payment.order_id) {
-    await client
-      .from("orders")
-      .update({
-        payment_reference: reference,
-        commission_pesewas: payment.commission_pesewas,
-      })
-      .eq("id", payment.order_id);
-  }
-
-  if (ticketsToConfirm.length > 0) {
-    await client
-      .from("tickets")
-      .update({
-        payment_reference: reference,
-        commission_pesewas: payment.commission_pesewas,
-        status: "confirmed",
-      })
-      .in(
-        "id",
-        ticketsToConfirm.map((ticket) => ticket.id),
-      )
-      .eq("status", "pending");
+    return false;
   }
 
   const refType = payment.order_id
@@ -240,71 +248,34 @@ export async function fulfilPayment(payload: PaystackWebhookPayload): Promise<bo
     void notifyCompletion({ userId: payment.user_id, refType, refId, reference });
   }
 
-  // Both payouts are held until delivery is confirmed. A ticket has no driver,
-  // so its seller payout can be released immediately.
-  if (payment.seller_net_pesewas > 0) {
-    const { data: order } = payment.order_id
-      ? await client
-          .from("orders")
-          .select("restaurant_id")
-          .eq("id", payment.order_id)
-          .maybeSingle()
-      : { data: null };
-
-    const { data: kitchen } = order
-      ? await client
-          .from("restaurants")
-          .select("owner_user_id, business_id")
-          .eq("id", order.restaurant_id)
-          .maybeSingle()
-      : { data: null };
-
-    const { data: ticket } = payment.ticket_id
-      ? await client
-          .from("tickets")
-          .select("event_id")
-          .eq("id", payment.ticket_id)
-          .maybeSingle()
-      : { data: null };
-
-    const { data: event } = ticket
-      ? await client
-          .from("events")
-          .select("owner_user_id, business_id")
-          .eq("id", ticket.event_id)
-          .maybeSingle()
-      : { data: null };
-
-    await client.from("payouts").insert({
-      id: `pay_seller_${payment.id}`,
-      payment_id: payment.id,
-      business_id: kitchen?.business_id ?? event?.business_id ?? null,
-      user_id:
-        kitchen?.owner_user_id ?? event?.owner_user_id ?? payment.payer_user_id ?? payment.user_id,
-      kind: "seller",
-      amount_pesewas: payment.seller_net_pesewas,
-      status: payment.order_id ? "pending" : "processing",
-      reason: "Settlement from a paid purchase",
-    });
-  }
-
-  if (payment.driver_pesewas > 0) {
-    await client.from("payouts").insert({
-      id: `pay_driver_${payment.id}`,
-      payment_id: payment.id,
-      user_id: "driver",
-      kind: "driver",
-      amount_pesewas: payment.driver_pesewas,
-      status: "pending",
-      reason: "Delivery fee, released on confirmation",
-    });
-  }
-
-  if (!payment.order_id && payment.seller_net_pesewas > 0) {
-    await releasePayout(`pay_seller_${payment.id}`, null);
+  if (!payment.order_id) {
+    await releaseTicketSellerPayouts(client, result.payment_id ?? payment.id);
   }
 
   return true;
+}
+
+async function releaseTicketSellerPayouts(
+  client: AdminClient,
+  paymentId: string,
+): Promise<void> {
+  const { data: payouts, error } = await client
+    .from("payouts")
+    .select("id, status")
+    .eq("payment_id", paymentId)
+    .eq("kind", "seller")
+    .eq("status", "pending");
+
+  if (error) throw error;
+
+  for (const payout of payouts ?? []) {
+    await releasePayout(payout.id, null);
+  }
+}
+
+export function payoutTransferReference(payoutId: string): string {
+  const safe = payoutId.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 80);
+  return `sld-payout-${safe}`;
 }
 
 /** Releases a single held payout through Paystack. */
@@ -319,51 +290,123 @@ async function releasePayout(payoutId: string, recipient: string | null): Promis
     .maybeSingle();
 
   if (error) throw error;
-  if (!payout || payout.status === "paid" || payout.status === "processing") return false;
+  if (!payout || payout.status !== "pending") return false;
 
   const code =
     recipient ??
-    (payout.kind === "seller"
-      ? await sellerRecipient(client, payout.user_id)
-      : await driverRecipient(client, payout.payment_id));
+    (payout.recipient_code ||
+      (payout.kind === "seller"
+        ? await sellerRecipient(client, payout.user_id, payout.business_id ?? null)
+        : await driverRecipient(client, payout.payment_id)));
 
   if (!code) return false;
 
-  await client
+  const reference = payoutTransferReference(payoutId);
+  const { data: claimed, error: claimError } = await client
     .from("payouts")
-    .update({ status: "processing", recipient_code: code })
-    .eq("id", payoutId);
+    .update({ status: "processing", recipient_code: code, transfer_reference: reference })
+    .eq("id", payoutId)
+    .eq("status", "pending")
+    .select("id")
+    .maybeSingle();
 
-  const transfer = await requestTransfer({
-    recipient: code,
-    amountPesewas: payout.amount_pesewas,
-    reason: payout.reason || "ScalDive payout",
-  });
+  if (claimError) throw claimError;
+  if (!claimed) return false;
+
+  let transfer: Awaited<ReturnType<typeof requestTransfer>>;
+  try {
+    transfer = await requestTransfer({
+      recipient: code,
+      amountPesewas: payout.amount_pesewas,
+      reason: payout.reason || "ScalDive payout",
+      reference,
+    });
+  } catch {
+    // The provider may have accepted the transfer even though the request did
+    // not return. Keep the claimed row for webhook reconciliation.
+    console.error("[payments] transfer request failed");
+    return false;
+  }
 
   if (!transfer.ok) {
-    await client.from("payouts").update({ status: "failed" }).eq("id", payoutId);
+    await client
+      .from("payouts")
+      .update({ status: "failed" })
+      .eq("id", payoutId)
+      .eq("status", "processing");
     return false;
   }
 
   await client
     .from("payouts")
-    .update({ status: "paid", transfer_code: transfer.transferCode ?? "", paid_at: new Date().toISOString() })
-    .eq("id", payoutId);
+    .update({ transfer_code: transfer.transferCode ?? "" })
+    .eq("id", payoutId)
+    .eq("status", "processing");
 
   return true;
 }
 
+/**
+ * Applies Paystack transfer webhooks to the payout ledger. A paid payout is
+ * terminal: late failed/reversed events never downgrade it.
+ */
+export async function reconcilePayoutTransfer(input: {
+  event: string;
+  transferCode?: string;
+  reference?: string;
+}): Promise<boolean> {
+  const client = createAdminClient();
+  if (!client) throw new Error("Database is not configured");
+
+  const success = input.event === "transfer.success";
+  const failed = input.event === "transfer.failed" || input.event === "transfer.reversed";
+  if (!success && !failed) return false;
+
+  const patch = success
+    ? { status: "paid", paid_at: new Date().toISOString() }
+    : { status: "failed", paid_at: null };
+
+  const updateWhere = async (column: "transfer_code" | "transfer_reference", value: string) => {
+    const { data, error } = await client
+      .from("payouts")
+      .update(patch)
+      .eq(column, value)
+      .in("status", ["pending", "processing"])
+      .select("id");
+    if (error) throw error;
+    return Array.isArray(data) ? data.length > 0 : Boolean(data);
+  };
+
+  if (input.transferCode) {
+    const updated = await updateWhere("transfer_code", input.transferCode);
+    if (updated || !input.reference) return updated;
+  }
+
+  if (input.reference) {
+    return updateWhere("transfer_reference", input.reference);
+  }
+
+  return false;
+}
+
 type AdminClient = NonNullable<ReturnType<typeof createAdminClient>>;
 
-async function sellerRecipient(client: AdminClient, userId: string): Promise<string | null> {
-  const { data: business } = await client
-    .from("businesses")
-    .select("transfer_recipient_code")
-    .eq("user_id", userId)
-    .eq("settlement_verified", true)
-    .maybeSingle();
+async function sellerRecipient(
+  client: AdminClient,
+  userId: string,
+  businessId: string | null,
+): Promise<string | null> {
+  if (businessId) {
+    const { data: business } = await client
+      .from("businesses")
+      .select("transfer_recipient_code")
+      .eq("id", businessId)
+      .eq("user_id", userId)
+      .eq("settlement_verified", true)
+      .maybeSingle();
 
-  if (business?.transfer_recipient_code) return business.transfer_recipient_code;
+    if (business?.transfer_recipient_code) return business.transfer_recipient_code;
+  }
 
   const { data: profile } = await client
     .from("profiles")
@@ -479,37 +522,35 @@ export async function confirmDelivery(input: {
   const client = createAdminClient();
   if (!client) throw new Error("Database is not configured");
 
-  const { data: order, error } = await client
-    .from("orders")
-    .select("id, user_id, delivery_confirmed_at")
-    .eq("id", input.orderId)
-    .maybeSingle();
-
+  const { data, error } = await client.rpc("confirm_order_delivery", {
+    p_order_id: input.orderId,
+    p_user_id: input.userId,
+  });
   if (error) throw error;
-  if (!order || order.user_id !== input.userId) {
+
+  const result = (data ?? {}) as { ok?: boolean; reason?: string };
+  if (!result.ok) {
+    if (result.reason === "not_delivered") {
+      return { ok: false, error: "That order has not been delivered yet." };
+    }
     return { ok: false, error: "That order is not yours." };
   }
 
-  if (!order.delivery_confirmed_at) {
-    await client
-      .from("orders")
-      .update({ delivery_confirmed_at: new Date().toISOString(), status: "delivered" })
-      .eq("id", order.id);
-  }
-
-  const { data: payment } = await client
+  const { data: payment, error: paymentError } = await client
     .from("payments")
     .select("id, status")
-    .eq("order_id", order.id)
+    .eq("order_id", input.orderId)
     .maybeSingle();
+  if (paymentError) throw paymentError;
 
   if (!payment || payment.status !== "success") return { ok: true };
 
-  const { data: payouts } = await client
+  const { data: payouts, error: payoutsError } = await client
     .from("payouts")
     .select("id")
     .eq("payment_id", payment.id)
     .eq("status", "pending");
+  if (payoutsError) throw payoutsError;
 
   for (const payout of payouts ?? []) {
     await releasePayout(payout.id, null);
@@ -528,6 +569,7 @@ export async function recordCashCommission(input: {
   ticketId?: string;
   rideId?: string;
   parcelId?: string;
+  businessId?: string | null;
 }): Promise<void> {
   const client = createAdminClient();
   if (!client) throw new Error("Database is not configured");
@@ -561,6 +603,7 @@ export async function recordCashCommission(input: {
     ticket_id: input.ticketId ?? null,
     ride_id: input.rideId ?? null,
     parcel_id: input.parcelId ?? null,
+    business_id: input.businessId ?? null,
     paid_at: new Date().toISOString(),
   });
 
@@ -574,8 +617,8 @@ export async function payoutCaller(): Promise<string | null> {
 
 /**
  * Starts a Paystack charge for a commission the planner owes (typically a free
- * event). The payment row already carries the amount and the payer; only the
- * hosted checkout URL is created here.
+ * event). The payment row already carries the amount, reference and payer; the
+ * same pending reference is reused so an old checkout URL cannot be stranded.
  */
 export async function startCommissionCheckout(input: {
   paymentId: string;
@@ -595,13 +638,20 @@ export async function startCommissionCheckout(input: {
   if (payment.status === "success") {
     return { ok: false, checkoutUrl: null, error: "That commission is already settled." };
   }
+  if (payment.status !== "pending") {
+    return { ok: false, checkoutUrl: null, error: "That charge can no longer be paid." };
+  }
 
   const amount = Number(payment.amount_pesewas);
   if (!Number.isFinite(amount) || amount <= 0) {
     return { ok: false, checkoutUrl: null, error: "There is no commission to pay." };
   }
 
-  const reference = newReference();
+  const reference = String(payment.reference ?? "").trim();
+  if (!reference) {
+    return { ok: false, checkoutUrl: null, error: "That charge is missing its reference." };
+  }
+
   const result = await initPaystackTransaction({
     amountPesewas: amount,
     email: input.email,
@@ -611,11 +661,6 @@ export async function startCommissionCheckout(input: {
   if (!result.ok || !result.checkoutUrl) {
     return { ok: false, checkoutUrl: null, error: result.message || "Payment could not start." };
   }
-
-  await client
-    .from("payments")
-    .update({ reference, status: "pending" })
-    .eq("id", input.paymentId);
 
   return { ok: true, checkoutUrl: result.checkoutUrl };
 }

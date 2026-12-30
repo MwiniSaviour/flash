@@ -3,8 +3,9 @@
 import { requireAdmin } from "@/lib/admin/auth";
 import { currentUserId } from "@/lib/auth/server";
 import { hasCloudinaryEnv } from "@/lib/env";
-import { uploadImage, type ImageUploadKind } from "@/lib/media/cloudinary";
+import { destroyImage, uploadImage, type ImageUploadKind } from "@/lib/media/cloudinary";
 import { MAX_IMAGE_BYTES, validateImageUpload } from "@/lib/media/validate";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 import type { UploadedImage } from "./cloudinary";
 
@@ -12,10 +13,13 @@ import type { UploadedImage } from "./cloudinary";
  * The one upload action.
  *
  * The browser hands over a File, never a credential. The server checks the
- * bytes, signs the upload to Cloudinary and returns the stored public URL.
- * Seller photo fields (cover, dish, poster) use the signed-in user's folder;
- * admin promo flyers use the admin's folder and require the admin gate.
+ * bytes, claims a seller quota slot against an owned approved business, signs
+ * the upload to Cloudinary and returns the stored public URL. Seller photo
+ * fields (cover, dish, poster) use the signed-in user's folder; admin promo
+ * flyers use the admin's folder and require the admin gate.
  */
+
+const SELLER_UPLOAD_DAILY_LIMIT = 20;
 
 export type UploadResult =
   | { ok: true; data: UploadedImage }
@@ -24,6 +28,7 @@ export type UploadResult =
 export async function uploadImageAction(
   formData: FormData,
   kind: ImageUploadKind,
+  businessId?: string,
 ): Promise<UploadResult> {
   const promo = kind === "promo";
 
@@ -45,6 +50,9 @@ export async function uploadImageAction(
   } else {
     userId = await currentUserId();
     if (!userId) return { ok: false, error: "Sign in to upload a photo." };
+    if (!businessId?.trim()) {
+      return { ok: false, error: "Choose your business before uploading a photo." };
+    }
   }
 
   const file = formData.get("file");
@@ -62,10 +70,77 @@ export async function uploadImageAction(
   const validation = validateImageUpload(bytes, file.type);
   if (!validation.ok) return { ok: false, error: validation.error };
 
+  let uploadId: string | null = null;
+  let client: ReturnType<typeof createAdminClient> = null;
+
+  if (!promo) {
+    client = createAdminClient();
+    if (!client) {
+      return {
+        ok: false,
+        error: "Photo uploads are unavailable right now. A photo is required to save; try again once uploads are connected.",
+        demo: true,
+      };
+    }
+
+    uploadId = `upl_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
+    const { data: allowed, error: claimError } = await client.rpc("claim_image_upload", {
+      p_id: uploadId,
+      p_user_id: userId,
+      p_business_id: businessId!.trim(),
+      p_kind: kind,
+      p_limit: SELLER_UPLOAD_DAILY_LIMIT,
+    });
+
+    if (claimError) {
+      return {
+        ok: false,
+        error: "We could not verify your business for this upload. Try again.",
+      };
+    }
+    if (allowed !== true) {
+      return {
+        ok: false,
+        error: "You have reached today's photo upload limit or this business cannot accept photos.",
+      };
+    }
+  }
+
+  const discard = async () => {
+    if (!client || !uploadId || !userId) return;
+    await client
+      .from("media_uploads")
+      .update({ status: "discarded" })
+      .eq("id", uploadId)
+      .eq("user_id", userId);
+  };
+
   try {
     const data = await uploadImage(bytes, validation.format, userId, kind);
+
+    if (!promo && client && uploadId && userId) {
+      const { error: storeError } = await client
+        .from("media_uploads")
+        .update({
+          status: "stored",
+          public_id: data.publicId,
+          url: data.url,
+          bytes: data.bytes,
+          stored_at: new Date().toISOString(),
+        })
+        .eq("id", uploadId)
+        .eq("user_id", userId);
+
+      if (storeError) {
+        await destroyImage(data.publicId);
+        await discard();
+        return { ok: false, error: "We could not save that photo. Try again." };
+      }
+    }
+
     return { ok: true, data };
   } catch (error) {
+    await discard();
     return {
       ok: false,
       error: error instanceof Error ? error.message : "The photo could not be uploaded.",

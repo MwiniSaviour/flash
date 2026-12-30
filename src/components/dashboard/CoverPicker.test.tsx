@@ -77,7 +77,7 @@ describe("CoverPicker", () => {
 
     render(
       <ToastProvider>
-        <CoverPicker userId="user-1" kitchen={kitchen} canUpload />
+        <CoverPicker userId="user-1" businessId="biz-1" kitchen={kitchen} canUpload />
       </ToastProvider>,
     );
 

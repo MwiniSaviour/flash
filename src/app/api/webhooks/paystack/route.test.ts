@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => {
     updateEq,
     from,
     fulfilPayment: vi.fn(),
+    reconcilePayoutTransfer: vi.fn(),
     createAdminClient: vi.fn(() => ({ from })),
   };
 });
@@ -35,6 +36,7 @@ vi.mock("@/lib/payments/paystack", async () => {
 });
 vi.mock("@/lib/payments/service", () => ({
   fulfilPayment: mocks.fulfilPayment,
+  reconcilePayoutTransfer: mocks.reconcilePayoutTransfer,
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: mocks.createAdminClient,
@@ -47,22 +49,26 @@ const body = JSON.stringify({
   data: { id: 123, reference: "FLP-1", status: "success", amount: 1000 },
 });
 
-function hubHeader(secret = "hub_secret", timestamp = Date.now()): string {
+function hubHeader(
+  secret = "hub_secret",
+  timestamp = Date.now(),
+  raw = body,
+): string {
   const v1 = createHmac("sha256", secret)
-    .update(`${timestamp}.${body}`)
+    .update(`${timestamp}.${raw}`)
     .digest("hex");
   return `t=${timestamp},v1=${v1}`;
 }
 
-function paystackHeader(secret = "sk_test"): string {
-  return createHmac("sha512", secret).update(body).digest("hex");
+function paystackHeader(secret = "sk_test", raw = body): string {
+  return createHmac("sha512", secret).update(raw).digest("hex");
 }
 
-function request(headers: Record<string, string>): Request {
+function request(headers: Record<string, string>, raw = body): Request {
   return new Request("http://localhost/api/webhooks/paystack", {
     method: "POST",
     headers: { "content-type": "application/json", ...headers },
-    body,
+    body: raw,
   });
 }
 
@@ -72,6 +78,7 @@ beforeEach(() => {
   mocks.insert.mockResolvedValue({ error: null });
   mocks.updateEq.mockResolvedValue({ error: null });
   mocks.fulfilPayment.mockResolvedValue(true);
+  mocks.reconcilePayoutTransfer.mockResolvedValue(true);
 });
 
 describe("Paystack webhook as a shared hub subscriber", () => {
@@ -110,5 +117,29 @@ describe("Paystack webhook as a shared hub subscriber", () => {
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ received: true });
     expect(mocks.fulfilPayment).toHaveBeenCalledTimes(1);
+  });
+
+  it("reconciles transfer.success, transfer.failed and transfer.reversed through the ledger", async () => {
+    for (const event of ["transfer.success", "transfer.failed", "transfer.reversed"]) {
+      const raw = JSON.stringify({
+        event,
+        data: {
+          id: `${event}-1`,
+          reference: "sld-payout-pay_seller_pay-1",
+          transfer_code: "TRF-1",
+          status: "success",
+        },
+      });
+      const response = await POST(
+        request({ "x-paystack-signature": paystackHeader("sk_test", raw) }, raw),
+      );
+
+      expect(response.status).toBe(200);
+      expect(mocks.reconcilePayoutTransfer).toHaveBeenLastCalledWith({
+        event,
+        transferCode: "TRF-1",
+        reference: "sld-payout-pay_seller_pay-1",
+      });
+    }
   });
 });

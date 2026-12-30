@@ -30,16 +30,19 @@ import { cancelDeliveryAction } from "./actions";
 
 function clientWith(row: unknown) {
   const update = vi.fn();
+  const updates: { table: string; payload: Record<string, unknown> }[] = [];
   return {
     update,
+    updates,
     client: {
-      from: () => ({
+      from: (table: string) => ({
         select: () => ({
           eq: () => ({
             eq: () => ({ maybeSingle: async () => ({ data: row, error: null }) }),
           }),
         }),
         update: (patch: Record<string, unknown>) => {
+          updates.push({ table, payload: patch });
           update(patch);
           return { eq: () => ({ eq: async () => ({ error: null }) }) };
         },
@@ -79,7 +82,7 @@ describe("cancelDeliveryAction", () => {
   });
 
   it("cancels the dispatch job before marking the local ride cancelled", async () => {
-    const { client, update } = clientWith({
+    const { client, update, updates } = clientWith({
       id: "ride-1",
       user_id: "user-1",
       status: "requested",
@@ -95,6 +98,7 @@ describe("cancelDeliveryAction", () => {
 
     expect(mocks.cancelDispatchJob).toHaveBeenCalledWith("job-1");
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ status: "cancelled" }));
+    expect(updates).toContainEqual({ table: "payments", payload: { status: "failed" } });
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/track");
   });
 });

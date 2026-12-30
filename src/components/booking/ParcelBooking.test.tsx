@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import type { ReactNode } from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   searchPlaces: vi.fn(),
+  quoteTrip: vi.fn(),
 }));
 
 vi.mock("@/components/auth/SignInGate", () => ({
@@ -15,6 +16,7 @@ vi.mock("@/components/flash/ToastProvider", () => ({
 }));
 vi.mock("@/lib/flash/actions", () => ({
   sendParcel: vi.fn(),
+  quoteTrip: mocks.quoteTrip,
 }));
 vi.mock("@/lib/payments/inline", () => ({
   payWithIntent: vi.fn(),
@@ -36,12 +38,14 @@ vi.mock("@/components/flash/LocationFields", () => ({
     dropoff,
     savedPlaces,
     onPickupChange,
+    onDropoffChange,
     onSavedPlace,
   }: {
     pickup: string;
     dropoff: string;
     savedPlaces?: Array<{ id: string; label: string; detail: string }>;
     onPickupChange: (value: string, point?: { lat: number; lng: number }) => void;
+    onDropoffChange: (value: string, point?: { lat: number; lng: number }) => void;
     onSavedPlace?: (place: { id: string; label: string; detail: string }) => void;
   }) => (
     <div
@@ -59,6 +63,15 @@ vi.mock("@/components/flash/LocationFields", () => ({
         }}
       >
         Use saved destination
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          onPickupChange("Oxford Street", { lat: 10.0623, lng: -2.5054 });
+          onDropoffChange("Labadi Beach", { lat: 10.1523, lng: -2.5054 });
+        }}
+      >
+        Use demo route
       </button>
     </div>
   ),
@@ -80,9 +93,17 @@ import { demoTransportRates } from "@/lib/flash/pricing";
 
 import { ParcelBooking } from "./ParcelBooking";
 
+beforeEach(() => {
+  mocks.quoteTrip.mockResolvedValue({
+    ok: true,
+    data: { distanceKm: 10, durationMinutes: 33 },
+  });
+});
+
 afterEach(() => {
   cleanup();
   mocks.searchPlaces.mockReset();
+  mocks.quoteTrip.mockReset();
 });
 
 describe("ParcelBooking saved destinations", () => {
@@ -116,5 +137,23 @@ describe("ParcelBooking saved destinations", () => {
       expect(within(screen.getByTestId("sheet-footer")).getByText("Send parcel")).toBeTruthy();
     });
     expect(screen.getByTestId("location-fields").dataset.dropoff).toBe("Labadi Beach, Accra");
+  });
+
+  it("uses the server-resolved distance for the price instead of the selected point", async () => {
+    mocks.quoteTrip.mockResolvedValue({
+      ok: true,
+      data: { distanceKm: 4, durationMinutes: 19 },
+    });
+    render(
+      <ParcelBooking savedPlaces={[]} rates={demoTransportRates} onClose={() => {}} />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Use demo route" }));
+
+    const footer = screen.getByTestId("sheet-footer");
+    await waitFor(() => {
+      expect(within(footer).getByText("GHC4")).toBeTruthy();
+    });
+    expect(within(footer).queryByText("GHC10")).toBeNull();
   });
 });

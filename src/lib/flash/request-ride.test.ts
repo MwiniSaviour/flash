@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   client: null as unknown,
@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   notifyPurchaseConfirmed: vi.fn(),
   startCheckout: vi.fn(),
   revalidatePath: vi.fn(),
+  paystackConfigured: false,
   settings: {
     goodsCommissionBps: 300,
     selfDeliveryGoodsCommissionBps: 500,
@@ -52,7 +53,9 @@ vi.mock("@/lib/payments/service", () => ({
   recordCashCommission: vi.fn(),
   startCheckout: mocks.startCheckout,
 }));
-vi.mock("@/lib/payments/paystack", () => ({ paystackConfigured: () => false }));
+vi.mock("@/lib/payments/paystack", () => ({
+  paystackConfigured: () => mocks.paystackConfigured,
+}));
 vi.mock("@/lib/payments/commission", () => ({
   computeTicketCommission: vi.fn(),
   platformSettings: async () => mocks.settings,
@@ -61,7 +64,7 @@ vi.mock("./profile", () => ({
   ensureProfile: async () => ({ name: "Rider", email: "rider@example.com" }),
 }));
 
-import { requestRide } from "./actions";
+import { quoteTrip, requestRide } from "./actions";
 
 function clientWithRideClass() {
   return {
@@ -105,10 +108,23 @@ function clientWithRideClass() {
   };
 }
 
+function photonResponse(lat: number, lng: number) {
+  return {
+    ok: true,
+    json: async () => ({
+      features: [{ geometry: { coordinates: [lng, lat] } }],
+    }),
+  };
+}
+
+const PICKUP = { lat: 10.0623, lng: -2.5054 };
+const DROPOFF = { lat: 10.1523, lng: -2.5054 };
+
 beforeEach(() => {
   mocks.client = clientWithRideClass();
   mocks.inserted = [];
   mocks.updates = [];
+  mocks.paystackConfigured = false;
   mocks.createDispatchJob.mockReset();
   mocks.notifyPurchaseConfirmed.mockReset();
   mocks.startCheckout.mockReset();
@@ -119,17 +135,61 @@ beforeEach(() => {
     requestType: "ride",
     fare: 17,
   });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      const query = new URL(url).searchParams.get("q") ?? "";
+      return query.includes("Labadi") ? photonResponse(DROPOFF.lat, DROPOFF.lng) : photonResponse(PICKUP.lat, PICKUP.lng);
+    }),
+  );
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("quoteTrip", () => {
+  it("returns the server-geocoded distance and duration for both addresses", async () => {
+    const result = await quoteTrip({ pickup: "Oxford Street", dropoff: "Labadi Beach" });
+
+    expect(result).toEqual({
+      ok: true,
+      data: { distanceKm: 10, durationMinutes: 24 },
+    });
+  });
+
+  it("rejects empty addresses without calling the geocoder", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await quoteTrip({ pickup: " ", dropoff: "Labadi Beach" });
+
+    expect(result.ok).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("refuses to quote a route when the server cannot geocode both addresses", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => ({ features: [] }) })),
+    );
+
+    const result = await quoteTrip({ pickup: "Nowhere", dropoff: "Elsewhere" });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/could not find/i);
+  });
 });
 
 describe("requestRide passenger fare", () => {
-  it("charges the server total for every passenger and does not let the dispatch quote undercut it", async () => {
+  it("charges the server total for every passenger from server-geocoded addresses, ignoring client points", async () => {
     const result = await requestRide({
       rideClass: "flash-xl",
       passengers: 20,
       pickup: "Oxford Street",
       dropoff: "Labadi Beach",
       pickupPoint: { lat: 10.0623, lng: -2.5054 },
-      dropoffPoint: { lat: 10.1523, lng: -2.5054 },
+      dropoffPoint: { lat: 10.0624, lng: -2.5054 },
+      distanceKm: 0.1,
+      durationMinutes: 1,
       phone: "0200000000",
       paymentMethod: "pod",
     });
@@ -139,12 +199,85 @@ describe("requestRide passenger fare", () => {
       ride_class: "flash-xl",
       passengers: 20,
       price: 340,
+      distance_km: 10,
     });
     expect(mocks.notifyPurchaseConfirmed).toHaveBeenCalledWith(
       expect.objectContaining({ total: 340 }),
     );
     expect(mocks.createDispatchJob).toHaveBeenCalledWith(
-      expect.objectContaining({ note: "20 passengers" }),
+      expect.objectContaining({
+        note: "20 passengers",
+        pickup: expect.objectContaining({ lat: PICKUP.lat, lng: PICKUP.lng }),
+        dropoff: expect.objectContaining({ lat: DROPOFF.lat, lng: DROPOFF.lng }),
+      }),
+    );
+  });
+
+  it("refuses to price a trip when the server cannot geocode both addresses", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => ({ features: [] }) })),
+    );
+
+    const result = await requestRide({
+      rideClass: "flash-xl",
+      passengers: 1,
+      pickup: "Nowhere",
+      dropoff: "Elsewhere",
+      distanceKm: 1,
+      phone: "0200000000",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/could not find/i);
+    expect(mocks.inserted).toEqual([]);
+    expect(mocks.createDispatchJob).not.toHaveBeenCalled();
+  });
+
+  it("refuses to book a ride whose server-geocoded points are too close", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => photonResponse(PICKUP.lat, PICKUP.lng)),
+    );
+
+    const result = await requestRide({
+      rideClass: "flash-xl",
+      passengers: 1,
+      pickup: "Oxford Street",
+      dropoff: "Oxford Street",
+      phone: "0200000000",
+    });
+
+    expect(result.ok).toBe(false);
+    expect(mocks.inserted).toEqual([]);
+  });
+
+  it("does not start checkout when dispatch handoff fails and reports the booking cancelled", async () => {
+    mocks.paystackConfigured = true;
+    mocks.createDispatchJob.mockRejectedValue(new Error("engine down"));
+    mocks.startCheckout.mockResolvedValue({
+      reference: "PAY-1",
+      checkoutUrl: "https://checkout.paystack.test/abc",
+      accessCode: "acc",
+      amountPesewas: 3800,
+      email: "rider@example.com",
+      demo: false,
+    });
+
+    const result = await requestRide({
+      rideClass: "flash-xl",
+      passengers: 1,
+      pickup: "Oxford Street",
+      dropoff: "Labadi Beach",
+      phone: "0200000000",
+      paymentMethod: "momo",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain("Nothing was charged.");
+    expect(mocks.startCheckout).not.toHaveBeenCalled();
+    expect(mocks.updates).toContainEqual(
+      expect.objectContaining({ status: "cancelled" }),
     );
   });
 });

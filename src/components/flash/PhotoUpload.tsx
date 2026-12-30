@@ -19,11 +19,13 @@ export function PhotoUpload({
   kind,
   label,
   value,
+  businessId,
   onChange,
 }: {
   kind: "cover" | "dish" | "poster";
   label: string;
   value: string;
+  businessId?: string;
   onChange: (url: string) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -37,7 +39,7 @@ export function PhotoUpload({
 
     const formData = new FormData();
     formData.set("file", file);
-    const result = await uploadImageAction(formData, kind);
+    const result = await uploadImageAction(formData, kind, businessId);
 
     setBusy(false);
 

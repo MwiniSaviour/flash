@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   updateWrites: [] as { table: string; payload: Record<string, unknown> }[],
   updateError: null as Error | null,
   rpcCalls: [] as { name: string; args: Record<string, unknown> }[],
+  commissionCalls: [] as { paymentId: string; email: string }[],
   rpcResult: null as unknown,
   rpcError: null as { message: string } | null,
   imageCommits: [] as {
@@ -75,15 +76,19 @@ vi.mock("@/lib/media/cloudinary", () => ({
 }));
 vi.mock("@/lib/payments/paystack", () => ({
   listPaystackBanks: async () => ({ banks: [], momo: [] }),
+  newReference: () => "SD-TEST-REF",
   paystackConfigured: () => true,
-  requestTransfer: vi.fn(async () => ({ ok: true, transferCode: "TRF-1" })),
+  requestTransfer: vi.fn(async () => ({ ok: true, transferCode: "TRF-1", status: "success" })),
   createTransferRecipient: async (input: unknown) => {
     state.recipientInputs.push(input);
     return state.recipientResult ?? { ok: true, recipientCode: "REC-1" };
   },
 }));
 vi.mock("@/lib/payments/service", () => ({
-  startCommissionCheckout: async () => ({ ok: true, checkoutUrl: null }),
+  startCommissionCheckout: async (input: { paymentId: string; email: string }) => {
+    state.commissionCalls.push(input);
+    return { ok: true, checkoutUrl: null };
+  },
 }));
 
 import * as actions from "./business-actions";
@@ -1597,13 +1602,72 @@ describe("seller withdrawals", () => {
     });
     expect(rpcs.map((entry) => entry.name)).toEqual([
       "claim_seller_payouts",
-      "complete_seller_payouts",
+      "record_seller_payout_result",
     ]);
     expect(rpcs[0].params).toEqual({
       p_business_id: "biz-1",
       p_user_id: "user-1",
       p_expected_amount_pesewas: 1500,
+      p_transfer_reference: "SD-TEST-REF",
     });
+    expect(rpcs[1].params).toEqual({
+      p_payout_ids: ["p-1", "p-2"],
+      p_transfer_code: "TRF-1",
+      p_recipient_code: "REC-1",
+      p_paid: true,
+    });
+  });
+
+  it("leaves a pending transfer processing until the webhook settles it", async () => {
+    const { client, rpcs } = withdrawalClient({
+      claim: { amount_pesewas: 1500, payout_ids: ["p-1"] },
+    });
+    const { requestTransfer } = await import("@/lib/payments/paystack");
+    vi.mocked(requestTransfer).mockResolvedValueOnce({
+      ok: true,
+      message: "Transfer queued",
+      transferCode: "TRF-1",
+      status: "pending",
+    });
+    state.client = client;
+
+    const result = await actions.withdrawSellerBalance({
+      kind: "restaurant",
+      businessId: "biz-1",
+      expectedAmountPesewas: 1500,
+    });
+
+    expect(result).toEqual({
+      ok: true,
+      data: { amountPesewas: 1500, transferCode: "TRF-1" },
+    });
+    expect(rpcs.map((entry) => entry.name)).toEqual([
+      "claim_seller_payouts",
+      "record_seller_payout_result",
+    ]);
+    expect(rpcs[1].params).toMatchObject({ p_paid: false, p_transfer_code: "TRF-1" });
+  });
+
+  it("keeps an ambiguous transfer processing so its saved reference can reconcile it", async () => {
+    const { client, rpcs } = withdrawalClient({
+      claim: { amount_pesewas: 1500, payout_ids: ["p-1"] },
+    });
+    const { requestTransfer } = await import("@/lib/payments/paystack");
+    vi.mocked(requestTransfer).mockRejectedValueOnce(new Error("network down"));
+    state.client = client;
+
+    const result = await actions.withdrawSellerBalance({
+      kind: "restaurant",
+      businessId: "biz-1",
+      expectedAmountPesewas: 1500,
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "We could not confirm that withdrawal. Check your payout history before trying again.",
+    });
+    expect(rpcs.map((entry) => entry.name)).toEqual(["claim_seller_payouts"]);
+    expect(rpcs[0].params).toMatchObject({ p_transfer_reference: "SD-TEST-REF" });
   });
 
   it("restores the claimed balance when the transfer fails", async () => {
@@ -1667,5 +1731,91 @@ describe("seller withdrawals", () => {
 
     expect(result).toEqual({ ok: false, error: "The minimum withdrawal is GHC1." });
     expect(rpcs).toEqual([]);
+  });
+});
+
+describe("payCommission", () => {
+  beforeEach(() => {
+    state.client = null;
+    state.gateCalls = [];
+    state.commissionCalls = [];
+  });
+
+  it("refuses a charge that belongs to another business", async () => {
+    const client = {
+      from: () => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({
+              data: {
+                id: "pay-1",
+                payer_user_id: "user-1",
+                business_id: "biz-2",
+                status: "pending",
+              },
+              error: null,
+            }),
+          }),
+        }),
+      }),
+    };
+    state.client = client;
+
+    const result = await actions.payCommission({ paymentId: "pay-1", businessId: "biz-1" });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "That charge does not belong to your business.",
+    });
+    expect(state.commissionCalls).toEqual([]);
+  });
+});
+describe("order status transitions", () => {
+  function orderClient(status: string) {
+    const updates: { table: string; payload: Record<string, unknown> }[] = [];
+    const client = {
+      from: (table: string) => ({
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () =>
+              table === "orders"
+                ? { data: { id: "ord-1", status, restaurant_id: "rst-1" }, error: null }
+                : { data: { seller_user_id: "user-1", owner_user_id: "user-1" }, error: null },
+          }),
+        }),
+        update: (payload: Record<string, unknown>) => ({
+          eq: async () => {
+            updates.push({ table, payload });
+            return { error: null };
+          },
+        }),
+      }),
+    };
+    return { client, updates };
+  }
+
+  beforeEach(() => {
+    state.gateCalls = [];
+    state.missingBusiness = false;
+  });
+
+  it("refuses to complete an order the kitchen has not accepted", async () => {
+    const { client, updates } = orderClient("awaiting confirmation");
+    state.client = client;
+
+    const result = await actions.completeOrder({ orderId: "ord-1" });
+
+    expect(result).toEqual({ ok: false, error: "Accept the order before completing it." });
+    expect(updates).toEqual([]);
+  });
+
+  it("refuses to reopen a delivered order", async () => {
+    const { client, updates } = orderClient("delivered");
+    state.client = client;
+
+    const result = await actions.confirmOrder({ orderId: "ord-1" });
+
+    expect(result).toEqual({ ok: false, error: "That order has already been delivered." });
+    expect(updates).toEqual([]);
   });
 });

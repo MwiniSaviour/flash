@@ -20,10 +20,12 @@ import { deliverySrcSet, deliveryUrl } from "@/lib/media/url";
  */
 export function CoverPicker({
   userId,
+  businessId,
   kitchen,
   canUpload = false,
 }: {
   userId: string;
+  businessId: string;
   kitchen: Restaurant;
   canUpload?: boolean;
 }) {
@@ -93,6 +95,7 @@ export function CoverPicker({
             kind="cover"
             label={cover ? "Replace cover photo" : "Upload a cover photo"}
             value={cover}
+            businessId={businessId}
             onChange={setCover}
           />
         </div>

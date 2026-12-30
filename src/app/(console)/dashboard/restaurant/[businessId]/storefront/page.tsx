@@ -40,6 +40,7 @@ export default async function RestaurantStorefrontPage({
       <div className="no-print mt-6">
         <CoverPicker
           userId={kitchen.ownerId ?? ""}
+          businessId={businessId}
           kitchen={kitchen}
           canUpload={hasCloudinaryEnv()}
         />

@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import type { ReactNode } from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   searchPlaces: vi.fn(),
+  quoteTrip: vi.fn(),
 }));
 
 vi.mock("@/components/auth/SignInGate", () => ({
@@ -15,6 +16,7 @@ vi.mock("@/components/flash/ToastProvider", () => ({
 }));
 vi.mock("@/lib/flash/actions", () => ({
   requestRide: vi.fn(),
+  quoteTrip: mocks.quoteTrip,
 }));
 vi.mock("@/lib/payments/inline", () => ({
   payWithIntent: vi.fn(),
@@ -92,9 +94,17 @@ import { demoTransportRates } from "@/lib/flash/pricing";
 
 import { RideBooking } from "./RideBooking";
 
+beforeEach(() => {
+  mocks.quoteTrip.mockResolvedValue({
+    ok: true,
+    data: { distanceKm: 10, durationMinutes: 14 },
+  });
+});
+
 afterEach(() => {
   cleanup();
   mocks.searchPlaces.mockReset();
+  mocks.quoteTrip.mockReset();
 });
 
 function renderBooking(
@@ -184,11 +194,13 @@ describe("RideBooking vehicle choices", () => {
     expect(classButton("Minibus").hasAttribute("disabled")).toBe(true);
   });
 
-  it("charges the fare for every passenger and updates the total", () => {
+  it("charges the fare for every passenger and updates the total", async () => {
     renderBooking();
     fireEvent.click(screen.getByRole("button", { name: "Use demo route" }));
 
-    expect(within(classButton("Keke")).getByText("GHC10")).toBeTruthy();
+    await waitFor(() => {
+      expect(within(classButton("Keke")).getByText("GHC10")).toBeTruthy();
+    });
 
     const input = screen.getByLabelText("Number of passengers") as HTMLInputElement;
     fireEvent.change(input, { target: { value: "20" } });
@@ -199,5 +211,37 @@ describe("RideBooking vehicle choices", () => {
     const footer = screen.getByTestId("sheet-footer");
     expect(within(footer).getByText(/20 passengers/)).toBeTruthy();
     expect(within(footer).getByText("GHC340")).toBeTruthy();
+  });
+
+  it("uses the server-resolved distance for the fare instead of the selected point", async () => {
+    mocks.quoteTrip.mockResolvedValue({
+      ok: true,
+      data: { distanceKm: 4, durationMinutes: 12 },
+    });
+    renderBooking();
+    fireEvent.click(screen.getByRole("button", { name: "Use demo route" }));
+
+    const footer = screen.getByTestId("sheet-footer");
+    await waitFor(() => {
+      expect(within(footer).getByText("GHC4")).toBeTruthy();
+    });
+    expect(within(footer).queryByText("GHC10")).toBeNull();
+  });
+
+  it("blocks booking when the server cannot price the route", async () => {
+    mocks.quoteTrip.mockResolvedValue({
+      ok: false,
+      error: "We could not find that pick-up or drop-off. Search and pick a matching address.",
+    });
+    renderBooking();
+    fireEvent.click(screen.getByRole("button", { name: "Use demo route" }));
+
+    const footer = screen.getByTestId("sheet-footer");
+    await waitFor(() => {
+      expect(within(footer).getByRole("button", { name: "Route unavailable" })).toBeTruthy();
+    });
+    expect(
+      within(footer).getByRole("button", { name: "Route unavailable" }).hasAttribute("disabled"),
+    ).toBe(true);
   });
 });

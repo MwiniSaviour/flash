@@ -277,6 +277,7 @@ export function DishesTable({
       {editing ? (
         <RecordDrawer
           userId={userId}
+          businessId={businessId}
           title={editing === "new" ? "Add a dish" : "Edit dish"}
           fields={DISH_FIELDS}
           initial={dishInitial(editing === "new" ? undefined : editing, userId)}
@@ -562,6 +563,7 @@ export function EventsTable({
       {creating ? (
         <RecordDrawer
           userId={userId}
+          businessId={businessId}
           title="Post an event"
           fields={NEW_EVENT_FIELDS}
           initial={newEventInitial()}
@@ -583,6 +585,7 @@ export function EventsTable({
       {editing ? (
         <RecordDrawer
           userId={userId}
+          businessId={businessId}
           title="Edit event"
           fields={EVENT_DETAIL_FIELDS}
           initial={eventDetailInitial(editing, userId)}

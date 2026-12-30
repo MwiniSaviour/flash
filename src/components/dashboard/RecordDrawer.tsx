@@ -48,6 +48,7 @@ const INPUT =
  */
 export function RecordDrawer({
   userId = "",
+  businessId,
   title,
   fields,
   initial,
@@ -55,6 +56,7 @@ export function RecordDrawer({
   onClose,
 }: {
   userId?: string;
+  businessId?: string;
   title: string;
   fields: DrawerField[];
   initial: DrawerValues;
@@ -139,6 +141,7 @@ export function RecordDrawer({
                   kind={field.uploadKind}
                   label={src ? "Replace photo" : "Upload a photo"}
                   value={src}
+                  businessId={businessId}
                   onChange={(url) => set(field.name, url)}
                 />
               </div>

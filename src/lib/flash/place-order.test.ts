@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   startCheckout: vi.fn(),
   revalidatePath: vi.fn(),
   archivedBusiness: false,
+  menuItems: [] as Record<string, unknown>[],
   client: null as unknown,
 }));
 
@@ -65,6 +66,7 @@ const RESTAURANT = {
   eta_minutes: 28,
   discount_percent: 0,
   owner_user_id: "owner-1",
+  seller_user_id: "seller-1",
   business_id: "biz-1",
 };
 
@@ -107,7 +109,14 @@ function createClient() {
                 }),
               };
             },
-            in: async () => ({ data: table === "menu_items" ? MENU_ITEMS : [], error: null }),
+            in() {
+              return {
+                eq: async () => ({
+                  data: table === "menu_items" ? mocks.menuItems : [],
+                  error: null,
+                }),
+              };
+            },
             eq2: vi.fn(),
           };
         },
@@ -160,6 +169,7 @@ beforeEach(() => {
   mocks.deletes = [];
   mocks.updates = [];
   mocks.linesError = null;
+  mocks.menuItems = MENU_ITEMS as unknown as Record<string, unknown>[];
   mocks.paystackConfigured.mockReturnValue(true);
   mocks.revalidatePath.mockReset();
   mocks.archivedBusiness = false;
@@ -193,18 +203,40 @@ describe("placeOrder PostgREST writes", () => {
     const orderInsert = mocks.writes.find((write) => write.table === "orders");
     const lineInsert = mocks.writes.find((write) => write.table === "order_lines");
     expect(orderInsert?.payload).not.toHaveProperty("order_lines");
+    expect(orderInsert?.payload).toMatchObject({
+      restaurant_id: "rst-1",
+      business_id: "biz-1",
+      seller_user_id: "seller-1",
+    });
     expect(lineInsert?.payload).toEqual([
       expect.objectContaining({
         order_id: result.data.id,
         menu_item_id: "mi-jollof",
         quantity: 1,
         price: 55,
+        business_id: "biz-1",
+        seller_user_id: "seller-1",
       }),
     ]);
     expect(mocks.startCheckout).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "order", orderId: result.data.id }),
+      expect.objectContaining({
+        kind: "order",
+        orderId: result.data.id,
+        businessId: "biz-1",
+      }),
     );
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/bookings");
+  });
+
+  it("rejects a line whose menu item belongs to another kitchen", async () => {
+    mocks.menuItems = [{ ...MENU_ITEMS[0], restaurant_id: "rst-other" }];
+
+    await expect(placeOrder(INPUT)).resolves.toEqual({
+      ok: false,
+      error: "One of those items is no longer on the menu.",
+    });
+    expect(mocks.writes.some((write) => write.table === "orders")).toBe(false);
+    expect(mocks.startCheckout).not.toHaveBeenCalled();
   });
 
   it("rejects an archived kitchen before writing the order", async () => {

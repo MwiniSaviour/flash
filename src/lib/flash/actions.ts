@@ -25,12 +25,16 @@ import { publicIdFromUrl } from "@/lib/media/url";
 import { newDatedReference } from "@/lib/references";
 import { paystackConfigured } from "@/lib/payments/paystack";
 import { computeTicketCommission, platformSettings } from "@/lib/payments/commission";
-import { confirmDelivery, recordCashCommission, startCheckout } from "@/lib/payments/service";
+import {
+  confirmDelivery,
+  recordCashCommission,
+  startCheckout,
+  type TicketPaymentLine,
+} from "@/lib/payments/service";
 import { createAdminClient, type AdminClient } from "@/lib/supabase/admin";
 
-import { haversineKm, type GeoPoint } from "./geo";
+import type { GeoPoint } from "./geo";
 import {
-  parcelQuote,
   parcelTypes,
   quoteParcel,
   type ParcelSize,
@@ -40,6 +44,7 @@ import { assertSellerOwns } from "./ownership";
 import { ensureProfile } from "./profile";
 import { activeDiscountPercent, deliveryQuote, discountOn, rideFareCedis } from "./pricing";
 import { isBusinessAccount } from "./repository";
+import { resolveTripAddresses } from "./server-geo";
 import type { Fulfilment } from "./types";
 import {
   notifyCompletion,
@@ -146,6 +151,14 @@ function clampQuantity(quantity: number): number {
 /** The party size a ride can carry. */
 function clampPassengers(passengers: number): number {
   return Math.min(MAX_PASSENGERS, Math.max(1, Math.floor(passengers) || 1));
+}
+
+async function sweepExpiredTicketReservations(client: AdminClient): Promise<void> {
+  const { error } = await client.rpc("release_expired_ticket_reservations", {
+    p_older_than_minutes: 30,
+    p_limit: 100,
+  });
+  if (error) console.error("[tickets] reservation sweep failed", error.message ?? error);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -313,7 +326,7 @@ export async function bookTicket(input: {
   const { data: tier, error: tierError } = await client
     .from("event_tiers")
     .select(
-      "id, name, price, event_id, available, unlimited, sales_closed, events(owner_user_id, title, business_id, closed_at)",
+      "id, name, price, event_id, available, unlimited, sales_closed, events(owner_user_id, seller_user_id, title, business_id, closed_at)",
     )
     .eq("id", input.tierId)
     .maybeSingle();
@@ -322,6 +335,7 @@ export async function bookTicket(input: {
   if (!tier) return { ok: false, error: "That ticket is no longer available." };
   const tierEventRow = tier.events as unknown as {
     owner_user_id?: string | null;
+    seller_user_id?: string | null;
     title?: string;
     business_id?: string | null;
     closed_at?: string | null;
@@ -353,6 +367,8 @@ export async function bookTicket(input: {
     quantity,
     settings,
   });
+
+  await sweepExpiredTicketReservations(client);
 
   // One locked write checks capacity, moves the counters and inserts the ticket.
   const { error: reserveError } = await client.rpc("reserve_ticket", {
@@ -388,9 +404,13 @@ export async function bookTicket(input: {
       amount_pesewas: ticketCommission.commissionPesewas,
       commission_pesewas: ticketCommission.commissionPesewas,
       ticket_id: id,
+      business_id: tierEventRow?.business_id ?? null,
     });
 
-    if (dueError) throw dueError;
+    if (dueError) {
+      await client.rpc("release_ticket", { p_ticket_id: id });
+      return { ok: false, error: "We could not finish that booking. Please try again." };
+    }
   }
 
   const total = tier.price * quantity;
@@ -400,42 +420,66 @@ export async function bookTicket(input: {
     owner_user_id?: string | null;
     business_id?: string | null;
   } | null) ?? {};
-
-  void notifyPurchaseConfirmed({
-    userId,
-    refType: "ticket",
-    refId: id,
-    reference,
-    total,
-    email: { to: identity?.email ?? "" },
-  });
-  if (tierEvent.owner_user_id) {
-    void notifyManagerNewSale({
-      ownerUserId: tierEvent.owner_user_id,
-      businessId: tierEvent.business_id ?? null,
-      ticketId: id,
-      event: tierEvent.title ?? "Event",
-      tier: tier.name,
-      quantity,
+  const notifyBooked = () => {
+    void notifyPurchaseConfirmed({
+      userId,
+      refType: "ticket",
+      refId: id,
+      reference,
+      total,
+      email: { to: identity?.email ?? "" },
     });
-  }
+    if (tierEvent.owner_user_id) {
+      void notifyManagerNewSale({
+        ownerUserId: tierEvent.owner_user_id,
+        businessId: tierEvent.business_id ?? null,
+        ticketId: id,
+        event: tierEvent.title ?? "Event",
+        tier: tier.name,
+        quantity,
+      });
+    }
+  };
 
   if (!isFree && paystackConfigured()) {
-    const checkout = await startCheckout({
-      kind: "ticket",
-      userId,
-      email: identity?.email ?? "",
-      itemsCedis: total,
-      deliveryFeeCedis: 0,
-      selfDelivery: false,
-      ticketId: id,
-    });
+    let checkout: Awaited<ReturnType<typeof startCheckout>>;
+    try {
+      checkout = await startCheckout({
+        kind: "ticket",
+        userId,
+        email: identity?.email ?? "",
+        itemsCedis: total,
+        deliveryFeeCedis: 0,
+        selfDelivery: false,
+        ticketId: id,
+        businessId: tierEventRow?.business_id ?? null,
+        ticketLines: [
+          {
+            ticketId: id,
+            eventId: tier.event_id,
+            sellerUserId: tierEventRow?.seller_user_id ?? tierEventRow?.owner_user_id ?? null,
+            businessId: tierEventRow?.business_id ?? null,
+            quantity,
+            unitPricePesewas,
+            commissionPesewas: ticketCommission.commissionPesewas,
+            sellerNetPesewas: Math.max(
+              0,
+              unitPricePesewas * quantity - ticketCommission.commissionPesewas,
+            ),
+          },
+        ],
+      });
+    } catch {
+      await client.rpc("release_ticket", { p_ticket_id: id });
+      return { ok: false, error: "We could not start the payment." };
+    }
 
     if (!checkout.checkoutUrl) {
       await client.rpc("release_ticket", { p_ticket_id: id });
       return { ok: false, error: "We could not start the payment." };
     }
 
+    notifyBooked();
     return {
       ok: true,
       data: {
@@ -455,6 +499,7 @@ export async function bookTicket(input: {
     };
   }
 
+  notifyBooked();
   revalidatePath("/bookings");
   revalidatePath("/tickets");
 
@@ -584,7 +629,7 @@ export async function placeOrder(input: {
 
   const { data: restaurant, error: restaurantError } = await client
     .from("restaurants")
-    .select("id, name, delivery_fee, distance_km, eta_minutes, discount_percent, owner_user_id, business_id")
+    .select("id, name, delivery_fee, distance_km, eta_minutes, discount_percent, owner_user_id, seller_user_id, business_id")
     .eq("id", input.restaurantId)
     .maybeSingle();
 
@@ -600,13 +645,16 @@ export async function placeOrder(input: {
     .select(
       "id, restaurant_id, name, price, discount_percent, discount_starts_at, discount_ends_at, menu_item_sizes(*), menu_item_toppings(*)",
     )
-    .in("id", ids);
+    .in("id", ids)
+    .eq("restaurant_id", restaurant.id);
 
   if (itemsError) throw itemsError;
 
   // The price is the database's, never the browser's.
   const priced = lines.map((line) => {
-    const item = (items ?? []).find((entry) => entry.id === line.menuItemId);
+    const item = (items ?? []).find(
+      (entry) => entry.id === line.menuItemId && entry.restaurant_id === restaurant.id,
+    );
     if (!item) return null;
 
     const sizes = item.menu_item_sizes ?? [];
@@ -642,6 +690,12 @@ export async function placeOrder(input: {
     return { ok: false, error: "One of those items is no longer on the menu." };
   }
 
+  const businessId = restaurant.business_id ?? null;
+  const sellerUserId =
+    (restaurant as { seller_user_id?: string | null }).seller_user_id ??
+    restaurant.owner_user_id ??
+    null;
+
   const orderLines = priced.map((line) => ({
     id: mintId("ol"),
     menu_item_id: line!.menu_item_id,
@@ -650,6 +704,8 @@ export async function placeOrder(input: {
     toppings: line!.toppings,
     quantity: line!.quantity,
     price: line!.price,
+    business_id: businessId,
+    seller_user_id: sellerUserId,
   }));
 
   const subtotal = priced.reduce(
@@ -685,6 +741,8 @@ export async function placeOrder(input: {
     eta_minutes: restaurant.eta_minutes,
     reference,
     placed_at: new Date().toISOString(),
+    business_id: businessId,
+    seller_user_id: sellerUserId,
   });
 
   if (error) return { ok: false, error: "We could not place that order. Try again." };
@@ -737,6 +795,7 @@ export async function placeOrder(input: {
         deliveryFeeCedis: deliveryFee,
         selfDelivery,
         orderId: id,
+        businessId,
       });
     } else {
       let checkout: Awaited<ReturnType<typeof startCheckout>>;
@@ -749,6 +808,7 @@ export async function placeOrder(input: {
           deliveryFeeCedis: deliveryFee,
           selfDelivery,
           orderId: id,
+          businessId,
         });
       } catch {
         await client
@@ -802,6 +862,31 @@ export async function placeOrder(input: {
 /* Rides                                                                       */
 /* -------------------------------------------------------------------------- */
 
+export async function quoteTrip(input: {
+  pickup: string;
+  dropoff: string;
+}): Promise<ActionResult<{ distanceKm: number; durationMinutes: number }>> {
+  const pickup = input.pickup.trim();
+  const dropoff = input.dropoff.trim();
+  if (!pickup || !dropoff) {
+    return { ok: false, error: "Add a pick-up and drop-off to see the fare." };
+  }
+  if (pickup.length > 300 || dropoff.length > 300) {
+    return { ok: false, error: "We could not find that pick-up or drop-off. Search and pick a matching address." };
+  }
+
+  const resolved = await resolveTripAddresses({ pickup, dropoff });
+  if (!resolved.ok) return resolved;
+
+  return {
+    ok: true,
+    data: {
+      distanceKm: resolved.trip.distanceKm,
+      durationMinutes: resolved.trip.durationMinutes,
+    },
+  };
+}
+
 export async function requestRide(input: {
   rideClass: string;
   passengers: number;
@@ -843,6 +928,18 @@ export async function requestRide(input: {
 
   await ensureProfile(client, userId);
 
+  const resolved = await resolveTripAddresses({
+    pickup: input.pickup,
+    dropoff: input.dropoff,
+  });
+  if (!resolved.ok) return { ok: false, error: resolved.error };
+  const {
+    pickup: pickupPoint,
+    dropoff: dropoffPoint,
+    distanceKm,
+    durationMinutes,
+  } = resolved.trip;
+
   const { data: rideClass, error: classError } = await client
     .from("ride_classes")
     .select("id, name, price, eta_minutes, seats")
@@ -866,13 +963,6 @@ export async function requestRide(input: {
   const reference = mintReference();
   const number = reference;
 
-  // The browser supplies a point; the server recomputes the distance so a
-  // client cannot quote its own journey. Without a point we keep the demo route.
-  const distanceKm =
-    input.pickupPoint && input.dropoffPoint
-      ? Math.round(haversineKm(input.pickupPoint, input.dropoffPoint) * 10) / 10
-      : 3.8;
-  const durationMinutes = input.durationMinutes ?? Math.max(1, Math.round((distanceKm / 28) * 60 + 3));
   const settings = await platformSettings();
   const fare = rideFareCedis(rideClass.id, distanceKm, settings, passengers);
 
@@ -908,8 +998,8 @@ export async function requestRide(input: {
     payload: {
       requestType: "ride",
       contact: await dispatchContact(client, userId, input.phone),
-      pickup: dispatchPoint(input.pickup, "", input.pickupPoint),
-      dropoff: dispatchPoint(input.dropoff, "", input.dropoffPoint),
+      pickup: dispatchPoint(input.pickup, "", pickupPoint),
+      dropoff: dispatchPoint(input.dropoff, "", dropoffPoint),
       rideClass: engineRideClass(rideClass.id),
       note: passengers > 1 ? `${passengers} passengers` : undefined,
       scheduledFor: scheduledFor ?? undefined,
@@ -918,9 +1008,9 @@ export async function requestRide(input: {
   });
 
   if (!handoffResult.ok) {
-    console.error("[dispatch] handoff failed", handoffResult.error);
+    return { ok: false, error: handoffResult.error };
   }
-  const handoff = handoffResult.ok ? handoffResult.job : null;
+  const handoff = handoffResult.job;
 
   void notifyPurchaseConfirmed({
     userId,
@@ -1071,13 +1161,6 @@ export async function sendParcel(input: {
 
   // Every parcel is charged on its own, so the count is what moves the price.
   const quantity = clampQuantity(input.quantity);
-  const distanceKm =
-    input.pickupPoint && input.dropoffPoint
-      ? Math.round(haversineKm(input.pickupPoint, input.dropoffPoint) * 10) / 10
-      : (input.distanceKm ?? parcelQuote.distanceKm);
-  const settings = await platformSettings();
-  const quote = quoteParcel(type, input.parcelSize, distanceKm, settings);
-  const price = quote.price * quantity;
   const client = createAdminClient();
   const paymentMethod = input.paymentMethod ?? "pod";
 
@@ -1090,6 +1173,17 @@ export async function sendParcel(input: {
   if (!client) throw new Error("Database is not configured");
 
   await ensureProfile(client, userId);
+
+  const resolved = await resolveTripAddresses({
+    pickup: input.pickup,
+    dropoff: input.dropoff,
+  });
+  if (!resolved.ok) return { ok: false, error: resolved.error };
+  const { pickup: pickupPoint, dropoff: dropoffPoint, distanceKm } = resolved.trip;
+
+  const settings = await platformSettings();
+  const quote = quoteParcel(type, input.parcelSize, distanceKm, settings);
+  const price = quote.price * quantity;
 
   const id = mintId("par");
   const trackingNumber = newDatedReference();
@@ -1128,8 +1222,8 @@ export async function sendParcel(input: {
     payload: {
       requestType: "parcel",
       contact: await dispatchContact(client, userId, input.phone),
-      pickup: dispatchPoint(input.pickup, "", input.pickupPoint),
-      dropoff: dispatchPoint(input.dropoff, "", input.dropoffPoint),
+      pickup: dispatchPoint(input.pickup, "", pickupPoint),
+      dropoff: dispatchPoint(input.dropoff, "", dropoffPoint),
       parcelTier: input.parcelSize,
       note: [
         input.details.trim(),
@@ -1143,9 +1237,10 @@ export async function sendParcel(input: {
     },
   });
 
-  const handoff = handoffResult.ok ? handoffResult.job : null;
-
-  if (!handoffResult.ok) console.error("[dispatch] handoff failed", handoffResult.error);
+  if (!handoffResult.ok) {
+    return { ok: false, error: handoffResult.error };
+  }
+  const handoff = handoffResult.job;
 
   void notifyPurchaseConfirmed({
     userId,
@@ -1211,6 +1306,20 @@ export async function confirmDeliveryAction(input: {
  * Flash only marks the local row cancelled after the engine confirms it, so a
  * failed dispatch call never leaves the two sides disagreeing.
  */
+async function voidPendingDeliveryPayment(
+  client: AdminClient,
+  kind: "ride" | "parcel",
+  id: string,
+): Promise<void> {
+  const column = kind === "ride" ? "ride_id" : "parcel_id";
+  const { error } = await client
+    .from("payments")
+    .update({ status: "failed" })
+    .eq(column, id)
+    .eq("status", "pending");
+  if (error) throw error;
+}
+
 export async function cancelDeliveryAction(input: {
   id: string;
   kind: "ride" | "parcel";
@@ -1244,6 +1353,7 @@ export async function cancelDeliveryAction(input: {
   }
 
   if (current.status === "cancelled" || isDispatchTerminal(current.dispatch_task_status ?? current.status)) {
+    if (current.status === "cancelled") await voidPendingDeliveryPayment(client, input.kind, input.id);
     return { ok: true, data: { status: "cancelled" } };
   }
 
@@ -1263,6 +1373,7 @@ export async function cancelDeliveryAction(input: {
     .eq("user_id", userId);
 
   if (updateError) throw updateError;
+  await voidPendingDeliveryPayment(client, input.kind, input.id);
 
   revalidatePath("/track");
   revalidatePath("/bookings");
@@ -1300,12 +1411,28 @@ export async function bookTicketBatch(input: {
   let total = 0;
   const references: string[] = [];
   const made: string[] = [];
+  const paidLines: TicketPaymentLine[] = [];
+  const booked: {
+    id: string;
+    reference: string;
+    total: number;
+    ownerUserId: string | null;
+    businessId: string | null;
+    event: string;
+    tier: string;
+    quantity: number;
+  }[] = [];
+  let swept = false;
+
+  const releaseMade = async () => {
+    for (const ticketId of made) await client.rpc("release_ticket", { p_ticket_id: ticketId });
+  };
 
   for (const line of lines) {
     const { data: tier } = await client
       .from("event_tiers")
       .select(
-        "id, name, price, event_id, available, unlimited, sales_closed, events(owner_user_id, title, business_id, closed_at)",
+        "id, name, price, event_id, available, unlimited, sales_closed, events(owner_user_id, seller_user_id, title, business_id, closed_at)",
       )
       .eq("id", line.tierId)
       .maybeSingle();
@@ -1315,11 +1442,11 @@ export async function bookTicketBatch(input: {
       business_id?: string | null;
     } | null;
     if (tier && lineEvent?.closed_at) {
-      for (const ticketId of made) await client.rpc("release_ticket", { p_ticket_id: ticketId });
+      await releaseMade();
       return { ok: false, error: "That event has closed." };
     }
     if (await isArchivedBusiness(client, lineEvent?.business_id)) {
-      for (const ticketId of made) await client.rpc("release_ticket", { p_ticket_id: ticketId });
+      await releaseMade();
       return { ok: false, error: "That event is no longer available." };
     }
     if (
@@ -1327,7 +1454,7 @@ export async function bookTicketBatch(input: {
       tier.sales_closed ||
       (!tier.unlimited && tier.available < line.quantity)
     ) {
-      for (const ticketId of made) await client.rpc("release_ticket", { p_ticket_id: ticketId });
+      await releaseMade();
       return { ok: false, error: "One of those tiers just sold out. Check the basket and try again." };
     }
 
@@ -1335,7 +1462,7 @@ export async function bookTicketBatch(input: {
     // Never reserve a paid ticket when the payment provider is unavailable;
     // that would leave an unpaid pending ticket or a false success.
     if (unit > 0 && !paystackConfigured()) {
-      for (const ticketId of made) await client.rpc("release_ticket", { p_ticket_id: ticketId });
+      await releaseMade();
       return { ok: false, error: "Payments are not configured right now. Please try again later." };
     }
     const commission = computeTicketCommission({
@@ -1346,6 +1473,10 @@ export async function bookTicketBatch(input: {
 
     const id = mintId("tkt");
     const reference = mintReference();
+    if (!swept) {
+      await sweepExpiredTicketReservations(client);
+      swept = true;
+    }
     const { error } = await client.rpc("reserve_ticket", {
       p_tier_id: tier.id,
       p_user_id: userId,
@@ -1358,7 +1489,7 @@ export async function bookTicketBatch(input: {
     });
 
     if (error) {
-      for (const ticketId of made) await client.rpc("release_ticket", { p_ticket_id: ticketId });
+      await releaseMade();
       return { ok: false, error: error.message ?? "We could not hold those tickets." };
     }
 
@@ -1369,31 +1500,38 @@ export async function bookTicketBatch(input: {
     const batchEvent = (tier.events as unknown as {
       title?: string;
       owner_user_id?: string | null;
+      seller_user_id?: string | null;
       business_id?: string | null;
     } | null) ?? {};
-    void notifyPurchaseConfirmed({
-      userId,
-      refType: "ticket",
-      refId: id,
-      reference,
-      total: tier.price * line.quantity,
-      email: { to: identity?.email ?? "" },
-    });
-    if (batchEvent.owner_user_id) {
-      void notifyManagerNewSale({
-        ownerUserId: batchEvent.owner_user_id,
-        businessId: batchEvent.business_id ?? null,
+    if (unit > 0) {
+      paidLines.push({
         ticketId: id,
-        event: batchEvent.title ?? "Event",
-        tier: tier.name,
+        eventId: tier.event_id,
+        sellerUserId: batchEvent.seller_user_id ?? batchEvent.owner_user_id ?? null,
+        businessId: batchEvent.business_id ?? null,
         quantity: line.quantity,
+        unitPricePesewas: unit,
+        commissionPesewas: commission.commissionPesewas,
+        sellerNetPesewas: Math.max(
+          0,
+          unit * line.quantity - commission.commissionPesewas,
+        ),
       });
     }
+    booked.push({
+      id,
+      reference,
+      total: tier.price * line.quantity,
+      ownerUserId: batchEvent.owner_user_id ?? null,
+      businessId: batchEvent.business_id ?? null,
+      event: batchEvent.title ?? "Event",
+      tier: tier.name,
+      quantity: line.quantity,
+    });
 
     if (unit === 0) {
-      const owner =
-        (tier.events as unknown as { owner_user_id: string | null } | null)?.owner_user_id ?? userId;
-      await client.from("payments").insert({
+      const owner = batchEvent.owner_user_id ?? userId;
+      const { error: dueError } = await client.from("payments").insert({
         id: mintId("due"),
         user_id: userId,
         payer_user_id: owner,
@@ -1403,7 +1541,13 @@ export async function bookTicketBatch(input: {
         status: "pending",
         amount_pesewas: commission.commissionPesewas,
         commission_pesewas: commission.commissionPesewas,
+        ticket_id: id,
+        business_id: batchEvent.business_id ?? null,
       });
+      if (dueError) {
+        await releaseMade();
+        return { ok: false, error: "We could not finish that booking. Please try again." };
+      }
     }
   }
 
@@ -1411,28 +1555,27 @@ export async function bookTicketBatch(input: {
   let checkoutIntent: CheckoutIntent | null = null;
 
   if (total > 0 && !paystackConfigured()) {
-    for (const ticketId of made) await client.rpc("release_ticket", { p_ticket_id: ticketId });
+    await releaseMade();
     return { ok: false, error: "Payments are not configured right now. Please try again later." };
   }
 
   if (total > 0) {
-    const checkout = await startCheckout({
-      kind: "ticket",
-      userId,
-      email: identity?.email ?? "",
-      itemsCedis: total,
-      deliveryFeeCedis: 0,
-      selfDelivery: false,
-      ticketId: made[0] ?? undefined,
-    });
-    // Link every ticket in the basket to the single checkout reference so a
-    // verified charge confirms all of them, not only the first.
-    if (checkout.reference) {
-      await client
-        .from("tickets")
-        .update({ payment_reference: checkout.reference })
-        .in("id", made)
-        .eq("status", "pending");
+    let checkout: Awaited<ReturnType<typeof startCheckout>>;
+    try {
+      checkout = await startCheckout({
+        kind: "ticket",
+        userId,
+        email: identity?.email ?? "",
+        itemsCedis: total,
+        deliveryFeeCedis: 0,
+        selfDelivery: false,
+        ticketId: paidLines[0]?.ticketId,
+        businessId: paidLines[0]?.businessId ?? null,
+        ticketLines: paidLines,
+      });
+    } catch {
+      await releaseMade();
+      return { ok: false, error: "We could not start the payment." };
     }
     checkoutUrl = checkout.checkoutUrl;
     checkoutIntent = {
@@ -1444,8 +1587,29 @@ export async function bookTicketBatch(input: {
     };
 
     if (!checkoutUrl) {
-      for (const ticketId of made) await client.rpc("release_ticket", { p_ticket_id: ticketId });
+      await releaseMade();
       return { ok: false, error: "We could not start the payment." };
+    }
+  }
+
+  for (const line of booked) {
+    void notifyPurchaseConfirmed({
+      userId,
+      refType: "ticket",
+      refId: line.id,
+      reference: line.reference,
+      total: line.total,
+      email: { to: identity?.email ?? "" },
+    });
+    if (line.ownerUserId) {
+      void notifyManagerNewSale({
+        ownerUserId: line.ownerUserId,
+        businessId: line.businessId,
+        ticketId: line.id,
+        event: line.event,
+        tier: line.tier,
+        quantity: line.quantity,
+      });
     }
   }
 

@@ -166,6 +166,7 @@ export async function requestTransfer(input: {
   recipient: string;
   amountPesewas: number;
   reason: string;
+  reference?: string;
 }): Promise<{ ok: boolean; message: string; transferCode: string | null; status: string }> {
   const result = await request<{ transfer_code?: string; status?: string }>("/transfer", {
     method: "POST",
@@ -174,6 +175,7 @@ export async function requestTransfer(input: {
       amount: input.amountPesewas,
       reason: input.reason,
       currency: "GHS",
+      ...(input.reference ? { reference: input.reference } : {}),
     },
   });
 

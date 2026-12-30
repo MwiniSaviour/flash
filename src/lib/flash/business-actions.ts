@@ -16,6 +16,7 @@ import { publicIdFromUrl } from "@/lib/media/url";
 import {
   createTransferRecipient,
   listPaystackBanks,
+  newReference,
   paystackConfigured,
   requestTransfer,
 } from "@/lib/payments/paystack";
@@ -897,6 +898,12 @@ export async function confirmOrder(input: {
 
   const kitchen = await ownedKitchen(client, order.restaurant_id, gate.userId);
   if (!kitchen) return { ok: false, error: "That order is not yours to accept." };
+  if (order.status === "delivered") {
+    return { ok: false, error: "That order has already been delivered." };
+  }
+  if (order.status !== "awaiting confirmation") {
+    return { ok: false, error: "That order has already been accepted." };
+  }
 
   const { error } = await client
     .from("orders")
@@ -931,6 +938,12 @@ export async function completeOrder(input: {
 
   const kitchen = await ownedKitchen(client, order.restaurant_id, gate.userId);
   if (!kitchen) return { ok: false, error: "That order is not yours to close." };
+  if (order.status === "awaiting confirmation") {
+    return { ok: false, error: "Accept the order before completing it." };
+  }
+  if (order.status === "delivered") {
+    return { ok: false, error: "That order has already been delivered." };
+  }
 
   const { error } = await client
     .from("orders")
@@ -1725,10 +1738,12 @@ export async function withdrawSellerBalance(input: {
   const client = createAdminClient();
   if (!client) throw new Error("Database is not configured");
 
+  const transferReference = newReference();
   const { data: claimed, error: claimError } = await client.rpc("claim_seller_payouts", {
     p_business_id: input.businessId,
     p_user_id: gate.userId,
     p_expected_amount_pesewas: expected,
+    p_transfer_reference: transferReference,
   });
   if (claimError) {
     return { ok: false, error: claimError.message || "We could not claim your balance." };
@@ -1753,13 +1768,25 @@ export async function withdrawSellerBalance(input: {
     return { ok: false, error: "Verify a payout account before withdrawing." };
   }
 
-  const transfer = await requestTransfer({
-    recipient,
-    amountPesewas,
-    reason: `Seller payout — ${business?.name ?? "ScalDive"}`,
-  });
+  let transfer: Awaited<ReturnType<typeof requestTransfer>>;
+  try {
+    transfer = await requestTransfer({
+      recipient,
+      amountPesewas,
+      reason: `Seller payout — ${business?.name ?? "ScalDive"}`,
+      reference: transferReference,
+    });
+  } catch {
+    // The provider may have accepted the transfer even though the response was
+    // lost. Keep the rows processing with their reference for reconciliation.
+    console.error("[withdrawals] transfer request failed");
+    return {
+      ok: false,
+      error: "We could not confirm that withdrawal. Check your payout history before trying again.",
+    };
+  }
 
-  if (!transfer.ok) {
+  if (!transfer.ok || transfer.status === "failed" || transfer.status === "reversed") {
     await client.rpc("restore_seller_payouts", {
       p_payout_ids: payoutIds,
       p_reason: transfer.message || "Transfer failed",
@@ -1767,10 +1794,11 @@ export async function withdrawSellerBalance(input: {
     return { ok: false, error: transfer.message || "We could not send that withdrawal. Please try again." };
   }
 
-  await client.rpc("complete_seller_payouts", {
+  await client.rpc("record_seller_payout_result", {
     p_payout_ids: payoutIds,
     p_transfer_code: transfer.transferCode ?? "",
     p_recipient_code: recipient,
+    p_paid: transfer.status === "success",
   });
 
   revalidateConsole(input.kind, input.businessId);
@@ -1833,11 +1861,15 @@ export async function payCommission(input: {
 
   const { data: charge } = await client
     .from("payments")
-    .select("id, payer_user_id, status")
+    .select("id, payer_user_id, business_id, status")
     .eq("id", input.paymentId)
     .maybeSingle();
 
-  if (!charge || charge.payer_user_id !== gate.userId) {
+  if (
+    !charge ||
+    charge.payer_user_id !== gate.userId ||
+    charge.business_id !== gate.business.id
+  ) {
     return { ok: false, error: "That charge does not belong to your business." };
   }
   if (charge.status === "success") {
