@@ -53,6 +53,64 @@ export function paymentCopy(total: number, reference: string) {
   };
 }
 
+export function bookingUpdateCopy(
+  refType: "ride" | "parcel",
+  status: string,
+  reference: string,
+): { title: string; body: string } | null {
+  const courier = refType === "ride" ? "driver" : "courier";
+  switch (status) {
+    case "accepted":
+      return {
+        title: refType === "ride" ? "Driver assigned" : "Courier assigned",
+        body: `${reference}: a ${courier} has been assigned and is heading to pick-up.`,
+      };
+    case "picked-up":
+      return {
+        title: "On the way",
+        body: `${reference} has been picked up and is on the way.`,
+      };
+    case "en-route":
+      return {
+        title: "On the way",
+        body: `${reference} is on the way to the drop-off.`,
+      };
+    case "arriving":
+      return {
+        title: refType === "ride" ? "Driver arriving" : "Courier arriving",
+        body: `${reference}: your ${courier} is arriving at the drop-off.`,
+      };
+    case "failed":
+    case "returned":
+      return {
+        title: "Booking updated",
+        body: `${reference} could not be completed. Contact support and we will help.`,
+      };
+    default:
+      return null;
+  }
+}
+
+export function orderUpdateCopy(
+  status: string,
+  reference: string,
+): { title: string; body: string } | null {
+  switch (status) {
+    case "preparing":
+      return {
+        title: "Order accepted",
+        body: `The kitchen accepted ${reference} and started preparing it.`,
+      };
+    case "on the way":
+      return {
+        title: "Out for delivery",
+        body: `${reference} left the kitchen and is on the way.`,
+      };
+    default:
+      return null;
+  }
+}
+
 export function completionCopy(refType: NotificationRefType, reference: string) {
   const order = refType === "order";
   const title = order ? "Order completed" : "Booking completed";

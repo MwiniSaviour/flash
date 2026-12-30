@@ -22,6 +22,8 @@ const state = vi.hoisted(() => ({
     uploadedPublicId?: string | null;
     previousPublicId?: string | null;
   }[],
+  notifications: [] as { name: string; args: Record<string, unknown> }[],
+  notificationError: null as Error | null,
 }));
 
 vi.mock("server-only", () => ({}));
@@ -90,6 +92,16 @@ vi.mock("@/lib/payments/service", () => ({
     return { ok: true, checkoutUrl: null };
   },
 }));
+vi.mock("@/lib/notifications/service", () => {
+  const record = (name: string) => async (args: Record<string, unknown>) => {
+    state.notifications.push({ name, args });
+    if (state.notificationError) throw state.notificationError;
+  };
+  return {
+    notifyCompletion: record("notifyCompletion"),
+    notifyOrderUpdate: record("notifyOrderUpdate"),
+  };
+});
 
 import * as actions from "./business-actions";
 
@@ -153,6 +165,7 @@ const writes: [string, () => Promise<unknown>][] = [
   ["setTierPrice", () => actions.setTierPrice({ tierId: "tier-1", price: 10 })],
   ["setEventDiscount", () => actions.setEventDiscount({ eventId: "evt-1", percent: 10 })],
   ["confirmOrder", () => actions.confirmOrder({ orderId: "ord-1" })],
+  ["markOrderOnTheWay", () => actions.markOrderOnTheWay({ orderId: "ord-1" })],
   ["completeOrder", () => actions.completeOrder({ orderId: "ord-1" })],
   ["confirmTicket", () => actions.confirmTicket({ ticketId: "tkt-1" })],
   [
@@ -1771,7 +1784,7 @@ describe("payCommission", () => {
   });
 });
 describe("order status transitions", () => {
-  function orderClient(status: string) {
+  function orderClient(status: string, overrides: Record<string, unknown> = {}) {
     const updates: { table: string; payload: Record<string, unknown> }[] = [];
     const client = {
       from: (table: string) => ({
@@ -1779,7 +1792,19 @@ describe("order status transitions", () => {
           eq: () => ({
             maybeSingle: async () =>
               table === "orders"
-                ? { data: { id: "ord-1", status, restaurant_id: "rst-1" }, error: null }
+                ? {
+                    data: {
+                      id: "ord-1",
+                      status,
+                      restaurant_id: "rst-1",
+                      fulfilment: "delivery",
+                      user_id: "cust-1",
+                      reference: "FLS-REF-1",
+                      number: "1001",
+                      ...overrides,
+                    },
+                    error: null,
+                  }
                 : { data: { seller_user_id: "user-1", owner_user_id: "user-1" }, error: null },
           }),
         }),
@@ -1797,6 +1822,8 @@ describe("order status transitions", () => {
   beforeEach(() => {
     state.gateCalls = [];
     state.missingBusiness = false;
+    state.notifications = [];
+    state.notificationError = null;
   });
 
   it("refuses to complete an order the kitchen has not accepted", async () => {
@@ -1817,5 +1844,119 @@ describe("order status transitions", () => {
 
     expect(result).toEqual({ ok: false, error: "That order has already been delivered." });
     expect(updates).toEqual([]);
+  });
+
+  it("accepting an order notifies the customer", async () => {
+    const { client, updates } = orderClient("awaiting confirmation");
+    state.client = client;
+
+    const result = await actions.confirmOrder({ orderId: "ord-1" });
+
+    expect(result).toEqual({ ok: true, data: { status: "preparing" } });
+    expect(updates).toEqual([{ table: "orders", payload: { status: "preparing" } }]);
+    expect(state.notifications).toEqual([
+      {
+        name: "notifyOrderUpdate",
+        args: {
+          userId: "cust-1",
+          orderId: "ord-1",
+          reference: "FLS-REF-1",
+          status: "preparing",
+        },
+      },
+    ]);
+  });
+
+  it("sends a preparing delivery order out and notifies the customer", async () => {
+    const { client, updates } = orderClient("preparing");
+    state.client = client;
+
+    const result = await actions.markOrderOnTheWay({ orderId: "ord-1" });
+
+    expect(result).toEqual({ ok: true, data: { status: "on the way" } });
+    expect(updates).toEqual([{ table: "orders", payload: { status: "on the way" } }]);
+    expect(state.notifications).toEqual([
+      {
+        name: "notifyOrderUpdate",
+        args: {
+          userId: "cust-1",
+          orderId: "ord-1",
+          reference: "FLS-REF-1",
+          status: "on the way",
+        },
+      },
+    ]);
+  });
+
+  it("refuses to send out a pickup order", async () => {
+    const { client, updates } = orderClient("preparing", { fulfilment: "pickup" });
+    state.client = client;
+
+    const result = await actions.markOrderOnTheWay({ orderId: "ord-1" });
+
+    expect(result).toEqual({ ok: false, error: "Only delivery orders can be sent out." });
+    expect(updates).toEqual([]);
+    expect(state.notifications).toEqual([]);
+  });
+
+  it("refuses to send out an order awaiting confirmation", async () => {
+    const { client, updates } = orderClient("awaiting confirmation");
+    state.client = client;
+
+    const result = await actions.markOrderOnTheWay({ orderId: "ord-1" });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Accept the order before sending it out.",
+    });
+    expect(updates).toEqual([]);
+  });
+
+  it("refuses to send out an order that is already on the way", async () => {
+    const { client, updates } = orderClient("on the way");
+    state.client = client;
+
+    const result = await actions.markOrderOnTheWay({ orderId: "ord-1" });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Only a preparing delivery order can go out.",
+    });
+    expect(updates).toEqual([]);
+  });
+
+  it("completing an order notifies the customer exactly once", async () => {
+    const { client, updates } = orderClient("on the way");
+    state.client = client;
+
+    const result = await actions.completeOrder({ orderId: "ord-1" });
+
+    expect(result).toEqual({ ok: true, data: { status: "delivered" } });
+    expect(updates).toEqual([{ table: "orders", payload: { status: "delivered" } }]);
+    expect(state.notifications).toEqual([
+      {
+        name: "notifyCompletion",
+        args: {
+          userId: "cust-1",
+          refType: "order",
+          refId: "ord-1",
+          reference: "FLS-REF-1",
+        },
+      },
+    ]);
+  });
+
+  it("keeps the status change when the lifecycle notification fails", async () => {
+    const { client, updates } = orderClient("preparing");
+    state.client = client;
+    state.notificationError = new Error("push down");
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await actions.markOrderOnTheWay({ orderId: "ord-1" });
+
+    expect(result).toEqual({ ok: true, data: { status: "on the way" } });
+    expect(updates).toEqual([{ table: "orders", payload: { status: "on the way" } }]);
+    expect(state.notifications).toHaveLength(1);
+    logged.mockRestore();
   });
 });

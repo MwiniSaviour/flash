@@ -16,6 +16,7 @@ import {
   createMenuItem,
   deleteMenuItem,
   deleteTicketTier,
+  markOrderOnTheWay,
   publishEvent,
   updateEvent,
   updateMenuItem,
@@ -382,22 +383,34 @@ export function OrdersTable({ orders }: { orders: Order[] }) {
         </StatusBadge>
       </span>,
     ],
-    actions: order.status === "awaiting confirmation" ? (
-      <TableButton
-        tone="primary"
-        disabled={pending}
-        onClick={() => run(() => confirmOrder({ orderId: order.id }))}
-      >
-        Accept
-      </TableButton>
-    ) : order.status !== "delivered" ? (
-      <TableButton
-        disabled={pending}
-        onClick={() => run(() => completeOrder({ orderId: order.id }))}
-      >
-        Complete
-      </TableButton>
-    ) : undefined,
+    actions:
+      order.status === "awaiting confirmation" ? (
+        <TableButton
+          tone="primary"
+          disabled={pending}
+          onClick={() => run(() => confirmOrder({ orderId: order.id }))}
+        >
+          Accept
+        </TableButton>
+      ) : order.status !== "delivered" ? (
+        <>
+          {order.status === "preparing" && order.fulfilment === "delivery" ? (
+            <TableButton
+              tone="primary"
+              disabled={pending}
+              onClick={() => run(() => markOrderOnTheWay({ orderId: order.id }))}
+            >
+              Send out
+            </TableButton>
+          ) : null}
+          <TableButton
+            disabled={pending}
+            onClick={() => run(() => completeOrder({ orderId: order.id }))}
+          >
+            Complete
+          </TableButton>
+        </>
+      ) : undefined,
   }));
 
   return (

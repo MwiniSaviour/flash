@@ -3,8 +3,10 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import {
+  bookingUpdateCopy,
   completionCopy,
   managerSaleCopy,
+  orderUpdateCopy,
   paymentCopy,
   purchaseCopy,
   vendorOrderCopy,
@@ -40,6 +42,7 @@ export async function notify(input: NotifyInput): Promise<void> {
   try {
     const client = createAdminClient();
     const id = mintId();
+    const dedupeKey = input.dedupeKey?.trim() || null;
     if (client) {
       const { error } = await client.from("notifications").insert({
         id,
@@ -53,8 +56,12 @@ export async function notify(input: NotifyInput): Promise<void> {
         ref_type: input.refType ?? null,
         ref_id: input.refId ?? null,
         created_at: new Date().toISOString(),
+        ...(dedupeKey ? { dedupe_key: dedupeKey } : {}),
       });
-      if (error) throw error;
+      if (error) {
+        if ((error as { code?: string }).code === "23505") return;
+        throw error;
+      }
     }
 
     const enabled = await alertsEnabled(input.userId);
@@ -120,6 +127,8 @@ export async function notifyVendorNewOrder(args: {
     emailBody: copy.email,
     refType: "order",
     refId: args.orderId,
+    priority: "high",
+    speakText: "New order received",
   });
 }
 
@@ -141,6 +150,8 @@ export async function notifyManagerNewSale(args: {
     emailBody: copy.email,
     refType: "ticket",
     refId: args.ticketId,
+    priority: "high",
+    speakText: "New ticket sale",
   });
 }
 
@@ -180,5 +191,47 @@ export async function notifyCompletion(args: {
     emailBody: copy.email,
     refType: args.refType,
     refId: args.refId,
+    dedupeKey: `complete:${args.refType}:${args.refId}`,
+  });
+}
+
+export async function notifyOrderUpdate(args: {
+  userId: string;
+  orderId: string;
+  reference: string;
+  status: "preparing" | "on the way";
+}): Promise<void> {
+  const copy = orderUpdateCopy(args.status, args.reference);
+  if (!copy) return;
+  await notify({
+    userId: args.userId,
+    kind: "order_update",
+    title: copy.title,
+    body: copy.body,
+    refType: "order",
+    refId: args.orderId,
+    sendEmail: false,
+    dedupeKey: `order_update:${args.orderId}:${args.status}`,
+  });
+}
+
+export async function notifyBookingUpdate(args: {
+  userId: string;
+  refType: "ride" | "parcel";
+  refId: string;
+  reference: string;
+  status: string;
+}): Promise<void> {
+  const copy = bookingUpdateCopy(args.refType, args.status, args.reference);
+  if (!copy) return;
+  await notify({
+    userId: args.userId,
+    kind: "booking_update",
+    title: copy.title,
+    body: copy.body,
+    refType: args.refType,
+    refId: args.refId,
+    sendEmail: false,
+    dedupeKey: `booking_update:${args.refType}:${args.refId}:${args.status}`,
   });
 }

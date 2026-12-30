@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   anySent,
+  bookingUpdateCopy,
   completionCopy,
   fcmMessage,
   managerSaleCopy,
   notificationHref,
+  orderUpdateCopy,
   paymentCopy,
   purchaseCopy,
   splitTokens,
@@ -43,18 +45,32 @@ describe("notification copy", () => {
     expect(done.title).toBe("Order completed");
     expect(done.email).toContain("Thank you for ordering with ScalDive");
   });
+
+  it("builds lifecycle copy for order and booking updates", () => {
+    expect(orderUpdateCopy("preparing", "FLS-1")?.title).toBe("Order accepted");
+    expect(orderUpdateCopy("on the way", "FLS-1")?.title).toBe("Out for delivery");
+    expect(orderUpdateCopy("delivered", "FLS-1")).toBeNull();
+    expect(bookingUpdateCopy("ride", "accepted", "RD-1")?.title).toBe("Driver assigned");
+    expect(bookingUpdateCopy("parcel", "accepted", "PC-1")?.title).toBe("Courier assigned");
+    expect(bookingUpdateCopy("ride", "arriving", "RD-1")?.title).toBe("Driver arriving");
+    expect(bookingUpdateCopy("ride", "failed", "RD-1")?.body).toContain("Contact support");
+    expect(bookingUpdateCopy("parcel", "returned", "PC-1")?.title).toBe("Booking updated");
+    expect(bookingUpdateCopy("ride", "weird", "RD-1")).toBeNull();
+  });
 });
 
 describe("push payloads", () => {
   const tokens: DeviceToken[] = [
     { token: "web-1", platform: "web", p256dh: "p", auth: "a", userId: "usr-1", appId: "flash" },
-    { token: "fcm-1", platform: "android", userId: "usr-1", appId: "flash" },
-    { token: "fcm-2", platform: "ios", userId: "usr-1", appId: "flash" },
+    { token: "fcm-1", platform: "fcm", p256dh: "p", auth: "a", userId: "usr-1", appId: "flash" },
+    { token: "fcm-2", platform: "android", userId: "usr-1", appId: "flash" },
+    { token: "fcm-3", platform: "ios", userId: "usr-1", appId: "flash" },
   ];
 
   it("splits tokens by transport", () => {
-    const { web, native } = splitTokens(tokens);
+    const { web, fcm, native } = splitTokens(tokens);
     expect(web).toHaveLength(1);
+    expect(fcm.map((token) => token.token)).toEqual(["fcm-1"]);
     expect(native.map((token) => token.platform)).toEqual(["android", "ios"]);
   });
 
@@ -77,6 +93,32 @@ describe("push payloads", () => {
     expect(message.android.priority).toBe("NORMAL");
     expect(message.data.url).toBe("/orders/ord-1");
     expect(message.notification.title).toBe("ScalDive | Order confirmed");
+
+    const webFcm = fcmMessage("fcm-1", input, "fcm");
+    expect(webFcm.notification.title).toBe("ScalDive | Order confirmed");
+  });
+
+  it("sends data-only FCM to native devices", () => {
+    const urgent: NotifyInput = {
+      ...input,
+      priority: "high",
+      speakText: "New order received",
+    };
+    const android = fcmMessage("fcm-2", urgent, "android");
+    expect("notification" in android).toBe(false);
+    expect(android.android.priority).toBe("HIGH");
+    expect(android.data.title).toBe("ScalDive | Order confirmed");
+    expect(android.data.body).toBe(input.body);
+    expect(android.data.priority).toBe("high");
+    expect(android.data.voiceAlert).toBe("true");
+    expect(android.data.speakText).toBe("New order received");
+    expect(android.data.url).toBe("/orders/ord-1");
+
+    const ios = fcmMessage("fcm-3", input, "ios");
+    expect("notification" in ios).toBe(false);
+    expect(ios.android.priority).toBe("NORMAL");
+    expect(ios.data.voiceAlert).toBe("false");
+    expect(ios.data.speakText).toBe("");
   });
 
   it("treats any sent channel as sent", () => {

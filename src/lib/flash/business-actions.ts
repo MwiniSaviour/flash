@@ -20,6 +20,7 @@ import {
   paystackConfigured,
   requestTransfer,
 } from "@/lib/payments/paystack";
+import { notifyCompletion, notifyOrderUpdate } from "@/lib/notifications/service";
 import { startCommissionCheckout } from "@/lib/payments/service";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -889,7 +890,7 @@ export async function confirmOrder(input: {
 
   const { data: order, error: orderError } = await client
     .from("orders")
-    .select("id, status, restaurant_id")
+    .select("id, status, restaurant_id, user_id, reference, number")
     .eq("id", input.orderId)
     .maybeSingle();
 
@@ -914,7 +915,75 @@ export async function confirmOrder(input: {
 
   revalidateConsole("restaurant");
 
+  try {
+    await notifyOrderUpdate({
+      userId: order.user_id,
+      orderId: order.id,
+      reference: order.reference || order.number || order.id,
+      status: "preparing",
+    });
+  } catch (error) {
+    console.error("[orders] acceptance notification failed", { orderId: order.id, error });
+  }
+
   return { ok: true, data: { status: "preparing" } };
+}
+
+/** Send a delivery order out: the kitchen handed it over and it is on the way. */
+export async function markOrderOnTheWay(input: {
+  orderId: string;
+}): Promise<BusinessResult<{ status: string }>> {
+  const gate = await requireApproved("restaurant");
+  if ("error" in gate) return { ok: false, error: gate.error };
+
+  const client = createAdminClient();
+  if (!client) throw new Error("Database is not configured");
+
+  const { data: order, error: orderError } = await client
+    .from("orders")
+    .select("id, status, restaurant_id, fulfilment, user_id, reference, number")
+    .eq("id", input.orderId)
+    .maybeSingle();
+
+  if (orderError) throw orderError;
+  if (!order) return { ok: false, error: "That order is no longer here." };
+
+  const kitchen = await ownedKitchen(client, order.restaurant_id, gate.userId);
+  if (!kitchen) return { ok: false, error: "That order is not yours to send out." };
+  if (order.status === "delivered") {
+    return { ok: false, error: "That order has already been delivered." };
+  }
+  if (order.status === "awaiting confirmation") {
+    return { ok: false, error: "Accept the order before sending it out." };
+  }
+  if (order.status !== "preparing") {
+    return { ok: false, error: "Only a preparing delivery order can go out." };
+  }
+  if (order.fulfilment !== "delivery") {
+    return { ok: false, error: "Only delivery orders can be sent out." };
+  }
+
+  const { error } = await client
+    .from("orders")
+    .update({ status: "on the way" })
+    .eq("id", input.orderId);
+
+  if (error) return { ok: false, error: "We could not send that order out." };
+
+  revalidateConsole("restaurant");
+
+  try {
+    await notifyOrderUpdate({
+      userId: order.user_id,
+      orderId: order.id,
+      reference: order.reference || order.number || order.id,
+      status: "on the way",
+    });
+  } catch (error) {
+    console.error("[orders] on-the-way notification failed", { orderId: order.id, error });
+  }
+
+  return { ok: true, data: { status: "on the way" } };
 }
 
 /** Close an order: it is done. */
@@ -929,7 +998,7 @@ export async function completeOrder(input: {
 
   const { data: order, error: orderError } = await client
     .from("orders")
-    .select("id, status, restaurant_id")
+    .select("id, status, restaurant_id, user_id, reference, number")
     .eq("id", input.orderId)
     .maybeSingle();
 
@@ -953,6 +1022,17 @@ export async function completeOrder(input: {
   if (error) return { ok: false, error: "We could not close that order." };
 
   revalidateConsole("restaurant");
+
+  try {
+    await notifyCompletion({
+      userId: order.user_id,
+      refType: "order",
+      refId: order.id,
+      reference: order.reference || order.number || order.id,
+    });
+  } catch (error) {
+    console.error("[orders] completion notification failed", { orderId: order.id, error });
+  }
 
   return { ok: true, data: { status: "delivered" } };
 }

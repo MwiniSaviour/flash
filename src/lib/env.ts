@@ -28,6 +28,7 @@ export type FlashEnv = {
   readonly dispatchBaseUrl: string | null;
   readonly dispatchApiKey: string | null;
   readonly dispatchAppId: string | null;
+  readonly flashDispatchWebhookSecret: string | null;
   readonly vapidPublicKey: string | null;
   readonly vapidPrivateKey: string | null;
   readonly vapidSubject: string | null;
@@ -103,6 +104,7 @@ export function getEnv(): FlashEnv {
     dispatchBaseUrl: clean(process.env.DISPATCH_BASE_URL),
     dispatchApiKey: clean(process.env.DISPATCH_API_KEY),
     dispatchAppId: clean(process.env.DISPATCH_APP_ID),
+    flashDispatchWebhookSecret: clean(process.env.FLASH_DISPATCH_WEBHOOK_SECRET),
     vapidPublicKey: clean(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY),
     vapidPrivateKey: clean(process.env.VAPID_PRIVATE_KEY),
     vapidSubject: clean(process.env.VAPID_SUBJECT),

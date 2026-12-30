@@ -19,6 +19,7 @@ export type DispatchTaskState =
   | "accepted"
   | "picked-up"
   | "en-route"
+  | "arriving"
   | "delivered"
   | "failed"
   | "returned"

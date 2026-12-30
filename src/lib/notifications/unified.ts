@@ -68,6 +68,7 @@ export async function pushToUnifiedAdminDevices(input: NotifyInput): Promise<boo
         priority: input.priority === "high" ? "high" : "normal",
         refType: input.refType?.slice(0, 40) ?? null,
         refId: input.refId?.slice(0, 100) ?? null,
+        ...(input.dedupeKey ? { dedupeKey: input.dedupeKey.slice(0, 120) } : {}),
       }),
       cache: "no-store",
       signal: AbortSignal.timeout(8000),

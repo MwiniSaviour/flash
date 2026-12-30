@@ -4,4 +4,8 @@
     <string name="title_activity_main">ScalDive</string>
     <string name="package_name">com.scalmint.scaldive</string>
     <string name="custom_url_scheme">com.scalmint.scaldive</string>
+    <string name="scaldive_urgent_channel_name">Urgent alerts</string>
+    <string name="scaldive_urgent_channel_description">New orders and ticket sales that need immediate attention.</string>
+    <string name="scaldive_updates_channel_name">Order updates</string>
+    <string name="scaldive_updates_channel_description">Progress updates on orders, rides and deliveries.</string>
 </resources>

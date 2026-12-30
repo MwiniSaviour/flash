@@ -7,7 +7,13 @@ import * as webpush from "web-push";
 import { getEnv, hasFcmEnv, hasWebPushEnv } from "@/lib/env";
 import type { AdminClient } from "@/lib/supabase/admin";
 
-import { anySent, fcmMessage, splitTokens, webPushPayload } from "./payload";
+import {
+  anySent,
+  fcmMessage,
+  splitTokens,
+  webPushPayload,
+  type FcmPushPlatform,
+} from "./payload";
 import type { ChannelStatus, DeviceToken, NotifyInput } from "./types";
 
 type ServiceAccount = { project: string; clientEmail: string; privateKey: string };
@@ -78,10 +84,14 @@ async function fcmAccessToken(sa: ServiceAccount): Promise<string> {
   return cachedToken.value;
 }
 
-async function sendNative(token: string, input: NotifyInput): Promise<boolean> {
+async function sendNative(
+  token: string,
+  input: NotifyInput,
+  platform: FcmPushPlatform,
+): Promise<boolean> {
   const sa = serviceAccount();
   if (!sa) return false;
-  const message = fcmMessage(token, input);
+  const message = fcmMessage(token, input, platform);
   const accessToken = await fcmAccessToken(sa);
   const response = await fetch(
     `https://fcm.googleapis.com/v1/projects/${sa.project}/messages:send`,
@@ -126,7 +136,7 @@ export async function dispatchPush(
   if (!hasWebPushEnv() && !hasFcmEnv()) return "skipped";
   const tokens = client ? await loadTokens(client, input.userId) : [];
   if (tokens.length === 0) return "skipped";
-  const { web, native } = splitTokens(tokens);
+  const { web, fcm, native } = splitTokens(tokens);
   const payload = JSON.stringify(webPushPayload(input));
   const env = getEnv();
 
@@ -153,16 +163,24 @@ export async function dispatchPush(
     }
   }
 
+  const sendFcmToken = async (
+    token: DeviceToken,
+    platform: FcmPushPlatform,
+  ): Promise<boolean> => {
+    try {
+      return await sendNative(token.token, input, platform);
+    } catch (error) {
+      console.error("[notifications] FCM send error", error);
+      return false;
+    }
+  };
+
   const nativeResults = await Promise.all(
     hasFcmEnv()
-      ? native.map(async (token) => {
-          try {
-            return await sendNative(token.token, input);
-          } catch (error) {
-            console.error("[notifications] FCM send error", error);
-            return false;
-          }
-        })
+      ? [
+          ...fcm.map((token) => sendFcmToken(token, "fcm")),
+          ...native.map((token) => sendFcmToken(token, token.platform)),
+        ]
       : [],
   );
 
