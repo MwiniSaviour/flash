@@ -55,8 +55,21 @@ export async function subscribeWebPush(prompt: boolean): Promise<boolean> {
   }
 }
 
-export async function registerNativePush(): Promise<void> {
-  if (!nativePushEnabled) return;
+type NativePushPlatform = "android" | "ios";
+
+interface NativePushPlugin {
+  requestPermissions?: () => Promise<unknown>;
+  register?: () => Promise<unknown>;
+  addListener?: (
+    event: string,
+    callback: (data: { token?: string }) => void,
+  ) => Promise<unknown> | void;
+}
+
+let nativeListenerAttached = false;
+
+function nativePushTarget(): { plugin: NativePushPlugin; platform: NativePushPlatform } | null {
+  if (!nativePushEnabled || typeof window === "undefined") return null;
   const capacitor = (window as unknown as {
     Capacitor?: {
       getPlatform?: () => string;
@@ -64,24 +77,43 @@ export async function registerNativePush(): Promise<void> {
       Plugins?: Record<string, unknown>;
     };
   }).Capacitor;
-  const plugin = capacitor?.Plugins?.PushNotifications as
-    | {
-        requestPermission?: () => Promise<unknown>;
-        register?: () => Promise<unknown>;
-        addListener?: (event: string, callback: (data: { token?: string }) => void) => void;
-      }
-    | undefined;
-  if (!plugin || !capacitor?.getPlatform) return;
-  if (capacitor.isPluginAvailable && !capacitor.isPluginAvailable("PushNotifications")) return;
+  const plugin = capacitor?.Plugins?.PushNotifications as NativePushPlugin | undefined;
+  if (!plugin || !capacitor?.getPlatform) return null;
+  if (capacitor.isPluginAvailable && !capacitor.isPluginAvailable("PushNotifications")) return null;
   const platform = capacitor.getPlatform();
-  if (platform !== "android" && platform !== "ios") return;
+  if (platform !== "android" && platform !== "ios") return null;
+  return { plugin, platform };
+}
+
+export function nativePushActive(): boolean {
+  return nativePushTarget() !== null;
+}
+
+function permissionGranted(result: unknown): boolean {
+  if (!result || typeof result !== "object" || !("receive" in result)) return true;
+  return (result as { receive?: unknown }).receive === "granted";
+}
+
+export async function registerNativePush(): Promise<boolean> {
+  const target = nativePushTarget();
+  if (!target) return false;
+  const { plugin, platform } = target;
+  const requestPermissions = plugin.requestPermissions?.bind(plugin);
+  const addListener = plugin.addListener?.bind(plugin);
+  const register = plugin.register?.bind(plugin);
+  if (!addListener || !register) return false;
   try {
-    await plugin.requestPermission?.();
-    plugin.addListener?.("registration", ({ token }) => {
-      if (token) void postToken({ token, platform, appId: "flash" });
-    });
-    await plugin.register?.();
+    if (!permissionGranted(await requestPermissions?.())) return false;
+    if (!nativeListenerAttached) {
+      await addListener("registration", ({ token }) => {
+        if (token) void postToken({ token, platform, appId: "flash" });
+      });
+      nativeListenerAttached = true;
+    }
+    await register();
+    return true;
   } catch (error) {
     console.error("[notifications] native push registration failed", error);
+    return false;
   }
 }

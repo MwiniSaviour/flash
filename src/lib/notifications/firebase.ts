@@ -13,6 +13,8 @@ const config: FirebaseOptions = {
 
 const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 
+let foregroundListening = false;
+
 function configured(): boolean {
   return Boolean(config.apiKey && config.projectId && config.appId && vapidKey);
 }
@@ -31,16 +33,19 @@ export async function registerFirebasePush(): Promise<boolean> {
   const app = getApps().length ? getApp() : initializeApp(config);
   const messaging = getMessaging(app);
 
-  onMessage(messaging, (payload) => {
-    const title = payload.notification?.title ?? "ScalDive";
-    const body = payload.notification?.body ?? "";
-    new Notification(title, {
-      body,
-      icon: "/icon.svg",
-      tag: `flash-${payload.data?.kind ?? "notification"}`,
-      data: { url: payload.data?.url ?? "/profile/notifications" },
+  if (!foregroundListening) {
+    onMessage(messaging, (payload) => {
+      const title = payload.notification?.title ?? "ScalDive";
+      const body = payload.notification?.body ?? "";
+      new Notification(title, {
+        body,
+        icon: "/icon.svg",
+        tag: `flash-${payload.data?.kind ?? "notification"}`,
+        data: { url: payload.data?.url ?? "/profile/notifications" },
+      });
     });
-  });
+    foregroundListening = true;
+  }
 
   try {
     // One root service worker owns the whole scope: it handles offline caching
