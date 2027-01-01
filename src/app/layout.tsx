@@ -4,6 +4,7 @@ import "@fontsource-variable/inter";
 import "./globals.css";
 
 import { CapacitorBackButton } from "@/components/CapacitorBackButton";
+import { GoogleTagManager } from "@/components/seo/GoogleTagManager";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { OfflineBridge } from "@/components/offline/OfflineBridge";
 import { PushRegistrationBridge } from "@/components/flash/PushRegistrationBridge";
@@ -104,6 +105,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en-GH">
       <head>
+        <GoogleTagManager />
         <link rel="preconnect" href="https://res.cloudinary.com" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://tiles.openfreemap.org" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://photon.komoot.io" />
